@@ -1,6 +1,7 @@
 import {randomBase32,matchTotp,encryptTotpSecret,decryptTotpSecret,recoveryDigest,generateRecoveryCodes} from '../../lib/totp.mjs';
 import {KCR_CLASS_ACTIONS,runKcrClassAction} from '../../lib/kcr-class.mjs';
 import {smsSettings,normalizeSmsNumber,SMS_DIAGNOSTIC_MESSAGES,submitSolapiMessage,inspectSolapiConnection} from '../../lib/solapi.mjs';
+import {operatorRecoveryEmailSettings,sendOperatorRecoveryEmail} from '../../lib/operator-recovery-email.mjs';
 import {auditOperatorAccess,changeOperatorIpBlock,operatorIpBlocked,readOperatorSecurity} from '../../lib/operator-security.mjs';
 import {OPERATOR_ACCOUNT_ONLY,OPERATOR_ACCOUNT_TABLE,OPERATOR_ACCOUNT_ACTIONS,accountSessionRecord,linkedOperatorAccount,operatorAccountOnly,runOperatorAccountAction} from '../../lib/operator-accounts.mjs';
 import {siteCopyScope,siteIconSettings,readSiteCopy,changeSiteIcon,changeSiteCopy} from '../../lib/site-appearance.mjs';
@@ -622,6 +623,7 @@ async function ensureDefaultData(env) {
 function resolveRpcHandler_(action,args,env,request){
   if(OPERATOR_ACCOUNT_ACTIONS.includes(action))return ()=>{
     const provider=smsSettings(env);
+    const recoveryEmail=operatorRecoveryEmailSettings(env);
     return runOperatorAccountAction(action,args,{
       db:env.DB,ip:clientIp_(request),hash:sha256Hex_,
       limit:async(key,count,seconds)=>(await authRateLimit_(env,key,count,seconds)).ok,
@@ -631,6 +633,8 @@ function resolveRpcHandler_(action,args,env,request){
       operatorType:row=>normalizeAccountType_(row.account_type,row.role),normalizePhone:normalizeSmsNumber,
       legacyCodeKey:LOGIN_SECURITY_SETTING_KEY,smsReady:provider.ready,
       proofSecret:mfaMaster_(env)||provider.secret,
+      emailReady:recoveryEmail.ready,
+      email:(...values)=>sendOperatorRecoveryEmail(recoveryEmail,...values),
       waitUntil:env.__kclWaitUntil,
       sms:(...values)=>sendSms_(env,...values),
       audit:(...values)=>logSecurityEvent_(env,...values),
@@ -3406,18 +3410,24 @@ async function upsertParticipant(env, payload, actorArg) {
   const participantDateSource = Object.assign({}, payload && payload.extra && typeof payload.extra === 'object' ? payload.extra : {}, payload || {});
   const rawCompetitionDate = safeStr(pickByAliases_(participantDateSource, ['대회일','대회날짜','경연일','경연날짜','예선일','일자','competition_date','competitionDate','event_date','eventDate','date']));
   if (rawCompetitionDate && !data.competitionDate) return { success:false, message:'대회일은 YYYY-MM-DD 형식의 올바른 날짜로 입력해주세요.' };
-  let id = Number(payload && (payload.rowIndex || payload.id));
+  let id = Number(payload && (payload.rowIndex || payload.id)), expectedRosterRow=null;
   const bind = [code, data.name, data.affiliation, data.phone, data.uniqueNo, data.prelimCupNo, data.mainCupNo, data.finalCupNo, data.cupNo, data.sampleNo, data.teamName, data.teamNo, JSON.stringify(data.extra || {}), nowIso()];
 
   // 편집 중 대회 선택이 바뀌거나 오래된 화면의 행 번호가 전달되어도
   // 다른 대회 참가자를 현재 대회로 이동시키지 않습니다. 참가자 행은
   // 생성된 대회 안에서만 수정할 수 있고 대회 변경은 새 행 등록으로 처리합니다.
   if (id) {
-    const current = await env.DB.prepare('SELECT competition_code, extra_json FROM participants WHERE id=?').bind(id).first();
+    const current = await env.DB.prepare('SELECT * FROM participants WHERE id=?').bind(id).first();
     if (!current) return { success:false, message:'수정할 선수를 찾을 수 없습니다. 목록을 새로고침해주세요.' };
     const currentCode = safeStr(current.competition_code).toUpperCase();
     if (currentCode !== code) {
       return { success:false, message:`${currentCode} 선수는 ${code} 선수로 변경할 수 없습니다. 각 대회에서 별도로 등록해주세요.` };
+    }
+    if(['schedule','roster'].includes(payload.entryMode)&&payload.registryVersion!==registryRowVersion_(current))
+      return {success:false,message:'다른 화면에서 선수 정보가 변경되었습니다. 명단을 새로고침한 뒤 다시 수정해주세요.'};
+    if(payload.entryMode==='roster'){
+      data.extra=parseJson(current.extra_json,{});
+      expectedRosterRow=current;
     }
     if (code === 'KCR' && kcrPrelimPending_(current)) {
       // Contact-only edits keep the entrant pending. An explicit new number
@@ -3430,7 +3440,13 @@ async function upsertParticipant(env, payload, actorArg) {
       data.extra.roundSchedules={...data.extra.roundSchedules,[round]:{...(data.extra.roundSchedules && data.extra.roundSchedules[round] || {}),order:schedules[round].order}};
     }
     bind[12]=JSON.stringify(data.extra || {});
+    if(payload.entryMode==='schedule'){
+      const saved=await env.DB.prepare('UPDATE participants SET extra_json=?,updated_at=? WHERE id=? AND competition_code=? AND updated_at IS ? AND extra_json IS ?')
+        .bind(bind[12],nowIso(),id,code,current.updated_at,current.extra_json).run();
+      return saved.meta?.changes===1?{success:true,message:'선수 일정 저장 완료'}:{success:false,message:'일정이 변경되었습니다. 목록을 새로고침해주세요.'};
+    }
   }
+  if(payload.entryMode==='schedule')return {success:false,message:'일정을 변경할 선수를 선택해주세요.'};
 
   // 같은 엑셀을 다시 업로드해도 중복 선수가 쌓이지 않도록 대회+연락처+이름 또는 대회+번호 기준으로 갱신합니다.
   if (!id && data.phone && (data.name || data.teamName)) {
@@ -3453,6 +3469,8 @@ async function upsertParticipant(env, payload, actorArg) {
       if (existing && existing.id) { id = Number(existing.id); break; }
     }
   }
+  if(payload.entryMode==='roster'&&id&&!expectedRosterRow)
+    return {success:false,message:'같은 선수 또는 참가번호가 이미 있습니다. 명단에서 해당 선수를 선택해 수정해주세요.'};
 
   const numberChecks = [['main_cup_no',data.mainCupNo,'본선'],['final_cup_no',data.finalCupNo,'결선']];
   if (code === 'KCR') numberChecks.unshift(['prelim_cup_no',data.prelimCupNo,'예선']);
@@ -3462,8 +3480,10 @@ async function upsertParticipant(env, payload, actorArg) {
     if (duplicate) return {success:false, message:`${label} 번호 ${number}은(는) 이미 다른 선수에게 배정되어 있습니다. 번호를 확인해주세요.`};
   }
   if (id) {
-    await env.DB.prepare(`UPDATE participants SET competition_code=?, name=?, affiliation=?, phone=?, unique_no=?, prelim_cup_no=?, main_cup_no=?, final_cup_no=?, cup_no=?, sample_no=?, team_name=?, team_no=?, extra_json=?, updated_at=? WHERE id=? AND competition_code=?`)
-      .bind(...bind, id, code).run();
+    const saved=await env.DB.prepare(`UPDATE participants SET competition_code=?, name=?, affiliation=?, phone=?, unique_no=?, prelim_cup_no=?, main_cup_no=?, final_cup_no=?, cup_no=?, sample_no=?, team_name=?, team_no=?, extra_json=?, updated_at=? WHERE id=? AND competition_code=?`+
+      (expectedRosterRow?' AND updated_at IS ? AND extra_json IS ?':''))
+      .bind(...bind, id, code,...(expectedRosterRow?[expectedRosterRow.updated_at,expectedRosterRow.extra_json]:[])).run();
+    if(expectedRosterRow&&saved.meta?.changes!==1)return {success:false,message:'선수 정보가 변경되었습니다. 명단을 새로고침해주세요.'};
   } else {
     await env.DB.prepare(`INSERT INTO participants (competition_code, name, affiliation, phone, unique_no, prelim_cup_no, main_cup_no, final_cup_no, cup_no, sample_no, team_name, team_no, extra_json, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)

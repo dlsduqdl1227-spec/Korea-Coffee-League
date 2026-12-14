@@ -42,8 +42,9 @@ assert.match(submit, /mobActiveParticipantDateFromConfig_\(cfg\)/);
 assert.match(submit, /validParticipant/);
 assert.match(submit, /rowDate === mobParticipantDate/);
 
-assert.match(assessment, /mobParticipantDate/);
-assert.match(assessment, /type="date" id="' \+ prefix \+ '-mob-participant-date-/);
-assert.match(functionSource(assessment, 'configSelectableOptionsPayload_'), /return \{mobParticipantDate:mobParticipantDate\}/);
+const planning=fs.readFileSync(new URL('../public/assets/competition-planning.js',import.meta.url),'utf8');
+assert.match(planning,/MOB 예선 평가일/);
+assert.match(planning,/optionSettings:\{mobParticipantDate:input\.value\}/);
+assert.doesNotMatch(functionSource(assessment,'configSelectableOptionsPayload_'),/mobParticipantDate/);
 
 process.stdout.write('Stage145 MOB active participant-date tests passed.\n');

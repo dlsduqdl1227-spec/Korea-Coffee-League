@@ -10,7 +10,7 @@ try{
  const page=await qa.page(390,950);await page.goto(qa.origin+'/assessment/');
  await page.evaluate(a=>{_judge=a;loadAdminPanel();},api.actor);
  await page.locator('#admin-cfg-round-KBC').waitFor({state:'attached'});
- assert.deepEqual(await page.locator('#admin-cfg-round-KBC-stage option').allTextContents(),['예선','본선 1일차','본선 2일차','결선']);
+ assert.deepEqual(await page.locator('#admin-cfg-round-KBC option').allTextContents(),['예선','본선','결선']);
  assert.equal(await page.locator('#admin-cfg-round-KBC-group').count(),0);
  await page.evaluate(a=>{hideOverlay();_judge=a;_selComp={code:'KBC',name:'KBC',currentRound:'본선',isActive:true};startKbc();},api.actor);
  await page.waitForFunction(()=>document.querySelectorAll('#kbc-participant-select option').length===5);
@@ -45,7 +45,7 @@ try{
  assert.equal(await page.locator('#ranking-list .rank-row').count(),0);
  assert.equal((await inspectPage(page)).pageOverflow,false);
  assert.deepEqual(page.qaErrors,[]);
- await page.goto(qa.origin+'/registry/');
+ await page.goto(qa.origin+'/registry/?view=schedule');
  await page.evaluate(a=>{actor=a;document.getElementById('loginCard').classList.add('hidden');document.getElementById('main').classList.remove('hidden');loadRegistry();},api.actor);
  await page.locator('#comp option[value=KBC]').waitFor({state:'attached'});await page.locator('#comp').selectOption('KBC');
  await page.locator('#partTable [data-edit-part]').first().waitFor();

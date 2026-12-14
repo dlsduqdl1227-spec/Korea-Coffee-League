@@ -163,7 +163,8 @@
     "tests/stage329-operator-accounts.test.mjs",
     "tests/stage333-site-appearance.test.mjs",
     "tests/stage337-http-security.test.mjs",
-    "tests/stage338-competition-planning.test.mjs"
+    "tests/stage338-competition-planning.test.mjs",
+    "tests/stage352-operator-recovery.test.mjs"
   ],
   "browser": [
     "tests/stage201-finals-browser.test.mjs",
@@ -261,7 +262,8 @@
     "tests/stage336-judge-screen-preview-browser.test.mjs",
     "tests/stage337-security-browser.test.mjs",
     "tests/stage338-competition-planning-browser.test.mjs",
-    "tests/stage345-admin-flow-browser.test.mjs"
+    "tests/stage345-admin-flow-browser.test.mjs",
+    "tests/stage352-operator-recovery-browser.test.mjs"
   ],
   "critical": [
     "tests/stage113-full-flow.test.mjs",

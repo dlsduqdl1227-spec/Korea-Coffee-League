@@ -1,6 +1,8 @@
 (function(){
  'use strict';
  var main=document.getElementById('main'),context=document.getElementById('registry-context');if(!main||!context)return;
+ var schedule=registryScheduleView_();
+ document.body.dataset.registryView=schedule?'schedule':'roster';
  var fields={participants:{label:'선수·팀',tab:'players',title:'participantFormLabel',input:'mName',edit:'editParticipant',cancel:'cancelParticipantEdit'},operators:{label:'심사위원·운영진',tab:'operators',title:'operatorFormLabel',input:'opName',edit:'editOperator',cancel:'cancelOperatorEdit'},admins:{label:'관리자',tab:'admins',title:'adminFormLabel',input:'adminName',edit:'editAdmin',cancel:'cancelAdminEdit'}};
  var editor=document.createElement('dialog'),utility=document.createElement('dialog'),current='',baseline='',returnFocus=null,counts={};
  function el(tag,text,cls){var node=document.createElement(tag);if(text)node.textContent=text;if(cls)node.className=cls;return node;}
@@ -15,15 +17,15 @@
   var spec=fields[target];if(!spec)return;if(editor.open&&current!==target&&!confirm('작성 중인 내용을 닫고 다른 명단을 열까요?'))return;
   if(reset)spec.originalCancel();returnFocus=document.activeElement;current=target;
   Object.keys(fields).forEach(function(key){fields[key].card.hidden=key!==target;fields[key].save.hidden=key!==target;fields[key].cancelElement.hidden=key!==target;});
-  document.getElementById('registry-editor-dialog-title').textContent=(target==='admins'?'전체 공통':selectedCompetitionCode_())+' · '+spec.label+' '+(reset?'추가':'수정');
+  document.getElementById('registry-editor-dialog-title').textContent=(target==='admins'?'전체 공통':selectedCompetitionCode_())+' · '+(schedule&&target==='participants'?'선수 일정 수정':spec.label+' '+(reset?'추가':'수정'));
   if(!editor.open)editor.showModal();baseline=snapshot();syncEditorFooter();
-  var input=document.getElementById(spec.input);if(input)input.focus();
+  var input=schedule&&target==='participants'?document.getElementById('mDate'):document.getElementById(spec.input);if(input)input.focus();
  }
  editor.addEventListener('cancel',function(event){event.preventDefault();closeEditor(false);});
  Object.keys(fields).forEach(function(target){
   var spec=fields[target];spec.card=document.getElementById(spec.title).closest('.card');spec.card.classList.add('workspace-editor-card');editorBody.appendChild(spec.card);spec.card.hidden=true;
   spec.originalCancel=window[spec.cancel];var originalEdit=window[spec.edit];
-  window[spec.edit]=function(){showEditor(target,false);var res=originalEdit.apply(this,arguments);baseline=snapshot();syncEditorFooter();return res;};
+  window[spec.edit]=function(){showEditor(target,false);var res=originalEdit.apply(this,arguments);if(target==='participants'&&schedule)document.getElementById('participantSaveBtn').textContent='일정 저장';baseline=snapshot();syncEditorFooter();return res;};
   window[spec.cancel]=function(){var res=spec.originalCancel.apply(this,arguments);if(editor.open&&current===target)closeEditor(true);return res;};
   spec.card.querySelectorAll('button').forEach(function(node){if(node.textContent==='명단으로 돌아가기')node.remove();});
   spec.save=spec.card.querySelector('.btn[id$="SaveBtn"]');editorFooter.appendChild(spec.save);spec.save.hidden=true;
@@ -50,7 +52,7 @@
  [importCard,danger].forEach(function(card){utilityBody.appendChild(card);card.hidden=true;});
  function openUtility(card,title){[importCard,danger].forEach(function(item){item.hidden=item!==card;});card.open=true;document.getElementById('registry-utility-dialog-title').textContent=title;utility.showModal();}
  var globalContext=el('div','전체 대회 공통 관리자 계정입니다.','workspace-global-context');globalContext.hidden=true;context.appendChild(globalContext);
- const updateLinks=KCLAdminFlow.mount(main.querySelector('.ops-steps'),'registry');
+ const updateLinks=KCLAdminFlow.mount(main.querySelector('.ops-steps'),schedule?'schedule':'registry');
  const picker=main.querySelector('#admin-workspace-competition'),comp=document.getElementById('comp');
  comp.tabIndex=-1;
  comp.closest('.registry-competition').setAttribute('aria-hidden','true');
@@ -74,6 +76,8 @@
   const links=updateLinks(cfg?.code);
   document.getElementById('ops-home').href=links.home;
   document.getElementById('registry-preview').href=links.debrief;
+  document.getElementById('registry-preview').hidden=true;
+  document.getElementById('registry-debrief').hidden=true;
   document.getElementById('admin-sub').textContent=actor?.name||actor?.judgeName||'관리자';
   KCLAdminFlow.renderPicker(picker,configs,cfg?.code,choose);
   const current=main.querySelector('.ops-current');
@@ -94,4 +98,14 @@
  tabs.addEventListener('keydown',function(event){var options=['players','operators','admins'],index=options.indexOf(currentRegistryTab);if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;event.preventDefault();index=event.key==='Home'?0:event.key==='End'?2:(index+(event.key==='ArrowRight'?1:2))%3;switchRegistryTab(options[index]);document.getElementById('tabbtn-'+options[index]).focus();});
  document.getElementById('comp').addEventListener('change',function(){feedback.textContent='';update();});
  update();
+ if(schedule){
+   const heading=document.querySelector('#tab-players .registry-list-card .section-title .label');
+   if(heading)heading.textContent='선수별 일정';
+   const link=el('a','‹ 경기 일정·진출자 선택','kcl-inline-link');
+   link.href=KCLAdminFlow.routes(comp.value).planning;
+   main.querySelector('.ops-steps').after(link);
+   comp.addEventListener('change',function(){link.href=KCLAdminFlow.routes(comp.value).planning;});
+   const order=document.getElementById('finalistOrder');
+   if(order)document.querySelector('#tab-players .registry-list-card')?.before(order);
+ }
 })();

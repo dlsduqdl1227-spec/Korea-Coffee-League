@@ -44,9 +44,11 @@ test('manager selects the release stage independently of the competition round a
     finalsOnly(api);const before=snapshot(api),page=await qa.page(390,1000);
     await page.addInitScript(actor=>localStorage.setItem('kclAdminActor',JSON.stringify(actor)),api.actor);
     await page.goto(qa.origin+'/assessment/?admin=1');await selectOperationsCompetition(page,'KCR','config');
-    const select=page.locator('#admin-cfg-debrief-phase-KCR');assert.equal(await select.inputValue(),'본결선');
+    assert.equal(await page.locator('#admin-section-config .ops-publication').count(),0);
+    await page.locator('#admin-tab-run').click();
+    const select=page.locator('#admin-debrief-debrief-phase-KCR');assert.equal(await select.inputValue(),'본결선');
     for(const [phase,expected]of [['예선',['예선']],['본결선',['결선']]]){
-      await select.selectOption(phase);await page.locator('#admin-config-card-KCR [data-save="KCR"]').click();
+      await select.selectOption(phase);await page.locator('#admin-comp-list [data-kcl-code=KCR] [data-debrief-publication-save]').click();
       await page.waitForFunction(phases=>JSON.stringify(_adminConsole.configs.find(c=>c.code==='KCR').debriefingPhases)===JSON.stringify(phases),expected);
       assert.deepEqual(JSON.parse(api.db.prepare("SELECT option_settings FROM competitions WHERE code='KCR'").get().option_settings).debriefingPhases,expected);
       const publicPage=await qa.page(390);await publicPage.goto(qa.origin+'/debriefing/');await publicPage.locator('#sel-comp option[value=KCR]').waitFor({state:'attached'});await publicPage.locator('#sel-comp').selectOption('KCR');
@@ -57,7 +59,7 @@ test('manager selects the release stage independently of the competition round a
     assert.deepEqual(await preview.locator('#sel-phase option').allTextContents(),['예선','결선']);
     await preview.locator('#sel-phase').selectOption('예선');assert.ok(await preview.locator('#admin-preview-unit option').count()>1,'prelim remains available only to authorized private preview');
     for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:1000});const layout=await inspectPage(page);assert.equal(layout.pageOverflow,false);assert.deepEqual(layout.overflow,[]);}
-    await page.locator('#admin-config-card-KCR').screenshot({path:'tmp/stage316-qa/release-control.png'});
+    await page.locator('#admin-comp-list [data-kcl-code=KCR] .ops-publication').screenshot({path:'tmp/stage316-qa/release-control.png'});
     assert.deepEqual(page.qaErrors,[]);assert.deepEqual(preview.qaErrors,[]);await preview.close();await page.close();assert.equal(snapshot(api),before);
   }finally{await qa.close();api.close();}
 });

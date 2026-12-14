@@ -154,7 +154,7 @@ try {
     page.on('pageerror',error=>errors.push(error.message));
     page.on('dialog',dialog=>dialog.accept().catch(()=>{}));
     await page.route('**/*',route=>route.request().url().startsWith(origin) ? route.continue() : route.abort());
-    await page.goto(origin+'/registry/',{waitUntil:'load'});
+    await page.goto(origin+'/registry/?view=schedule',{waitUntil:'load'});
     await page.evaluate(()=>{
       actor={name:'QA 관리자',accountType:'ADMIN'};
       document.getElementById('main').classList.remove('hidden');
@@ -166,13 +166,14 @@ try {
     });
     assert.equal(await page.locator('#mMainNo').inputValue(),'3');
     assert.equal(await page.locator('#mFinalDate').inputValue(),'2026-10-02');
-    await page.locator('#mFinalNo').fill('2');
+    assert.equal(await page.locator('#mFinalNo').isVisible(),false);
     await page.locator('#mFinalDate').fill('2026-10-03');
     await page.locator('#participantSaveBtn').click();
     const registration=await page.evaluate(()=>qaRegistration);
     assert.equal(registration.prelimCupNo,'8');
     assert.equal(registration.mainCupNo,'3');
-    assert.equal(registration.finalCupNo,'2');
+    assert.equal(registration.finalCupNo,'1');
+    assert.equal(registration.entryMode,'schedule');
     assert.equal(registration.extra.roundSchedules['결선'].date,'2026-10-03');
     assert.equal(registration.extra['예선일'],'2026-08-19');
     assert.deepEqual(errors,[],'registry browser errors at '+width);

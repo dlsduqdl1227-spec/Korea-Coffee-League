@@ -47,6 +47,7 @@ try{
  const visibleCards=()=>page.locator('#team-comp-list [data-team-competition]:visible').evaluateAll(ns=>ns.map(n=>n.dataset.teamCompetition));
  assert.deepEqual(await visibleCards(),['KCR']);
  assert.equal(await page.locator('#kcr-team-class-link').isVisible(),true);
+ await page.locator('#pTeam [data-team-competition]:visible [data-team-step=config]').click();
  assert.equal(await page.locator('#pTeam [data-act=save-cfg]:visible').count(),1);
  await page.locator('#team-workspace-competition [data-kcl-code=KBC]').click();
  assert.deepEqual(await visibleCards(),['KBC']);

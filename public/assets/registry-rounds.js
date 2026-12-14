@@ -25,7 +25,7 @@
  function choose(nextPhase,nextRound,nextDay){
   if(kbcFinalSaving_){alert('결선 배정 저장 중입니다. 저장이 끝난 뒤 명단을 바꿔주세요.');return;}
   prepare(code());phase=nextPhase;if(nextRound)finalRound=nextRound;if(nextDay)day=nextDay;syncKbc();kbcRosterPlanRequest_++;clearSelection();renderParticipantList_(code(),{});
-  if(code()==='KBC'&&phase==='finals'&&finalRound==='결선')loadKbcFinalRoster_();
+  if(registryScheduleView_()&&code()==='KBC'&&phase==='finals'&&finalRound==='결선')loadKbcFinalRoster_();
  }
  controls.addEventListener('click',function(event){var p=event.target.closest('[data-roster-phase]'),r=event.target.closest('[data-roster-round]');if(p)choose(p.dataset.rosterPhase);else if(r)choose('finals',r.dataset.rosterRound);});
  controls.addEventListener('keydown',function(event){if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)||event.target.getAttribute('role')!=='tab')return;var buttons=Array.from(event.target.parentElement.querySelectorAll('[role=tab]')),i=buttons.indexOf(event.target);event.preventDefault();i=event.key==='Home'?0:event.key==='End'?buttons.length-1:(i+(event.key==='ArrowRight'?1:buttons.length-1))%buttons.length;buttons[i].click();buttons[i].focus();});

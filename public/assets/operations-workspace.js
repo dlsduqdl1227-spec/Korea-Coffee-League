@@ -57,8 +57,14 @@
    card.querySelector('.ops-save span').textContent='저장 전 변경사항';
  });
  window.KCLOperations={refresh};
+ window.addEventListener('kcl:mob-day-saved',event=>{
+   for(const cfg of [...(_configs||[]),...(_adminConsole?.configs||[])]){
+     if(cfg.code==='MOB')cfg.optionSettings=Object.assign({},cfg.optionSettings,{mobParticipantDate:event.detail.date});
+   }
+ });
  // Team tools keep their existing nodes, IDs and event handlers. The quick
  // actions stay first; editing a competition's settings is an explicit step.
+ var teamStep='run';
  function arrangeTeamCard(card) {
   var actions=card.querySelector('.team-actions');if(!actions||card.querySelector('.kcl-team-settings'))return;
   var settings=document.createElement('section');settings.className='kcl-team-settings';
@@ -67,6 +73,23 @@
   var save=actions.querySelector('[data-act=save-cfg]');
   if(save){var controls=document.createElement('div');controls.className='admin-comp-actions kcl-team-save';controls.appendChild(save);settings.appendChild(controls);}
   actions.after(settings);
+  const schedule=card.querySelector('[data-planning-code]');
+  const publication=card.querySelector('.ops-publication');
+  const station=actions.querySelector('[data-act=kcr-stations]');
+  if(station)settings.appendChild(station);
+  const nav=document.createElement('nav');nav.className='ops-steps team-steps';nav.setAttribute('aria-label','담당 대회 운영 순서');
+  const sections={planning:[schedule],config:[settings],run:[actions,publication]};
+  function select(key){
+   teamStep=key;
+   Object.entries(sections).forEach(([step,nodes])=>nodes.filter(Boolean).forEach(node=>{node.hidden=step!==key;}));
+   nav.querySelectorAll('button').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.teamStep===key)));
+   if(key==='planning')schedule?.loadCompetitionPlanning();
+  }
+  [['planning','일정·진출'],['config','대회 설정'],['run','평가·결과']].forEach(([key,label])=>{
+   const button=document.createElement('button');button.type='button';button.dataset.teamStep=key;button.textContent=label;
+   button.onclick=()=>select(key);nav.append(button);
+  });
+  card.children[0].after(nav);card.selectTeamStep=select;
  }
  window.finishTeamWorkspace_=function(cfgs,loading){
   var group=document.getElementById('team-workspace-competition'),heading=document.getElementById('team-workspace-title'),classLink=document.getElementById('kcr-team-class-link');
@@ -82,7 +105,7 @@
    renderPicker(group,cfgs,active,choose);
    heading.textContent=cfg?cfg.code+' 대회 운영':'담당 대회 운영';
    heading.dataset.kclCode=active;
-   cards.forEach(function(card){card.hidden=card.dataset.teamCompetition!==active;});
+   cards.forEach(function(card){card.hidden=card.dataset.teamCompetition!==active;if(!card.hidden)card.selectTeamStep?.(teamStep);});
    classLink.hidden=active!=='KCR'||!isTeamLeaderForCode_('KCR');
    classLink.style.display=classLink.hidden?'none':'';
   }

@@ -74,19 +74,19 @@ input[type="date"]::-webkit-calendar-picker-indicator{cursor:pointer;filter:inve
 <script defer src="/assets/kcl-ui.js?v=331"></script>
 <link rel="stylesheet" href="/assets/touch-controls.css?v=252">
 <link rel="stylesheet" href="/assets/registry-bulk.css?v=271">
-<script defer src="/assets/registry-rounds.js?v=282"></script>
+<script defer src="/assets/registry-rounds.js?v=352"></script>
 <script src="/assets/kcl-phone.js?v=328"></script>
-<script defer src="/assets/registry-bulk.js?v=328"></script>
+<script defer src="/assets/registry-bulk.js?v=352"></script>
 <script src="/assets/competition-catalog.js?v=346"></script>
-<script src="/assets/admin-flow.js?v=348"></script>
-<script defer src="/assets/registry-workspace.js?v=348"></script>
+<script src="/assets/admin-flow.js?v=352"></script>
+<script defer src="/assets/registry-workspace.js?v=352"></script>
 <link rel="stylesheet" href="/assets/kcl-shell.css?v=331">
 <script defer src="/assets/kcl-page-motion.js?v=331"></script>
 <link rel="stylesheet" href="/assets/ikrc-final-timetable.css?v=282">
 <link rel="stylesheet" href="/assets/registry-layout.css?v=323">
 <link rel="stylesheet" href="/assets/competition-screen.css?v=328">
 <link rel="stylesheet" href="/assets/competition-portal.css?v=20261214-2">
-<link rel="stylesheet" href="/assets/admin-flow.css?v=349">
+<link rel="stylesheet" href="/assets/admin-flow.css?v=352">
 <script defer src="/assets/ikrc-final-timetable.js?v=282"></script>
 <link rel="stylesheet" href="/assets/kcl-layout.css?v=348">
 </head>
@@ -361,7 +361,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{cursor:pointer;filter:inve
 <script src="/assets/kcl-api-shim.js?v=stage335"></script>
 <script src="/assets/account-security.js?v=321"></script>
 <link rel="stylesheet" href="/assets/operator-accounts.css?v=329">
-<script src="/assets/operator-login.js?v=347"></script>
+<script src="/assets/operator-login.js?v=352"></script>
 <script>
 var actor=null, configs=[], templates={}, currentRegistryTab='players', operatorRows=[], participantRows=[], selectiveResetScores=[], participantSortMode='number-asc';
 var editingParticipantId=null, editingParticipantOriginal=null, editingOperatorId=null, editingAdminId=null;
@@ -840,15 +840,16 @@ function importOperators(){msg('opMsg','등록 중...');rpc('importOperators',[{
 function setFieldVisible_(id, visible, placeholder, labelText){var el=document.getElementById(id);if(!el)return;var field=el.closest&&el.closest('.form-field');(field||el).classList.toggle('field-hidden',!visible);el.classList.remove('field-hidden');if(placeholder)el.placeholder=placeholder;var label=field&&field.querySelector('.field-label');if(label&&labelText)label.textContent=labelText;}
 function updateManualParticipantFields(){var code=((document.getElementById('comp')||{}).value||'KBC').toUpperCase();
   var isKcr=code==='KCR';
-  document.getElementById('participantWorkspaceTitle').textContent=isKcr?'선수 관리':'선수·일정 관리';
-  document.getElementById('participantWorkspaceHint').textContent=isKcr?'선수 기본정보를 등록하고 운영관리에서 평가 스테이션을 설정합니다.':'선수 기본정보와 예선 일정을 한 화면에서 바로 저장합니다.';
-  document.getElementById('participantFieldsHint').textContent=isKcr?'선수명·소속·참가번호·연락처를 입력하세요.':'선수명·소속·참가번호·연락처·예선 일정만 입력하면 됩니다.';
-  document.getElementById('tabbtn-players').textContent=isKcr?'선수':'선수·일정';
+  var schedules=typeof registryScheduleView_==='function'&&registryScheduleView_();
+  document.getElementById('participantWorkspaceTitle').textContent=schedules?'선수 일정':'선수 기본정보';
+  document.getElementById('participantWorkspaceHint').textContent=schedules?'변경할 날짜와 진행 정보를 확인하세요.':'선수명·소속·참가번호·연락처를 관리합니다.';
+  document.getElementById('participantFieldsHint').textContent=schedules?'선수 정보와 평가 기록은 유지됩니다.':'날짜와 경연순서는 일정·진출에서 변경합니다.';
+  document.getElementById('tabbtn-players').textContent='선수·팀';
   setFieldVisible_('bulkParticipantDate',!isKcr);
   setHidden_('bulkParticipantDateButton',isKcr);setHidden_('bulkParticipantDateHelp',isKcr);
   var sort=document.getElementById('participantSortMode');sort.querySelector('[value="schedule"]').hidden=isKcr;
   if(isKcr&&sort.value==='schedule'){sort.value='number-asc';participantSortMode='number-asc';}
-  var help=document.getElementById('manualFieldHelp'); if(help)help.textContent='결선 진출자는 아래 배정을 펼쳐 번호와 일정을 입력하세요. 본선 경기가 별도인 대회는 경기별로 배정하며 기존 평가 기록은 유지됩니다.';
+  var help=document.getElementById('manualFieldHelp'); if(help)help.textContent='';
   setFieldVisible_('mMainDay',code==='KBC');
   ['mMainStation','mMainPrep','mMainPerformance'].forEach(function(id){setFieldVisible_(id,code==='KBC');});
   setFieldVisible_('mFinalPrep',code==='KBC'||code==='IKRC',null,code==='IKRC'?'로스팅 준비시간':'결선 준비시간');
@@ -856,7 +857,7 @@ function updateManualParticipantFields(){var code=((document.getElementById('com
   setFieldVisible_('mFinalDate',true,null,code==='IKRC'?'로스팅 일정':'결선 일정');
   if(!editingParticipantId)['mMainStation','mMainPrep','mMainPerformance','mFinalPrep','mFinalPerformance'].forEach(function(id){var field=document.getElementById(id);if(field)field.value='';});
   setHidden_('kbc-roster-tools',code!=='KBC');
-  document.querySelector('#participantFinalsFields summary').textContent=code==='KBC'?'본선·결선 배정 (본선 1·2일차 / 결선 1일차)':'결선 배정 (선택)';
+  document.querySelector('#participantFinalsFields summary').textContent=schedules?(code==='KBC'||code==='MOC'?'본선·결선 일정':'결선 일정'):'라운드 참가번호';
   setFieldVisible_('mMainNo',code==='KBC'||code==='MOC');setFieldVisible_('mMainDate',code==='KBC'||code==='MOC');
   var opTeam=document.getElementById('opTeam'); var opHelp=document.getElementById('operatorTeamHelp');
   if(opTeam)opTeam.placeholder=code==='IKRC'?'IKRC 스테이션 예: 스테이션 1 / 1팀 / X':'평가팀 예: A / 1팀 / Head A';
@@ -870,6 +871,7 @@ function updateManualParticipantFields(){var code=((document.getElementById('com
   syncOperatorRoleOptions();
   if(typeof IkrcFinalTimetable!=='undefined')IkrcFinalTimetable.sync(code);
 }
+function registryScheduleView_(){var query=new URLSearchParams(location.search);return query.get('view')==='schedule'||query.get('kbcView')==='final';}
 function participantFormSnapshot_(){return JSON.stringify([editingParticipantId||'',selectedCompetitionCode_()].concat(['mNo','mName','mPhone','mAff','mDate','mMainNo','mMainDay','mMainDate','mMainStation','mMainPrep','mMainPerformance','mFinalNo','mFinalDate','mFinalPrep','mFinalPerformance'].map(function(id){var field=document.getElementById(id);return field?field.value:'';}),typeof IkrcFinalTimetable==='undefined'?[]:IkrcFinalTimetable.snapshot()));}
 function saveOneParticipant(){var code=document.getElementById('comp').value;var no=document.getElementById('mNo').value;var original=editingParticipantOriginal||{};var a=no||original.prelimCupNo||original.cupNo||original.sampleNo||original.teamNo||'';var b=document.getElementById('mFinalNo').value.trim();var main=document.getElementById('mMainNo').value.trim();var competitionDate=document.getElementById('mDate').value||'';var payload={rowIndex:editingParticipantId||'',competitionCode:code,name:document.getElementById('mName').value,phone:KCLPhone.digits(document.getElementById('mPhone').value),affiliation:document.getElementById('mAff').value,uniqueNo:no||original.uniqueNo||'',cupNo:'',sampleNo:'',teamNo:'',teamName:'',competitionDate:competitionDate,extra:Object.assign({},original.extra||{})};
   if(code==='KCR'){payload.prelimCupNo=a;payload.finalCupNo=b;}
@@ -893,6 +895,12 @@ function saveOneParticipant(){var code=document.getElementById('comp').value;var
   // 예선 기본정보 수정이 별도로 저장한 본·결선 일정/번호를 덮어쓰지 않도록 합니다.
   if(code==='KCR'){delete payload.competitionDate;}
   else if(competitionDate){payload.extra['대회일']=competitionDate;payload.extra['예선일']=competitionDate;payload.extra.competitionDate=competitionDate;}else{delete payload.extra['대회일'];delete payload.extra['예선일'];delete payload.extra.competitionDate;}
+  if(typeof registryScheduleView_==='function'){
+    payload.entryMode=registryScheduleView_()?'schedule':'roster';
+    payload.registryVersion=original.registryVersion||'';
+    if(payload.entryMode==='roster'){delete payload.competitionDate;delete payload.extra;}
+    else if(!editingParticipantId){msg('manualMsg','일정을 변경할 선수를 먼저 선택해주세요.',true);return;}
+  }
   if(!code||!String(payload.name||'').trim()){msg('manualMsg','대회와 선수명·팀명을 입력해주세요.',true);return;}
   var snapshot=participantFormSnapshot_();
   var action=kclUi.beginAction(document.getElementById('participantSaveBtn'),'저장 중...',function(){msg('manualMsg','저장 확인이 지연되고 있습니다. 입력 내용은 유지했습니다. 목록을 새로고침해 반영 여부를 확인해주세요.',true);});

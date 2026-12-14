@@ -108,6 +108,23 @@
   #pAdmin .ops-settings :is(.round-mode-control>span,.round-mode-control>label){font-size:14px;font-weight:550}
   #pAdmin .ops-settings :is(small,select){margin:0}
   #pAdmin .ops-settings small{font-size:13px;color:var(--kcl-shell-muted)}
+  #pAdmin .ops-settings{grid-template-columns:minmax(0,1fr)}
+  .ops-publication{margin-top:16px;padding-top:14px;border-top:1px solid var(--kcl-shell-line,#d5d5d8);display:grid;gap:8px}
+  .ops-publication h3,.ops-publication p{margin:0}
+  .ops-publication button{
+    min-height:44px;padding:9px 16px;border:1px solid var(--kcl-shell-line,#d5d5d8);border-radius:10px;
+    color:var(--kcl-shell-ink,#252423);background:var(--kcl-shell-bg,#f5f5f7);
+    font:600 15px/1.4 var(--kcl-shell-type);cursor:pointer
+  }
+  .ops-publication button:disabled{opacity:.6;cursor:wait}
+  #pTeam .team-steps{grid-template-columns:repeat(3,minmax(0,1fr));margin:12px 0}
+  #pTeam .round-mode-control>label,#pTeam .ops-publication label{color:var(--kcl-shell-ink,#252423)}
+  #pTeam [data-team-step]{min-height:44px}
+  #pTeam [data-team-step][aria-pressed=true]{font-weight:750;background:var(--kcl-shell-ink,#252423);color:var(--kcl-shell-page,#fff)}
+  #pTeam :is(.team-actions,.kcl-team-settings,.competition-planning,.ops-publication)[hidden]{display:none!important}
+  .planning-schedule-link{display:inline-flex;align-items:center;min-height:44px;margin-top:12px;text-underline-offset:4px;font-weight:650}
+  body[data-registry-view=roster] :is(#partTable .cell-schedule,#finalistOrder,#participant-bulk-prelim-tools,#bulkParticipantDateHelp,#tab-players .registry-quick-tools,#kbc-final-roster,#kbc-roster-tools details,.player-workspace-card .form-field:has(input[type=date]),.schedule-editor .form-field:not(:has(#mMainNo,#mFinalNo)),#participantSortMode option[value=schedule],#ikrc-final-schedule-fields){display:none!important}
+  body[data-registry-view=schedule] :is(.workspace-tabs,#registry-utilities,[data-registry-create=participants],#partTable [data-del-part],#registry-tools-participants [data-registry-action=delete],#registry-tools-participants button[data-registry-trash],#partTable .cell-phone,.participant-core-grid .form-field:not(:has(#mDate)),.schedule-editor .form-field:has(#mMainNo,#mFinalNo)){display:none!important}
   #pAdmin .ops-toggle{display:flex;align-items:center;gap:10px;cursor:pointer;color:var(--kcl-shell-ink);font-size:15px;font-weight:600;min-height:46px}
   #pAdmin .ops-toggle input{width:22px;height:22px;min-height:22px;accent-color:var(--kcl-shell-action);margin:0}
   #pAdmin.panel.active .ops-save{margin-top:20px;align-items:center}
@@ -132,6 +149,9 @@
   #pAdmin .planning-fields{gap:10px 16px}
   #pAdmin .competition-planning label{font-size:14px}
   #pAdmin .planning-actions button{font-size:15px}
+  @media(min-width:761px){
+    :is(#admin-workspace-competition,.ops-placeholder .kcl-competition-switch) button{min-height:80px}
+  }
   @media(max-width:760px){
     .kcl-competition-switch:has(>button:nth-child(6):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}
     #registry-context .registry-extra .workspace-utilities{grid-template-columns:repeat(2,minmax(0,1fr))}

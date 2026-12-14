@@ -14,7 +14,7 @@ try {
   await page.goto(qa.origin+'/assessment/');
   await page.evaluate(a=>{_judge=a;loadAdminPanel();},api.actor);
   await page.locator('#admin-cfg-round-KBC-stage').waitFor({state:'attached'});
-  assert.deepEqual(await page.locator('#admin-cfg-round-KBC-stage option').allTextContents(),['예선','본선 1일차','본선 2일차','결선']);
+  assert.deepEqual(await page.locator('#admin-cfg-round-KBC option').allTextContents(),['예선','본선','결선']);
   await page.evaluate(a=>{hideOverlay();_judge=a;_selComp={code:'KBC',name:'KBC',currentRound:'본선',optionSettings:{kbcMainDay:'1'},isActive:true};startKbc();},api.actor);
   await page.waitForFunction(()=>participantListForCode_('KBC').length===20);
   assert.deepEqual(await page.locator('#kbc-main-day option').allTextContents(),['본선 1일차','본선 2일차']);

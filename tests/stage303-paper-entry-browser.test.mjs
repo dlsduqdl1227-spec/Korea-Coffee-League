@@ -58,7 +58,7 @@ try{
  await page.waitForFunction(()=>_adminPreviewActor&&_adminPreviewOptionsCode==='KBC');assert.deepEqual(await page.locator('#sel-comp option').evaluateAll(options=>options.map(o=>o.value).filter(Boolean)),['KBC']);
  await api.rpc('setTeamLeadPreviewPolicy',{enabled:false},api.actor);
  await page.reload();await page.waitForFunction(()=>!document.getElementById('admin-preview-box').classList.contains('active'));assert.equal(await page.evaluate(()=>_adminPreviewActor),null);
- const admin=await qa.page();await admin.goto(qa.origin+'/assessment/');await admin.evaluate(actor=>{_judge=actor;loadAdminPanel();adminSwitchSection('config');},api.actor);
+ const admin=await qa.page();await admin.goto(qa.origin+'/assessment/');await admin.evaluate(actor=>{_judge=actor;loadAdminPanel();adminSwitchSection('run');},api.actor);
  await admin.locator('#teamlead-preview-toggle').waitFor();await admin.waitForFunction(()=>!document.getElementById('teamlead-preview-toggle').disabled);assert.equal(await admin.locator('#teamlead-preview-toggle').isChecked(),false);
  await admin.locator('#teamlead-preview-toggle').check();await admin.waitForFunction(()=>document.getElementById('teamlead-preview-policy-message').textContent==='저장했습니다.');assert.equal((await api.rpc('getTeamLeadPreviewPolicy',api.actor)).enabled,true);
  const ikrc=await api.rpc('getAdminDebriefPreview','IKRC','A-1','결선',api.actor),debrief=await qa.page();await debrief.goto(qa.origin+'/debriefing/');

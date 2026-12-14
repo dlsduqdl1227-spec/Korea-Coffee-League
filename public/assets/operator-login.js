@@ -30,6 +30,7 @@
      const a=document.createElement('a');a.textContent=text;a.href=pathFor(view,next);links.append(a);
    }
    link('회원가입','signup');
+   link('아이디 찾기','find');
    link('비밀번호 찾기','reset');
    mountPoint.append(form,message,links);
    legacy.before(mountPoint);

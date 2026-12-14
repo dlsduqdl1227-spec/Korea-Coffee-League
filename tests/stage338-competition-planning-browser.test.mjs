@@ -83,7 +83,7 @@ test('planning tab stores dates and safely assigns the confirmed shortlist at mo
     const team=await qa.page(390);
     await team.addInitScript(token=>localStorage.setItem('kclAssessmentSession',JSON.stringify({judgeToken:token})),lead.judgeToken);
     await team.goto(qa.origin+'/assessment/?competition=MOB&workspace=team');
-    await team.locator('#pTeam.active .competition-planning summary').click();
+    await team.locator('#pTeam.active [data-team-step=planning]').click();
     await team.locator('#pTeam.active').getByLabel('예선 시작일',{exact:true}).waitFor();
     assert.deepEqual(await team.locator('#pTeam.active .competition-planning').evaluateAll(cards=>cards.map(card=>card.dataset.planningCode)),['MOB']);
     assert.deepEqual(team.qaErrors,[]);assert.deepEqual(team.qaMissing,[]);

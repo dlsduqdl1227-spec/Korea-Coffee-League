@@ -92,8 +92,8 @@
   const steps=[
     ['planning','일정·진출','날짜와 진출자 선택'],
     ['registry','명단·권한','선수 등록·심사 배정'],
-    ['config','대회 설정','평가·디브리핑 공개'],
-    ['run','평가·결과','점수 입력·순위 확인']
+    ['config','대회 설정','평가 구분·대회 설정'],
+    ['run','평가·결과','점수·순위·디브리핑']
   ];
   function routes(code){
     const value=encodeURIComponent(code||'');
@@ -101,6 +101,7 @@
     return {
       home:'/admin/'+(value?'?competition='+value:''),
       registry:'/registry/'+(value?'?comp='+value:''),
+      schedule:'/registry/?view=schedule'+(value?'&comp='+value:''),
       planning:ops+'&step=planning',config:ops+'&step=config',run:ops,
       debrief:'/debriefing/?from=admin&preview=1'+(value?'&comp='+value:'')
     };
@@ -121,7 +122,7 @@
           onStep(key);
           if(!document.querySelector('#admin-section-planning.active [data-planning-code]:not([hidden])[aria-busy=true]'))ready();
         };
-      }else if(mode==='registry'&&key==='registry')item.setAttribute('aria-current','page');
+      }else if((mode==='registry'&&key==='registry')||(mode==='schedule'&&key==='planning'))item.setAttribute('aria-current','page');
       if(overview){
         item.id='admin-overview-'+(key==='run'?'operations':key);
         item.className='admin-card kcl-admin-card';
@@ -141,7 +142,7 @@
     if(!overview&&root.classList.contains('ops-arriving'))showFrame(nav,mode);
     return code=>{
       const links=routes(code);
-      for(const link of nav.querySelectorAll('a[data-step]'))link.href=links[link.dataset.step];
+      for(const link of nav.querySelectorAll('a[data-step]'))link.href=mode==='schedule'&&link.dataset.step==='planning'?links.schedule:links[link.dataset.step];
       if(root.classList.contains('ops-arriving')&&code&&mode!=='overview')ready();
       return links;
     };

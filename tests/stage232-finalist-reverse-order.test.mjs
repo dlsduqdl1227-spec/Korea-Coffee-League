@@ -51,7 +51,7 @@ try{
  const denied=await(await api.handle({action:'getParticipantRoundOrder',args:[{competitionCode:'MOC',round:'본선'},judge]})).json();assert.equal(denied.success,false);
  const scoresBefore=JSON.stringify(api.db.prepare('SELECT * FROM scores').all());
  for(const width of [360,768,1440]){
-  const page=await qa.page(width);await page.goto(qa.origin+'/registry/');
+  const page=await qa.page(width);await page.goto(qa.origin+'/registry/?view=schedule');
   await page.evaluate(a=>{actor=a;document.getElementById('loginCard').classList.add('hidden');document.getElementById('main').classList.remove('hidden');loadRegistry();},api.actor);
   await page.locator('#comp option[value=MOC]').waitFor({state:'attached'});await page.locator('#comp').selectOption('MOC');
   await page.locator('#finalistOrder summary').click();await page.locator('#finalistOrderRows li').first().waitFor();

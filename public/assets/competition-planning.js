@@ -13,9 +13,8 @@
   const integer=(min,max)=>Object.assign(make('input'),{type:'number',inputMode:'numeric',min,max,step:'1'});
   const selectable='.competition-planning[data-workspace-competition]';
   function create(competitionCode,actor,team=false){
-    const root=make(team?'details':'section',null,'competition-planning');
-    if(team)root.appendChild(make('summary','일정·진출 관리'));
-    else root.dataset.workspaceCompetition=competitionCode;
+    const root=make('section',null,'competition-planning');
+    if(!team)root.dataset.workspaceCompetition=competitionCode;
     root.dataset.planningCode=competitionCode;
     const form=make('form'),status=make('p','일정을 불러오고 있습니다.','planning-status');
     status.setAttribute('role','status');
@@ -76,6 +75,28 @@
       const tools=make('div',null,'planning-preview-controls');
       tools.append(label('진출 단계',target),preview);
       result.replaceChildren(make('h4','진출자 관리'),tools);
+      let dayPanel=body.querySelector('.planning-display-day');
+      if(competitionCode==='MOB'){
+        if(!dayPanel){
+          dayPanel=fieldset('MOB 예선 평가일');dayPanel.className='planning-display-day';
+          const input=date(),button=btn('평가일 저장');
+          dayPanel.append(make('p','지정한 날짜의 예선 선수만 평가 화면에 표시합니다. 비워두면 날짜로 제한하지 않습니다.','planning-note'),
+            label('예선 평가일',input),button);
+          button.onclick=async()=>{
+            button.disabled=true;input.disabled=true;
+            try{
+              const res=await KCLAccount.rpc('updateCompetitionAdminSettings',[{code:competitionCode,optionSettings:{mobParticipantDate:input.value}},actor()]);
+              if(!res.success)throw Error(res.message);
+              model.mobParticipantDate=input.value;
+              window.dispatchEvent(new CustomEvent('kcl:mob-day-saved',{detail:{date:input.value}}));
+              tell('MOB 예선 평가일을 저장했습니다.');
+            }catch(error){tell(error.message||'평가일을 저장하지 못했습니다.',true);}
+            finally{button.disabled=false;input.disabled=false;}
+          };
+          result.before(dayPanel);
+        }
+        if(!dayPanel.querySelector('input').value)dayPanel.querySelector('input').value=model.mobParticipantDate||'';
+      }
       controls();
     }
     async function load(){
@@ -213,7 +234,11 @@
     }
     reload.onclick=load;
     root.loadCompetitionPlanning=()=>{if(!model&&!busy)load();};
-    if(team)root.addEventListener('toggle',()=>{if(root.open)root.loadCompetitionPlanning();});
+    if(!team){
+      const link=make('a','선수별 일정·경연순서','planning-schedule-link');
+      link.href=KCLAdminFlow.routes(competitionCode).schedule;
+      body.append(link);
+    }
     return root;
   }
   function activateSelection(){

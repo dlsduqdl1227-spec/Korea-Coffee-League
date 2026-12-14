@@ -2034,7 +2034,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <script src="/assets/site-copy.js?v=338"></script>
 <script src="/assets/account-security.js?v=321"></script>
 <link rel="stylesheet" href="/assets/operator-accounts.css?v=329">
-<script src="/assets/operator-login.js?v=347"></script>
+<script src="/assets/operator-login.js?v=352"></script>
 <script src="/assets/all-competition-backup.js?v=348"></script>
 <script src="/assets/final-evaluation-workflow.js?v=322"></script>
 <script defer src="/assets/ikrc-score-history.js?v=293"></script>
@@ -2042,8 +2042,8 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <script defer src="/assets/kcl-ui.js?v=331"></script>
 <link rel="stylesheet" href="/assets/admin-workspace.css?v=277">
 <link rel="stylesheet" href="/assets/admin-appearance.css?v=327">
-<script src="/assets/admin-flow.js?v=348"></script>
-<script defer src="/assets/operations-workspace.js?v=348"></script>
+<script src="/assets/admin-flow.js?v=352"></script>
+<script defer src="/assets/operations-workspace.js?v=352"></script>
 <link rel="stylesheet" href="/assets/kcr-viewport.css?v=228">
 <script defer src="/assets/kcr-viewport.js?v=228"></script>
 <link rel="stylesheet" href="/assets/station-manager.css?v=246">
@@ -2055,7 +2055,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <link rel="stylesheet" href="/assets/operational-health.css?v=278">
 <link rel="stylesheet" href="/assets/evaluation-attribute-layout.css?v=20261214">
 <link rel="stylesheet" href="/assets/competition-planning.css?v=346">
-<script src="/assets/competition-planning.js?v=348"></script>
+<script src="/assets/competition-planning.js?v=352"></script>
 <script src="/assets/evaluation-navigation.js?v=328"></script>
 <link rel="stylesheet" href="/assets/mobile-score-flow.css?v=335">
 <script src="/assets/mobile-score-flow.js?v=337"></script>
@@ -2064,14 +2064,14 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <link rel="stylesheet" href="/assets/ktcc-finals.css?v=302">
 <script defer src="/assets/ktcc-finals.js?v=312"></script>
 <link rel="stylesheet" href="/assets/paper-entry.css?v=304">
-<script defer src="/assets/paper-entry.js?v=345"></script>
+<script defer src="/assets/paper-entry.js?v=352"></script>
 <link rel="stylesheet" href="/assets/kcl-refinement.css?v=327">
 <link rel="stylesheet" href="/assets/kcl-shell.css?v=331">
 <script defer src="/assets/kcl-page-motion.js?v=331"></script>
 <link rel="stylesheet" href="/assets/competition-portal.css?v=20261214-2">
 <link rel="stylesheet" href="/assets/ikrc-final-timetable.css?v=282">
 <link rel="stylesheet" href="/assets/competition-screen.css?v=328">
-<link rel="stylesheet" href="/assets/admin-flow.css?v=349">
+<link rel="stylesheet" href="/assets/admin-flow.css?v=352">
 <script defer src="/assets/ikrc-final-timetable.js?v=282"></script>
 <link rel="stylesheet" href="/assets/kcl-layout.css?v=348">
 </head>
@@ -2162,6 +2162,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
   <button class="btn-outline" id="btn-review" style="display:none" onclick="goReview()">내 평가 검수</button>
   <button class="btn-outline" id="btn-calibration" style="display:none" onclick="goCalibrationResults()">심사 켈리브레이션</button>
   <button class="btn-outline" id="btn-ikrc-seed-vote" style="display:none" onclick="openIkrcSeedToCup_(_selComp)">Seed to Cup 운영 / 결과</button>
+  <div class="assignment-links"><a class="kcl-inline-link" href="/account/?view=verify-email">복구 이메일 확인</a></div>
   <button class="btn-danger" onclick="doLogout()">로그아웃</button>
 </div>
 
@@ -2185,10 +2186,10 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
     </div>
     <div id="admin-section-config" class="admin-manage-section">
       <div id="admin-config-list"></div>
-      <section class="ops-shared-policy" aria-label="전체 대회 공통 설정"><h3>전체 대회 공통</h3></section>
     </div>
     <div id="admin-section-run" class="admin-manage-section active">
       <div id="admin-comp-list"></div>
+      <section class="ops-shared-policy" aria-label="전체 대회 디브리핑 권한"><h3>디브리핑 권한</h3></section>
       <details class="ops-server">
         <summary>KCL 서버 상태 <span id="ops-signal" role="status">확인 중</span></summary>
         <section id="server-health-card" class="d1-usage-card" aria-live="polite">
@@ -4780,12 +4781,6 @@ function ikrcRenderStationConfigForRound_(prefix, cfg, round, stationOnly) {
 }
 function configSelectableOptionsHtml_(cfg, prefix) {
   var code = String(cfg && cfg.code || '').toUpperCase();
-  if (code === 'MOB') {
-    if (prefix === 'admin-cfg') return '';
-    var mobParticipantDate = String(competitionOptionSettings_(cfg).mobParticipantDate || '').trim();
-    return '<div class="review-edit-help" style="margin:10px 0 8px">MOB 심사위원·헤드 평가 화면에 표시할 참가자 날짜를 선택합니다. 날짜를 바꿔도 이전 날짜의 선수·점수·검수 자료는 삭제되지 않습니다.</div>' +
-      '<div class="admin-form-grid"><label class="admin-field"><span>평가 참가자 표시일</span><input type="date" id="' + prefix + '-mob-participant-date-' + code + '" value="' + escHtml(mobParticipantDate) + '"></label></div>';
-  }
   if (code === 'IKRC') {
     var stations = ikrcStationSettings_(cfg);
     return (typeof stationCupIdentityHtml_ === 'function' ? stationCupIdentityHtml_(code, prefix, cfg.currentRound || '예선') : '') + '<p class="station-config-help">스테이션을 눌러 번호 범위와 용도를 설정하세요.</p><details class="station-config-help"><summary>운영 안내</summary><p>켈리브레이션은 공식 점수에 포함되지 않습니다. 선수 연결은 <b>블라인드코드 · 선수 연결</b>에서 관리합니다. 스테이션을 삭제해도 제출 기록은 유지됩니다.</p></details>' +
@@ -4842,13 +4837,6 @@ function configSelectableOptionsPayload_(code, prefix, cfg) {
   if (code === 'KBC') {
     var stage = document.getElementById(prefix + '-round-KBC-stage');
     return {kbcMainDay:stage && /^본선:[12]$/.test(stage.value) ? stage.value.split(':')[1] : (competitionOptionSettings_(cfg).kbcMainDay || '1')};
-  }
-  if (code === 'MOB') {
-    var mobDateEl = document.getElementById(prefix + '-mob-participant-date-' + code);
-    if (!mobDateEl) return null;
-    var mobParticipantDate = mobDateEl ? String(mobDateEl.value || '').trim() : '';
-    if (mobParticipantDate && !/^\d{4}-\d{2}-\d{2}$/.test(mobParticipantDate)) { toast('MOB 평가 참가자 표시일을 달력에서 선택해주세요.', true); return false; }
-    return {mobParticipantDate:mobParticipantDate};
   }
   if (code === 'IKRC') {
     var container = document.getElementById(prefix + '-ikrc-stations-' + code);
@@ -6061,7 +6049,7 @@ function usesSharedFinalRules_(code) { return ['MOC'].indexOf(String(code || '')
 function competitionRoundLabel_(code, round, options) {
   var r = normalizeRoundForCompetition_(code, round);
   if(String(code||'').toUpperCase()==='KBC'&&r==='본선'&&options)return '본선 '+(options.kbcMainDay==='2'?'2':'1')+'일차';
-  return usesSharedFinalRules_(code) && r === '본선' ? '결선 · 본선 경기' : (r || '-');
+  return r || '-';
 }
 function competitionRoundControlHtml_(prefix, code, selected, options) {
   code = String(code || '').toUpperCase();
@@ -6069,25 +6057,13 @@ function competitionRoundControlHtml_(prefix, code, selected, options) {
   var id = prefix + '-round-' + code;
   if (code === 'KBC') {
     var selectedStage = selected === '본선' ? '본선:' + ((options || {}).kbcMainDay === '2' ? '2' : '1') : selected;
-    return '<label class="round-mode-control"><span>평가 구분</span><select id="' + id + '-stage" onchange="document.getElementById(\'' + id + '\').value=this.value.split(\':\')[0]">' +
-      [['예선','예선'],['본선:1','본선 1일차'],['본선:2','본선 2일차'],['결선','결선']].map(function(pair){return '<option value="'+pair[0]+'"'+(pair[0]===selectedStage?' selected':'')+'>'+pair[1]+'</option>';}).join('') +
-      '</select><input type="hidden" id="'+id+'" value="'+escHtml(selected)+'"></label>';
+    return '<div class="round-mode-control"><label for="'+id+'">평가 구분</label><select id="'+id+'" onchange="document.getElementById(\''+id+'-day-wrap\').hidden=this.value!==\'본선\'">'+
+      adminRoundOptionsHtml_(code,selected)+'</select>'+
+      '<label id="'+id+'-day-wrap"'+(selected==='본선'?'':' hidden')+'>본선 일차<select id="'+id+'-stage">'+
+      [['본선:1','1일차'],['본선:2','2일차']].map(function(pair){return '<option value="'+pair[0]+'"'+(pair[0]===selectedStage||selected!=='본선'&&pair[0]==='본선:'+((options||{}).kbcMainDay==='2'?'2':'1')?' selected':'')+'>'+pair[1]+'</option>';}).join('')+
+      '</select></label></div>';
   }
-  if (!usesSharedFinalRules_(code)) return '<label class="round-mode-control"><span>평가 구분</span><select id="' + id + '">' + adminRoundOptionsHtml_(code, selected) + '</select></label>';
-  var shared = selected === '본선' || selected === '결선';
-  var stage = shared ? selected : '본선';
-  var group = shared ? '결선' : selected;
-  var groups = ['예선','결선'];
-  if (group && groups.indexOf(group) < 0) groups.unshift(group);
-  var change = "syncCompetitionRoundControl_('" + prefix + "','" + code + "')";
-  return '<div class="round-mode-control">' +
-    '<label for="' + id + '-group">평가 구분</label>' +
-    '<select id="' + id + '-group" onchange="' + change + '">' + groups.map(function(r){return '<option value="' + escHtml(r) + '"' + (r === group ? ' selected' : '') + '>' + escHtml(r) + '</option>';}).join('') + '</select>' +
-    '<details class="round-stage-control station-config-help" id="' + id + '-stage-wrap"' + (shared ? '' : ' hidden') + '>' +
-      '<summary id="' + id + '-stage-label">진행 경기: ' + (stage === '본선' ? '본선 경기' : '최종 결승') + '</summary>' +
-      '<label for="' + id + '-stage">결선 경기 구분</label><select id="' + id + '-stage" onchange="' + change + '">' +
-      ['본선','결선'].map(function(r){return '<option value="' + r + '"' + (r === stage ? ' selected' : '') + '>' + (r === '본선' ? '본선 경기' : '최종 결승') + '</option>';}).join('') + '</select><p>같은 평가표를 사용하며 경기별 점수는 따로 보관합니다.</p>' +
-    '</details><input type="hidden" id="' + id + '" value="' + escHtml(selected) + '"></div>';
+  return '<label class="round-mode-control"><span>평가 구분</span><select id="' + id + '">' + adminRoundOptionsHtml_(code, selected) + '</select></label>';
 }
 function syncCompetitionRoundControl_(prefix, code) {
   var id = prefix + '-round-' + String(code || '').toUpperCase();
@@ -6401,11 +6377,12 @@ function adminRenderRunCards_() {
       '<h3>결과 확인</h3><div class="admin-comp-actions ops-results">' +
         '<button data-act="rank">실시간 순위</button>' +
         '<a data-act="debrief-preview" href="'+escHtml(KCLAdminFlow.routes(code).debrief)+'">디브리핑 미리보기</a>' +
-      '</div>' +
+      '</div>' + debriefPublicationCardHtml_(c,'admin-debrief') +
       '<section class="workspace-operation-extras"><h3>심사 도구·백업</h3><div class="admin-comp-actions">' + extra +
         '<button data-act="judge-qr">심사 웹 QR</button>' +
         '<button data-act="score-backup">점수·검수 백업</button>' +
       '</div></section>';
+    bindDebriefPublicationCard_(div,c,'admin-debrief');
     var evaluateButton = div.querySelector('[data-act="eval"]');
     if (isKcacFinalConfig_(c)) evaluateButton.textContent = '결선 평가표';
     if (ikrcPreview) evaluateButton.textContent = '결선 평가표 미리보기';
@@ -6458,6 +6435,32 @@ function adminRenderPlanningCards_(){
     wrap.appendChild(card);
   });
 }
+function debriefPublicationCardHtml_(cfg,prefix){
+  var id=prefix+'-debrief-'+cfg.code;
+  return '<section class="ops-publication"><h3>선수 디브리핑</h3>'+debriefPublicationControlHtml_(cfg,prefix)+
+    '<label class="ops-toggle"><input type="checkbox" id="'+id+'" '+(cfg.debriefing?'checked':'')+'> 선택한 단계 공개</label>'+
+    '<button type="button" data-debrief-publication-save>공개 설정 저장</button><p role="status"></p></section>';
+}
+function bindDebriefPublicationCard_(card,cfg,prefix){
+  var section=card.querySelector('.ops-publication'),save=section.querySelector('[data-debrief-publication-save]'),status=section.querySelector('[role=status]');
+  save.onclick=async function(){
+    if(save.disabled)return;
+    var draft={code:cfg.code,debriefing:section.querySelector('input[type=checkbox]').checked,
+      optionSettings:{debriefingPhases:readDebriefPublicationPhases_(cfg,prefix)}};
+    var fields=Array.from(section.querySelectorAll('button,input,select'));
+    fields.forEach(function(field){field.disabled=true;});status.textContent='공개 설정을 저장합니다.';
+    try{
+      var res=await KCLAccount.rpc('updateCompetitionAdminSettings',[draft,adminActorPayload_()]);
+      if(!res.success)throw Error(res.message);
+      cfg.debriefing=draft.debriefing;cfg.debriefingPhases=draft.optionSettings.debriefingPhases;
+      cfg.optionSettings=Object.assign({},cfg.optionSettings,draft.optionSettings);
+      status.textContent=cfg.debriefing?debriefPublicationLabel_(cfg)+' 디브리핑을 공개했습니다.':'디브리핑을 비공개로 변경했습니다.';
+      if(isAdminRole()&&window.KCLOperations)KCLOperations.refresh();
+      card.querySelector('[data-debrief-state]')?.replaceChildren(cfg.debriefing?debriefPublicationLabel_(cfg)+' 공개':'디브리핑 비공개');
+    }catch(error){status.textContent=error.message||'공개 설정을 저장하지 못했습니다.';}
+    finally{fields.forEach(function(field){field.disabled=false;});}
+  };
+}
 function adminRenderConfigList_(savedCode) {
   var wrap = document.getElementById('admin-config-list');
   if (!wrap) return;
@@ -6476,9 +6479,6 @@ function adminRenderConfigList_(savedCode) {
       '<section><h3>심사위원 평가</h3>' +
         competitionRoundControlHtml_('admin-cfg', code, c.currentRound || '', c.optionSettings) +
         '<label class="ops-toggle"><input type="checkbox" id="admin-cfg-active-' + code + '" ' + (c.isActive ? 'checked' : '') + '> 대회 오픈</label></section>' +
-      '<section><h3>선수 디브리핑</h3>' +
-        debriefPublicationControlHtml_(c,'admin-cfg') +
-        '<label class="ops-toggle"><input type="checkbox" id="admin-cfg-debrief-' + code + '" ' + (c.debriefing ? 'checked' : '') + '> 선택한 단계 공개</label></section>' +
       '</div>' +
       '<label class="round-mode-control ops-rename"><span>대회명</span><input type="text" id="admin-cfg-name-' + code + '" value="' + escHtml(c.name || '') + '"></label>' +
       (special?'<section tabindex="-1" class="ops-special"><h3>'+(code==='KTCC'?'세션별 주제':'스테이션 관리')+'</h3>'+special+'</section>':'')+
@@ -6500,14 +6500,12 @@ function adminSaveCompetitionConfig(cfg) {
     code: code,
     name: (document.getElementById('admin-cfg-name-' + code) || {}).value || cfg.name || code,
     currentRound: (document.getElementById('admin-cfg-round-' + code) || {}).value || cfg.currentRound || '',
-    isActive: !!((document.getElementById('admin-cfg-active-' + code) || {}).checked),
-    debriefing: !!((document.getElementById('admin-cfg-debrief-' + code) || {}).checked)
+    isActive: !!((document.getElementById('admin-cfg-active-' + code) || {}).checked)
   };
   var optionSettings = configSelectableOptionsPayload_(code, 'admin-cfg', cfg);
   if (optionSettings === false) return;
-  if (optionSettings) payload.optionSettings = Object.assign({}, cfg.optionSettings || {}, optionSettings);
-  payload.optionSettings=Object.assign({},payload.optionSettings||cfg.optionSettings||{},{debriefingPhases:readDebriefPublicationPhases_(cfg,'admin-cfg')});
-  if(code==='KBC'&&cfg.currentRound==='본선'&&payload.currentRound==='결선'&&!confirm('선수등록에서 선택한 결선 명단으로 전환할까요? 본선 기록은 그대로 보존됩니다.'))return;
+  if (optionSettings) payload.optionSettings = optionSettings;
+  if(code==='KBC'&&cfg.currentRound==='본선'&&payload.currentRound==='결선'&&!confirm('일정·진출에서 선택한 결선 명단으로 전환할까요? 본선 기록은 그대로 보존됩니다.'))return;
   showOverlay();
   google.script.run.withSuccessHandler(function(res){
     hideOverlay(); toast((res && res.message) || (res && res.success ? '저장 완료' : '저장 실패'), !(res && res.success));
@@ -6572,14 +6570,12 @@ function teamSaveCompetitionConfig(cfg) {
     rowIndex: cfg.rowIndex,
     code: code,
     currentRound: (document.getElementById('team-cfg-round-' + code) || {}).value || cfg.currentRound || '',
-    isActive: !!((document.getElementById('team-cfg-active-' + code) || {}).checked),
-    debriefing: !!((document.getElementById('team-cfg-debrief-' + code) || {}).checked)
+    isActive: !!((document.getElementById('team-cfg-active-' + code) || {}).checked)
   };
   var optionSettings = configSelectableOptionsPayload_(code, 'team-cfg', cfg);
   if (optionSettings === false) return;
-  if (optionSettings) payload.optionSettings = Object.assign({}, cfg.optionSettings || {}, optionSettings);
-  payload.optionSettings=Object.assign({},payload.optionSettings||cfg.optionSettings||{},{debriefingPhases:readDebriefPublicationPhases_(cfg,'team-cfg')});
-  if(code==='KBC'&&cfg.currentRound==='본선'&&payload.currentRound==='결선'&&!confirm('선수등록에서 선택한 결선 명단으로 전환할까요? 본선 기록은 그대로 보존됩니다.'))return;
+  if (optionSettings) payload.optionSettings = optionSettings;
+  if(code==='KBC'&&cfg.currentRound==='본선'&&payload.currentRound==='결선'&&!confirm('일정·진출에서 선택한 결선 명단으로 전환할까요? 본선 기록은 그대로 보존됩니다.'))return;
   showOverlay();
   google.script.run.withSuccessHandler(function(res){
     hideOverlay();
@@ -6658,14 +6654,12 @@ function loadTeamPanel() {
             '<div class="admin-card-top">' + compLogoHtml(c.code, 'admin-card-logo') + '<div class="comp-card-text">' +
               '<div class="admin-comp-name">' + escHtml(c.name) + '</div>' +
               '<div class="admin-comp-round">현재 라운드: ' + escHtml(competitionRoundLabel_(c.code, c.currentRound, c.optionSettings)) + '</div>' +
-              '<div style="margin-top:6px">' + compTeamBadgeHtml(c.code) + '<span class="role-mode-badge">' + (c.isActive ? '대회 오픈' : '대회 닫힘') + '</span><span class="role-mode-badge">' + (c.debriefing ? debriefPublicationLabel_(c)+' 공개' : '디브리핑 비공개') + '</span></div>' +
+              '<div style="margin-top:6px">' + compTeamBadgeHtml(c.code) + '<span class="role-mode-badge">' + (c.isActive ? '대회 오픈' : '대회 닫힘') + '</span><span class="role-mode-badge" data-debrief-state>' + (c.debriefing ? debriefPublicationLabel_(c)+' 공개' : '디브리핑 비공개') + '</span></div>' +
             '</div></div>' +
             '<div class="admin-form-grid" style="margin-bottom:10px">' +
               competitionRoundControlHtml_('team-cfg', c.code, c.currentRound || '', c.optionSettings) +
-              debriefPublicationControlHtml_(c,'team-cfg') +
               '<div class="admin-check-row wide">' +
                 '<label><input type="checkbox" id="team-cfg-active-' + String(c.code).toUpperCase() + '" ' + (c.isActive ? 'checked' : '') + '> 대회 오픈</label>' +
-                '<label><input type="checkbox" id="team-cfg-debrief-' + String(c.code).toUpperCase() + '" ' + (c.debriefing ? 'checked' : '') + '> 선택한 단계의 디브리핑 오픈</label>' +
               '</div>' +
             '</div>' +
             configSelectableOptionsHtml_(c, 'team-cfg') +
@@ -6678,7 +6672,8 @@ function loadTeamPanel() {
               (cardCode === 'IKRC' ? '' : '<button data-act="review">' + (c.currentRound !== '예선' ? '평가 관리 · 반려' : '평가 검수/수정') + '</button>') +
               '<button data-act="score-backup">점수·검수 백업</button>' +
               '<button data-act="judge-qr">심사 웹 QR</button>' + kcrCalibrationButtons + teamLeadHeadButtons + blindButton + seedButton +
-            '</div>';
+            '</div>'+debriefPublicationCardHtml_(c,'team-debrief');
+          bindDebriefPublicationCard_(div,c,'team-debrief');
           if (String(c.code || '').toUpperCase() === 'IKRC' || String(c.code || '').toUpperCase() === 'KCR') {
             var teamIkrcRound = div.querySelector('#team-cfg-round-IKRC');
             if (String(c.code || '').toUpperCase() === 'KCR') teamIkrcRound = div.querySelector('#team-cfg-round-KCR');
