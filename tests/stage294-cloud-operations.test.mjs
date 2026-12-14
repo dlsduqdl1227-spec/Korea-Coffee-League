@@ -57,15 +57,19 @@ test('the deployment audit waits for the requested source without suppressing au
   const stale=await readAuditAtRelease(async()=>{count++;return Response.json({success:true,release:{sourceId:'previous'},healthy:true});},'current',pause);
   assert.equal(count,5);assert.equal(pauses,4);assert.notEqual(stale.data.release.sourceId,'current');
 });
+function operationsFixtureSource(){
+  return fs.readFileSync(new URL('../functions/api/operations.js',import.meta.url),'utf8')
+    .replace('../../lib/http-security.mjs',new URL('../lib/http-security.mjs',import.meta.url).href);
+}
 test('operations endpoint rejects unsigned requests before touching D1',async()=>{
-  let source=fs.readFileSync(new URL('../functions/api/operations.js',import.meta.url),'utf8');
+  let source=operationsFixtureSource();
   source=source.replace("import {RELEASE_INFO} from '../../lib/release-info.mjs';","const RELEASE_INFO={commit:'test'};").replace("import {verifyOperationsToken} from '../../lib/ops-auth.mjs';","const verifyOperationsToken=async()=>false;").replace("import {runCompetitionAudit} from './rpc.js';","const runCompetitionAudit=()=>{throw new Error('D1 must not be touched');};");
   const {onRequestPost}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
   const response=await onRequestPost({request:new Request('https://qa.test/api/operations',{method:'POST',body:'{}'}),env:{}});assert.equal(response.status,401);
 });
 
 test('machine diagnostics export only a health boolean and flag both errors and warnings',async()=>{
-  let source=fs.readFileSync(new URL('../functions/api/operations.js',import.meta.url),'utf8');
+  let source=operationsFixtureSource();
   source=source.replace("import {RELEASE_INFO} from '../../lib/release-info.mjs';","const RELEASE_INFO={sourceId:'test'};")
     .replace("import {verifyOperationsToken} from '../../lib/ops-auth.mjs';","const verifyOperationsToken=async()=>true;")
     .replace("import {runCompetitionAudit} from './rpc.js';","let status='ok'; export const setStatus=value=>{status=value;}; const runCompetitionAudit=async()=>({status,records:99,rounds:[{records:99}],scores:[{name:'private-fixture',score:87}]});");
