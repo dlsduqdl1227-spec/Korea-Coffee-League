@@ -43,8 +43,8 @@ try{
   await page.screenshot({path:'tmp/stage277-qa/registry-'+width+'.png',fullPage:true});
   assert.equal(state.pageOverflow,false);assert.deepEqual(state.overflow,[],width+'px');
   const layout=await page.evaluate(()=>{
-   const header=document.querySelector('.kcl-site-inner').getBoundingClientRect(),main=document.querySelector('main.wrap').getBoundingClientRect();
-   const nodes=['#comp','#tabbtn-players','#registry-tools-participants input[type=search]','.registry-create'];
+   const header=document.querySelector('#main .ops-header').getBoundingClientRect(),main=document.querySelector('main.wrap').getBoundingClientRect();
+   const nodes=['#admin-workspace-competition button','#tabbtn-players','#registry-tools-participants input[type=search]','.registry-create'];
    return {alignment:Math.abs(header.left-main.left),sortInFilters:!!document.querySelector('.registry-list-filters #participantSortMode'),smallest:Math.min(...nodes.map(s=>document.querySelector(s).getBoundingClientRect().height))};
   });
   assert.ok(layout.alignment<1,width+'px header and content have the same gutter');

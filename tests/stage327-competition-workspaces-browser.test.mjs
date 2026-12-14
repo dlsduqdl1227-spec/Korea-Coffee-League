@@ -47,11 +47,11 @@ try{
  const visibleCards=()=>page.locator('#team-comp-list [data-team-competition]:visible').evaluateAll(ns=>ns.map(n=>n.dataset.teamCompetition));
  assert.deepEqual(await visibleCards(),['KCR']);
  assert.equal(await page.locator('#kcr-team-class-link').isVisible(),true);
- assert.equal(await page.locator('#pTeam [data-act=save-cfg]:visible').count(),0);
+ assert.equal(await page.locator('#pTeam [data-act=save-cfg]:visible').count(),1);
  await page.locator('#team-workspace-competition [data-kcl-code=KBC]').click();
  assert.deepEqual(await visibleCards(),['KBC']);
  assert.equal(await page.locator('#kcr-team-class-link').isVisible(),false);
- await page.locator('[data-team-competition=KBC] summary').first().click();
+ assert.ok(await page.locator('[data-team-competition=KBC] .kcl-team-settings').isVisible());
  assert.equal(await page.locator('#pTeam [data-act=save-cfg]:visible').count(),1);
  for(const width of [360,768,1440]){
   await page.setViewportSize({width,height:850});

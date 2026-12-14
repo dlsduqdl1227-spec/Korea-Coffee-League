@@ -145,6 +145,7 @@
     #pAdmin.panel.active .admin-comp-actions :is(button,a){font-size:14px}
   }
   @media(max-width:375px){
+    :is(#pAdmin,#main,.ops-placeholder) .ops-current{display:grid;grid-template-columns:minmax(0,1fr)}
     .ops-steps :is(a,button){font-size:13px;padding-inline:0}
     #pAdmin .planning-fields{grid-template-columns:1fr}
     :is(#pAdmin,#main,.ops-placeholder) .ops-current span{font-size:13px}

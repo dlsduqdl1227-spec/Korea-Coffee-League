@@ -44,6 +44,10 @@
     caption.textContent=selection.code+' · '+selection.round+' · '+selection.label+
       (selection.code==='KBC'?' · 현재 KBC는 공통 평가표입니다.':'');
     host.replaceChildren(frame);
+    // Keep the role selector and the start of the new sheet visible together.
+    if(host.getBoundingClientRect().top>window.innerHeight-180){
+      details.scrollIntoView({block:'start',behavior:'instant'});
+    }
   }
   const changed=()=>{if(host.firstElementChild)render();};
   comp.addEventListener('change',()=>{
