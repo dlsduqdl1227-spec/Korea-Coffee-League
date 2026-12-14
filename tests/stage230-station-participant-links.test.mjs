@@ -49,19 +49,19 @@ try{
  for(const width of [360,768,1440]){
   const page=await qa.page(width);await page.goto(qa.origin+'/assessment/');
   const configs=(await api.rpc('getConfig')).configs;
-  await page.evaluate(({actor,configs})=>{_judge=actor;_configs=configs;_adminConsole.configs=configs;showPanel('pAdmin');adminSwitchSection('config');adminRenderConfigList_();},{actor:api.actor,configs});
+  await page.evaluate(({actor,configs})=>{_judge=actor;_configs=configs;_adminConsole.configs=configs;showPanel('pAdmin');adminRenderRunCards_();adminRenderConfigList_();},{actor:api.actor,configs});
   await selectOperationsCompetition(page,'KCR','stations');
-  const box=page.locator('#admin-config-card-KCR .station-cup-identities');
+  const box=page.locator('#admin-station-editor-KCR .station-cup-identities');
   await box.locator('summary').click();await box.locator('[data-cup-load]').click();
   await box.locator('[data-cup-station]').waitFor();assert.match(await box.innerText(),/예선 선수/);
-  await page.locator('#admin-cfg-round-KCR').selectOption('결선');
+  await page.locator('[data-kcr-edit-round]').selectOption('결선');
   assert.equal(await box.locator('[data-cup-result]').innerText(),'');
   await box.locator('[data-cup-load]').click();await box.locator('[data-cup-station]').waitFor();
   assert.match(await box.innerText(),/결선 선수/);assert.doesNotMatch(await box.innerText(),/예선 선수/);
   await box.locator('[data-cup-station]').selectOption('stable-c');assert.match(await box.innerText(),/선수 미연결/);
   assert.equal((await inspectPage(page)).pageOverflow,false);
   await page.screenshot({path:`tmp/stage230-qa/links-${width}.png`});
-  await page.evaluate(judge=>{_judge=judge;adminRenderConfigList_();},judges[0]);
+  await page.evaluate(judge=>{_judge=judge;adminRenderRunCards_();},judges[0]);
   assert.equal(await page.locator('.station-cup-identities').count(),0);
   assert.deepEqual(page.qaErrors,[]);await page.close();
  }

@@ -57,7 +57,8 @@ assert.match(functionSource(assessment, "adminRenderRunCards_"), /ikrc-head-inpu
 assert.match(functionSource(assessment, "adminRenderRunCards_"), /ikrc-cal-input/);
 assert.match(functionSource(assessment, "adminRenderRunCards_"), /mob-sens-head/);
 assert.match(functionSource(assessment, "managementOpenKcrCalibration_"), /scope === 'station' \? 'station'/);
-assert.match(functionSource(assessment, "adminOpenCompetitionSettings_"), /adminSwitchSection\('config'\)/);
+assert.match(functionSource(assessment, "adminRenderRunCards_"), /stationWorkspaceHtml_\(c,'admin-station'\)/);
+assert.doesNotMatch(functionSource(assessment, "focusKcrStationManager_"), /adminSwitchSection\('config'\)/);
 
 const forbiddenNotice = /헤드는 직접 팀별 켈리브레이션을 평가한 스테이션만|대회팀장·관리자는 모든 스테이션|헤드는 배정되었거나 공식 대회평가를 제출한 스테이션/;
 assert.doesNotMatch(assessment, forbiddenNotice);

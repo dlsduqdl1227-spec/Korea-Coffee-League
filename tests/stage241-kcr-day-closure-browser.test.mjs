@@ -15,11 +15,11 @@ try {
     const page=await qa.page(width);await page.goto(qa.origin+'/assessment/');
     await page.evaluate(actor=>{_judge=actor;_adminPreferredSection='config';loadAdminPanel();},api.actor);
     await selectOperationsCompetition(page,'KCR','stations');
-    const panel=page.locator('#admin-config-card-KCR [data-kcr-station-manager]');await panel.waitFor();
+    const panel=page.locator('#admin-station-editor-KCR [data-kcr-station-manager]');await panel.waitFor();
     await panel.locator('[data-kcr-close-day="1"]').check();
-    const saved=page.waitForResponse(r=>r.request().postDataJSON()?.action==='updateCompetitionAdminSettings');
-    await page.locator('#admin-config-card-KCR [data-save=KCR]').click();assert.equal((await(await saved).json()).success,true);
-    await page.waitForFunction(()=>document.querySelectorAll('#admin-config-card-KCR fieldset[disabled]').length===2);
+    const saved=page.waitForResponse(r=>r.request().postDataJSON()?.action==='saveKcrStationSettings');
+    await page.locator('#admin-station-editor-KCR [data-kcr-save-stations]').click();assert.equal((await(await saved).json()).success,true);
+    await page.waitForFunction(()=>document.querySelectorAll('#admin-station-editor-KCR fieldset[disabled]').length===2);
     await panel.locator('[data-station-id="stable-b"] > summary').click();
     assert.equal(await panel.locator('[data-station-id="stable-b"] [data-field=start]').isDisabled(),true);
     assert.equal(await panel.locator('[data-station-id="stable-c"] [data-field=start]').isDisabled(),false);

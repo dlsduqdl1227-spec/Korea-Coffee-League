@@ -4541,9 +4541,12 @@ async function saveIkrcStationSettings(env, payload, actorArg) {
   if (!auth.ok) return auth.res;
   const cfg = await env.DB.prepare('SELECT * FROM competitions WHERE code=?').bind('IKRC').first();
   if (!cfg) return { success:false, message:'IKRC 대회 설정을 찾을 수 없습니다.' };
-  const round = normalizeRoundForCompetition_('IKRC', cfg.current_round || '예선');
-  const requestedRound = normalizeRoundForCompetition_('IKRC', payload && payload.currentRound || round);
-  if (requestedRound !== round) return { success:false, message:'IKRC 진행 라운드가 변경되었습니다. 스테이션 화면을 새로 열어주세요.' };
+  const activeRound = normalizeRoundForCompetition_('IKRC', cfg.current_round || '예선');
+  const editRound = safeStr(payload?.editRound);
+  if(editRound&&!['예선','결선'].includes(editRound))return {success:false,message:'설정할 라운드를 선택해주세요.'};
+  const round = editRound || activeRound;
+  const requestedRound = normalizeRoundForCompetition_('IKRC', payload && payload.currentRound || activeRound);
+  if (!editRound&&requestedRound !== activeRound) return { success:false, message:'IKRC 진행 라운드가 변경되었습니다. 스테이션 화면을 새로 열어주세요.' };
   const normalized = normalizeIkrcStationListServer_(payload && payload.stations, true);
   if (!normalized.ok) return { success:false, message:normalized.message };
 
@@ -4552,30 +4555,38 @@ async function saveIkrcStationSettings(env, payload, actorArg) {
   const roundKey = ikrcStationRoundKeyServer_(round);
   const byRound = Object.assign({}, currentRaw.byRound && typeof currentRaw.byRound === 'object' ? currentRaw.byRound : {});
   byRound[roundKey] = normalized.list;
+  const other=roundKey==='예선'?'결선':'예선';
+  if(!Array.isArray(byRound[other])||!byRound[other].length)byRound[other]=ikrcStationSettingsServer_(cfg,other);
+  const activeStations=byRound[ikrcStationRoundKeyServer_(activeRound)];
   const candidate = Object.assign({}, currentRaw, {
     byRound,
-    stations:normalized.list,
-    station1Prefix:normalized.list[0] ? normalized.list[0].prefix : 'A',
-    station2Prefix:normalized.list[1] ? normalized.list[1].prefix : 'B'
+    stations:activeStations,
+    station1Prefix:activeStations[0] ? activeStations[0].prefix : 'A',
+    station2Prefix:activeStations[1] ? activeStations[1].prefix : 'B'
   });
-  const checked = validateIkrcStationOptionSettings_(candidate, round);
+  const checked = validateIkrcStationOptionSettings_(candidate, activeRound);
   if (!checked.ok) return { success:false, message:checked.message };
 
   const before = ikrcStationSettingsServer_(cfg, round);
-  const stationChanged = ikrcStationFingerprintServer_(before) !== ikrcStationFingerprintServer_(checked.list);
+  const savedStations=checked.settings.byRound[roundKey];
+  const stationChanged = ikrcStationFingerprintServer_(before) !== ikrcStationFingerprintServer_(savedStations);
+  if(editRound&&stationChanged&&(!Array.isArray(payload.previousStations)||
+    ikrcStationFingerprintServer_(before)!==ikrcStationFingerprintServer_(payload.previousStations)))
+    return {success:false,message:'다른 운영자가 스테이션을 변경했습니다. 운영 정보를 다시 불러와주세요.'};
   const scoreCountRow = await env.DB.prepare('SELECT COUNT(*) AS n FROM scores WHERE competition_code=? AND round=?').bind('IKRC', round).first();
   const preservedScoreCount = Number(scoreCountRow && scoreCountRow.n || 0);
   const field = ikrcAssignmentFieldForRound_(round);
   const participantRows = await env.DB.prepare(`SELECT ${field} AS unit FROM participants WHERE competition_code=?`).bind('IKRC').all();
-  const allowedUnits = new Set(ikrcUnitsForStationsServer_(checked.list).map(item => item.unit));
+  const allowedUnits = new Set(ikrcUnitsForStationsServer_(savedStations).map(item => item.unit));
   const invalidAssignmentCount = (participantRows.results || []).filter(row => safeStr(row.unit) && !allowedUnits.has(safeStr(row.unit).toUpperCase().replace(/\s+/g, ''))).length;
 
+  const nextOptions=stationChanged?Object.assign({},currentOptions,{ikrcStations:checked.settings}):currentOptions;
   if (stationChanged) {
-    const nextOptions = Object.assign({}, currentOptions, { ikrcStations:checked.settings });
-    await env.DB.prepare('UPDATE competitions SET option_settings=?, updated_at=? WHERE code=?')
-      .bind(JSON.stringify(nextOptions), nowIso(), 'IKRC').run();
+    const saved=await env.DB.prepare('UPDATE competitions SET option_settings=?, updated_at=? WHERE code=? AND option_settings IS ? AND current_round IS ?')
+      .bind(JSON.stringify(nextOptions), nowIso(), 'IKRC',cfg.option_settings,cfg.current_round).run();
+    if(saved.meta?.changes!==1)return {success:false,message:'운영 설정이 변경되었습니다. 운영 정보를 다시 불러와주세요.'};
     // 스테이션 범위가 달라지면 이전 범위의 최종확정 기록은 더 이상 유효하지 않다.
-    await env.DB.prepare("DELETE FROM sessions WHERE kind='IKRC_STATION_FINALIZATION'").run();
+    if(round===activeRound)await env.DB.prepare("DELETE FROM sessions WHERE kind='IKRC_STATION_FINALIZATION'").run();
   }
   let message = stationChanged ? `IKRC ${round} 스테이션 설정 저장 완료` : '변경된 IKRC 스테이션 설정이 없습니다.';
   if (stationChanged && preservedScoreCount) message += `. 기존 평가 ${preservedScoreCount}건은 삭제하지 않고 보존했습니다`;
@@ -4584,7 +4595,8 @@ async function saveIkrcStationSettings(env, payload, actorArg) {
     success:true,
     message,
     currentRound:round,
-    stations:checked.list,
+    stations:savedStations,
+    optionSettings:nextOptions,
     stationChanged,
     preservedScoreCount,
     invalidAssignmentCount
@@ -5986,25 +5998,42 @@ async function saveKcrStationSettings(env, payload, actorArg) {
   const round = safeStr(payload?.round);
   if (!['예선','결선'].includes(round)) return {success:false,message:'설정할 라운드를 선택해주세요.'};
   const cfg = await env.DB.prepare('SELECT * FROM competitions WHERE code=?').bind('KCR').first();
+  if(!cfg)return {success:false,message:'KCR 대회 설정을 찾을 수 없습니다.'};
   const options = parseJson(cfg.option_settings,{});
   const previous = kcrStationSettingsServer_(cfg,round);
   const checked = normalizeKcrStationListServer_(payload.stations,true);
   if (!checked.ok) return {success:false,message:checked.message};
-  if (kcrStationFingerprintServer_(previous) === kcrStationFingerprintServer_(checked.list))
-    return {success:true,message:`${round} 스테이션 저장 완료 · 운영 라운드는 변경하지 않았습니다.`,optionSettings:options,currentRound:cfg.current_round};
-  if (!Array.isArray(payload.previousStations) || kcrStationFingerprintServer_(previous) !== kcrStationFingerprintServer_(payload.previousStations)) {
+  const raw=options.kcrStations||{};
+  const stationChanged=kcrStationFingerprintServer_(previous)!==kcrStationFingerprintServer_(checked.list);
+  const dayList=values=>[1,2].filter(day=>Array.isArray(values)&&values.map(Number).includes(day));
+  const beforeDays=dayList(raw.closedPrelimDays);
+  const editDays=round==='예선'&&Array.isArray(payload.closedPrelimDays);
+  const nextDays=editDays?dayList(payload.closedPrelimDays):beforeDays;
+  const dayChanged=beforeDays.join()!==nextDays.join();
+  const processKeys=['washed','natural','blending'];
+  const processFlags=value=>Object.fromEntries(processKeys.map(key=>[key,value?.[key]!==false]));
+  const beforeProcesses=processFlags(options.kcrProcesses);
+  const nextProcesses=payload.processes?processFlags(payload.processes):beforeProcesses;
+  const processChanged=processKeys.some(key=>beforeProcesses[key]!==nextProcesses[key]);
+  if (stationChanged&&(!Array.isArray(payload.previousStations) || kcrStationFingerprintServer_(previous) !== kcrStationFingerprintServer_(payload.previousStations))) {
     return {success:false,message:'다른 운영자가 스테이션을 변경했습니다. 최신 설정을 다시 불러온 뒤 저장해주세요.'};
   }
+  if((dayChanged&&beforeDays.join()!==dayList(payload.previousClosedDays).join())||
+     (processChanged&&processKeys.some(key=>beforeProcesses[key]!==processFlags(payload.previousProcesses)[key])))
+    return {success:false,message:'다른 운영자가 마감 또는 프로세스 설정을 변경했습니다. 운영 정보를 다시 불러와주세요.'};
+  if(!stationChanged&&!dayChanged&&!processChanged)
+    return {success:true,message:`${round} 스테이션 저장 완료 · 운영 라운드는 변경하지 않았습니다.`,optionSettings:options,currentRound:cfg.current_round};
   if (round === '예선') for (const closed of kcrClosedPrelimStations_(cfg)) {
+    if(!nextDays.includes(closed.prelimDay))continue;
     const replacement=checked.list.find(s=>s.id===closed.id);
     if (!replacement || kcrStationFingerprintServer_([replacement]) !== kcrStationFingerprintServer_([closed]))
       return {success:false,message:'마감된 예선 스테이션은 변경할 수 없습니다.'};
   }
-  const raw = options.kcrStations || {};
   const byRound = {...raw.byRound,[round]:checked.list};
   const other = round === '예선' ? '결선' : '예선';
   if (!Array.isArray(byRound[other])) byRound[other] = kcrStationSettingsServer_(cfg,other);
-  options.kcrStations = {...raw,byRound};
+  options.kcrStations = {...raw,byRound,closedPrelimDays:nextDays};
+  if(processChanged)options.kcrProcesses={...options.kcrProcesses,...nextProcesses};
   if (ikrcStationRoundKeyServer_(cfg.current_round) === round) options.kcrStations.stations = checked.list;
   const saved = await env.DB.prepare('UPDATE competitions SET option_settings=?,updated_at=? WHERE code=? AND option_settings=? AND current_round=?')
     .bind(JSON.stringify(options),nowIso(),'KCR',cfg.option_settings,cfg.current_round).run();

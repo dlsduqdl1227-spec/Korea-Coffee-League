@@ -76,12 +76,14 @@ test('one competition follows the admin through all four steps without replacing
       await choose(code);
       const card=page.locator('#admin-comp-list [data-workspace-competition]:visible');
       assert.equal(await card.getAttribute('data-workspace-competition'),code);
-      assert.equal(await card.locator('details').count(),0);
-      assert.ok(await card.locator('[data-act=judge-qr]').isVisible());
-      assert.ok(await card.locator('[data-act=score-backup]').isVisible());
+      assert.equal(await card.locator('details:visible').count(),0);
+      assert.ok(await card.locator('.ops-evaluation-actions [data-act=judge-qr]').isVisible());
+      assert.equal(await card.locator('[data-act=score-backup],.workspace-operation-extras').count(),0);
       assert.equal(await card.locator('[data-act=paper-entry]').count(),1);
       assert.equal(await card.locator('[data-act=debrief-preview]').getAttribute('href'),'/debriefing/?from=admin&preview=1&comp='+code);
       assert.equal(await card.locator('[data-act=station-settings]').count(),['IKRC','KCR'].includes(code)?1:0);
+      assert.equal(await page.locator('#admin-config-card-'+code+' .ops-station-editor').count(),0);
+      assert.equal(await page.locator('#all-backup:visible').count(),1);
     }
     await layout('run');
     assert.deepEqual(scores(),before);

@@ -30,12 +30,8 @@ details.station-editor.ikrc-station-config-row{display:block;padding:0;min-width
 .station-config-help summary{cursor:pointer;padding:10px 0;min-height:44px;box-sizing:border-box}
 .station-config-help p{margin:4px 0 10px}
 .station-edit-status{min-height:20px;margin:8px 0;color:#f4ca7a;font-size:12px;line-height:1.5}
-.station-tools{margin-top:12px;border:1px solid var(--border);border-radius:12px;padding:0 12px}
-.station-tools>summary{cursor:pointer;min-height:48px;display:flex;align-items:center;font-size:13px;font-weight:700}
-.station-tools .admin-comp-actions{padding-bottom:12px}
 .station-workflow-actions{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%}
 .station-workflow-actions>button{min-width:0;min-height:48px;white-space:normal;word-break:keep-all}
-.station-tools summary:focus-visible{outline:2px solid #fff;outline-offset:3px}
 .station-editor .station-editor-fields [hidden]{display:none!important}
 .station-editor .station-editor-fields .kcr-cup-numbers{grid-column:1/-1;display:grid;gap:8px}
 .kcr-cup-numbers textarea{width:100%;min-width:0;box-sizing:border-box;font-size:16px!important;line-height:1.6;resize:vertical}

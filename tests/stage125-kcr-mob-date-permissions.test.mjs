@@ -30,9 +30,9 @@ function functionSource(source, name) {
 }
 
 assert.match(assessment, /data-kcr-station-manager/);
-assert.match(assessment, /KCR 스테이션 만들기 \/ 관리/);
-assert.match(assessment, /data-act="kcr-stations"/);
-assert.match(functionSource(assessment, "loadTeamPanel"), /focusKcrStationManager_/);
+assert.match(assessment, /data-act="kcr-stations">스테이션 설정/);
+assert.match(functionSource(assessment, "loadTeamPanel"), /bindStationWorkspace_\(div,c,'team-station'\)/);
+assert.match(functionSource(assessment, "bindStationWorkspace_"), /focusKcrStationManager_/);
 assert.match(functionSource(assessment, "focusKcrStationManager_"), /scrollIntoView/);
 
 const commentContext = {};

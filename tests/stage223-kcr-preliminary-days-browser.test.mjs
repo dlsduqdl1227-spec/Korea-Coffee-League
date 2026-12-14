@@ -13,7 +13,7 @@ try{
     await save();const page=await qa.page(width);await page.goto(qa.origin+'/assessment/');
     await page.evaluate(actor=>{_judge=actor;_adminPreferredSection='config';loadAdminPanel();},api.actor);
     await selectOperationsCompetition(page,'KCR','stations');
-    const panel=page.locator('#admin-config-card-KCR [data-kcr-station-manager]');await panel.waitFor();
+    const panel=page.locator('#admin-station-editor-KCR [data-kcr-station-manager]');await panel.waitFor();
     const filter=panel.locator('[data-kcr-day-filter]'),all=panel.locator('[data-ikrc-station-row]');
     assert.equal(await all.count(),3);
     await filter.selectOption('2');assert.equal(await all.filter({visible:true}).count(),1);
@@ -22,9 +22,9 @@ try{
     await panel.locator('.ikrc-station-add').click();
     assert.equal(await all.count(),4);assert.equal(await all.last().locator('[data-field=prelimDay]').inputValue(),'2');
     await all.last().locator('[data-field=start]').fill('5');await all.last().locator('[data-field=end]').fill('11');
-    const saving=page.waitForResponse(r=>r.request().postDataJSON()?.action==='updateCompetitionAdminSettings');
-    await page.locator('#admin-config-card-KCR [data-save=KCR]').click();const response=await saving;assert.equal((await response.json()).success,true);
-    await page.waitForFunction(()=>document.querySelectorAll('#admin-config-card-KCR [data-ikrc-station-row]').length===4);
+    const saving=page.waitForResponse(r=>r.request().postDataJSON()?.action==='saveKcrStationSettings');
+    await page.locator('#admin-station-editor-KCR [data-kcr-save-stations]').click();const response=await saving;assert.equal((await response.json()).success,true);
+    await page.waitForFunction(()=>document.querySelectorAll('#admin-station-editor-KCR [data-ikrc-station-row]').length===4);
     const cfg=JSON.parse(api.db.prepare("SELECT option_settings FROM competitions WHERE code='KCR'").get().option_settings);
     assert.deepEqual(cfg.kcrStations.byRound.예선.map(s=>s.prelimDay),[null,1,2,2]);
     assert.deepEqual(cfg.kcrStations.byRound.예선.slice(0,3).map(s=>s.id),stations.map(s=>s.id));
@@ -33,10 +33,10 @@ try{
     const layout=await inspectPage(page);assert.equal(layout.pageOverflow,false);assert.deepEqual(layout.overflow,[]);
     await page.screenshot({path:`tmp/stage223-qa/manager-${width}.png`});
     // Switching round removes day controls without splitting or relabeling the scoring round.
-    await page.locator('#admin-cfg-round-KCR').selectOption('결선');
+    await page.locator('[data-kcr-edit-round]').selectOption('결선');
     assert.equal(await filter.isVisible(),false);assert.equal(await panel.locator('[data-field=prelimDay]:visible').count(),0);
     assert.equal(await panel.locator('[data-ikrc-station-row]:visible').count(),3);
-    await page.locator('#admin-cfg-round-KCR').selectOption('예선');assert.equal(await filter.inputValue(),'all');
+    await page.locator('[data-kcr-edit-round]').selectOption('예선');assert.equal(await filter.inputValue(),'all');
     // Evaluation picker respects day + purpose together and contains no real names.
     await page.evaluate(actor=>{_judge=actor;_selComp=_configs.find(c=>c.code==='KCR');setEvaluationPurpose_('competition');showCuppingSetup();},judges[0]);
     await page.waitForFunction(()=>document.querySelectorAll('#kcr-station-grid button').length===3);

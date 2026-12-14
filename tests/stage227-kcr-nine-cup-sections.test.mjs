@@ -44,13 +44,13 @@ try {
     const page=await qa.page(width);await page.goto(qa.origin+'/assessment/');
     await page.evaluate(actor=>{_judge=actor;_adminPreferredSection='config';loadAdminPanel();},api.actor);
     await selectOperationsCompetition(page,'KCR','stations');
-    const panel=page.locator('#admin-config-card-KCR [data-kcr-station-manager]');await panel.waitFor();
+    const panel=page.locator('#admin-station-editor-KCR [data-kcr-station-manager]');await panel.waitFor();
     const row=panel.locator('[data-station-id="station4"]');
     assert.equal(await row.locator('[data-field=end]').inputValue(),'9');
     await row.locator('summary').click();
     await row.locator('[data-field=end]').fill('8');
-    const saving=page.waitForResponse(r=>r.request().postDataJSON()?.action==='updateCompetitionAdminSettings');
-    await page.locator('#admin-config-card-KCR [data-save=KCR]').click();assert.equal((await (await saving).json()).success,true);
+    const saving=page.waitForResponse(r=>r.request().postDataJSON()?.action==='saveKcrStationSettings');
+    await page.locator('#admin-station-editor-KCR [data-kcr-save-stations]').click();assert.equal((await (await saving).json()).success,true);
     await page.waitForFunction(()=>_configs.find(c=>c.code==='KCR').optionSettings.kcrStations.stations[0].end===8);
     const saved=JSON.parse(api.db.prepare("SELECT option_settings FROM competitions WHERE code='KCR'").get().option_settings);
     assert.equal(saved.kcrStations.byRound.예선[0].end,8,'manual override survives save/reload');

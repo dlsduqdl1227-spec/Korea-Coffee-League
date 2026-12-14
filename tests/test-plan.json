@@ -164,7 +164,8 @@
     "tests/stage333-site-appearance.test.mjs",
     "tests/stage337-http-security.test.mjs",
     "tests/stage338-competition-planning.test.mjs",
-    "tests/stage352-operator-recovery.test.mjs"
+    "tests/stage352-operator-recovery.test.mjs",
+    "tests/stage354-station-editor-scope.test.mjs"
   ],
   "browser": [
     "tests/stage201-finals-browser.test.mjs",

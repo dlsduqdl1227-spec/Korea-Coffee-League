@@ -66,19 +66,11 @@
  // actions stay first; editing a competition's settings is an explicit step.
  var teamStep='run';
  function arrangeTeamCard(card) {
-  var actions=card.querySelector('.team-actions');if(!actions||card.querySelector('.kcl-team-settings'))return;
-  var settings=document.createElement('section');settings.className='kcl-team-settings';
-  var title=document.createElement('h3');title.textContent='운영 설정';settings.appendChild(title);
-  Array.from(card.children).slice(1,Array.prototype.indexOf.call(card.children,actions)).forEach(function(node){settings.appendChild(node);});
-  var save=actions.querySelector('[data-act=save-cfg]');
-  if(save){var controls=document.createElement('div');controls.className='admin-comp-actions kcl-team-save';controls.appendChild(save);settings.appendChild(controls);}
-  actions.after(settings);
+  if(card.selectTeamStep)return;
+  const settings=card.querySelector('.kcl-team-settings');
   const schedule=card.querySelector('[data-planning-code]');
-  const publication=card.querySelector('.ops-publication');
-  const station=actions.querySelector('[data-act=kcr-stations]');
-  if(station)settings.appendChild(station);
   const nav=document.createElement('nav');nav.className='ops-steps team-steps';nav.setAttribute('aria-label','담당 대회 운영 순서');
-  const sections={planning:[schedule],config:[settings],run:[actions,publication]};
+  const sections={planning:[schedule],config:[settings],run:[card.querySelector('.ops-team-run')]};
   function select(key){
    teamStep=key;
    Object.entries(sections).forEach(([step,nodes])=>nodes.filter(Boolean).forEach(node=>{node.hidden=step!==key;}));

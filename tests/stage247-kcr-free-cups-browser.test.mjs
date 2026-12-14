@@ -12,9 +12,9 @@ for(const width of [360,768,1440]){
   const prelim=JSON.stringify(config.optionSettings.kcrStations.byRound.예선);
   const page=await qa.page(width);await page.goto(qa.origin+'/assessment/');
   const configs=(await api.rpc('getConfig')).configs;
-  await page.evaluate(({actor,configs})=>{_judge=actor;_configs=configs;_adminConsole.configs=configs;showPanel('pAdmin');adminSwitchSection('config');adminRenderConfigList_();},{actor:api.actor,configs});
+  await page.evaluate(({actor,configs})=>{_judge=actor;_configs=configs;_adminConsole.configs=configs;showPanel('pAdmin');adminRenderRunCards_();adminRenderConfigList_();},{actor:api.actor,configs});
   await selectOperationsCompetition(page,'KCR','stations');
-  const panel=page.locator('#admin-config-card-KCR [data-kcr-station-manager]');
+  const panel=page.locator('#admin-station-editor-KCR [data-kcr-station-manager]');
   await panel.locator('[data-kcr-edit-round]').selectOption('결선');
   assert.equal(await page.locator('#admin-cfg-round-KCR').inputValue(),'예선','editing round is not live round');
   const list=panel.locator('.ikrc-station-config-list');
@@ -33,7 +33,7 @@ for(const width of [360,768,1440]){
    const response=page.waitForResponse(r=>r.request().postDataJSON()?.action==='saveKcrStationSettings');
    await panel.locator('[data-kcr-save-stations]').click();
    const res=await(await response).json();assert.equal(res.success,true,res.message);
-   await page.waitForFunction(()=>document.querySelector('#admin-config-card-KCR [data-kcr-station-manager]').dataset.saving==='false');
+   await page.waitForFunction(()=>document.querySelector('#admin-station-editor-KCR [data-kcr-station-manager]').dataset.saving==='false');
    return res;
   };
   await save();
@@ -64,7 +64,9 @@ for(const width of [360,768,1440]){
   const layout=await inspectPage(page);assert.equal(layout.pageOverflow,false);assert.deepEqual(layout.overflow,[]);
   await page.screenshot({path:`tmp/stage247-qa/editor-${width}.png`});
   // Reopen final setup; settings persist independently of the active preliminary.
-  await page.evaluate(()=>adminRenderConfigList_());await panel.locator('[data-kcr-edit-round]').selectOption('결선');
+  await page.evaluate(()=>{adminRenderRunCards_();KCLOperations.refresh();});
+  await selectOperationsCompetition(page,'KCR','stations');
+  await panel.locator('[data-kcr-edit-round]').selectOption('결선');
   await list.locator('[data-ikrc-station-row]').first().locator('summary').click();
   assert.equal(await list.locator('[data-ikrc-station-row]').first().locator('[data-field=cupNumbers]').inputValue(),cups.join(', '));
   // Activate finals only in this disposable test database, then use the real judging UI.

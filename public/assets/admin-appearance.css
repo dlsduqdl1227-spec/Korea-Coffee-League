@@ -87,8 +87,8 @@
 #pAdmin .admin-comp-round,#pAdmin .admin-mini-sub,#pAdmin .admin-mini-title,#pAdmin label{color:var(--kcl-shell-muted,#55555e)}
 #pAdmin .round-mode-control>span{color:var(--kcl-shell-muted,#55555e)}#pAdmin .admin-check-row input{accent-color:var(--kcl-shell-action,#262629)}
 #pAdmin .role-mode-badge,#pAdmin .role-badge,#pAdmin .admin-status-tags span{background:#ededf1;color:var(--kcl-shell-muted,#55555e);border:0}
-#pAdmin .workspace-operation-extras,#pAdmin .workspace-common-settings{border-color:#d5d5dd}
-#pAdmin .workspace-operation-extras summary,#pAdmin .workspace-common-settings summary{color:var(--kcl-shell-muted,#55555e);font-weight:550}
+#pAdmin .workspace-common-settings{border-color:#d5d5dd}
+#pAdmin .workspace-common-settings summary{color:var(--kcl-shell-muted,#55555e);font-weight:550}
 #pAdmin .workspace-common-settings{background:var(--kcl-shell-paper,#fff)}#pAdmin .workspace-common-settings .login-security-card{background:var(--kcl-shell-bg,#f5f5f7);border-color:#b7b7c0;color:var(--kcl-shell-ink,#1d1d1f)}
 #pAdmin #server-health-card{background:var(--kcl-shell-paper,#fff);border-color:#d5d5dd;color:var(--kcl-shell-ink,#1d1d1f)}
 #pAdmin .admin-section{color:var(--kcl-shell-muted,#55555e)}#pAdmin .admin-footer-actions button{background:var(--kcl-shell-tint,#ededf1);color:var(--kcl-shell-muted,#55555e);border-color:#b7b7c0;font-weight:550}

@@ -21,6 +21,8 @@
     var parsed=configSelectableOptionsPayload_('KCR',panel.dataset.kcrPrefix,cfg);if(!parsed)return;
     var stations=parsed.kcrStations.byRound[round],list=panel.querySelector('.ikrc-station-config-list');
     var previous=JSON.parse(panel.dataset.loadedStations||'[]'),owner=_judge.judgeToken;
+    var previousClosedDays=JSON.parse(panel.dataset.loadedClosedDays||'[]');
+    var previousProcesses=JSON.parse(panel.dataset.loadedProcesses||'{}');
     var revision=list.dataset.editRevision||'0',status=panel.querySelector('[data-station-edit-status]');
     panel.dataset.saving='true';button.disabled=true;status.textContent='스테이션 저장 중…';
     function finish(message,failed){
@@ -36,13 +38,22 @@
       });
       if(panel.isConnected&&panel.dataset.kcrRound===round){
         var saved=kcrStationSettings_({code:'KCR',currentRound:round,optionSettings:res.optionSettings});
+        var closedDays=res.optionSettings.kcrStations?.closedPrelimDays||[];
         panel.dataset.loadedStations=JSON.stringify(saved);
+        panel.dataset.loadedClosedDays=JSON.stringify(closedDays);
+        panel.dataset.loadedProcesses=JSON.stringify(kcrProcessSettings_(cfg));
         if((list.dataset.editRevision||'0')===revision)list.dataset.stationDirty='false';
         if(typeof resetStationCupIdentity_==='function')resetStationCupIdentity_(panel.dataset.kcrPrefix,'KCR',round);
+        if((list.dataset.editRevision||'0')===revision&&round==='예선'&&closedDays.join()!==previousClosedDays.join()){
+          panel.dataset.saving='false';
+          ikrcRenderStationConfigForRound_(panel.dataset.kcrPrefix,cfg,round,true);
+        }
       }
       finish(res.message+((list.dataset.editRevision||'0')!==revision?' · 저장 중 바꾼 내용은 다시 저장해주세요.':''));
     }).withFailureHandler(function(){finish('연결을 확인한 뒤 다시 저장해주세요. 입력 내용은 유지됩니다.',true);})
-      .saveKcrStationSettings({round:round,stations:stations,previousStations:previous},adminActorPayload_());
+      .saveKcrStationSettings({round:round,stations:stations,previousStations:previous,
+        processes:parsed.kcrProcesses,previousProcesses:previousProcesses,
+        ...(round==='예선'?{closedPrelimDays:parsed.kcrStations.closedPrelimDays,previousClosedDays:previousClosedDays}:{})},adminActorPayload_());
   });
   window.stationCupIdentityHtml_=function(code,prefix,round){
     if(!isAdminRole())return '';
@@ -119,7 +130,13 @@
   };
   function changed(event){
     var row=event.target.closest('[data-ikrc-station-row]');
-    if(!row)return;
+    if(!row){
+      if(event.target.matches('[data-kcr-close-day],input[id*="-kcr-process-"]')){
+        var panel=event.target.closest('[data-kcr-station-manager]');
+        if(panel)window.markStationEditorDirty_(panel.querySelector('.ikrc-station-config-list'));
+      }
+      return;
+    }
     if(event.target.matches('[data-field="cupSelection"]')&&event.target.value==='individual'){
       var input=row.querySelector('[data-field="cupNumbers"]');
       if(!input.value.trim()){
@@ -132,24 +149,6 @@
   }
   document.addEventListener('input',changed);
   document.addEventListener('change',changed);
-  // Move existing controls, not copies, so permissions and handlers stay intact.
-  window.compactStationActions_=function(card,code){
-    if(!['KCR','IKRC'].includes(code)||!card||card.querySelector('.station-tools'))return;
-    var actions=card.querySelector('.admin-comp-actions');if(!actions)return;
-    var tools=document.createElement('details');tools.className='station-tools';
-    tools.innerHTML='<summary>운영 도구 · 백업 / QR / 선수 연결</summary><div class="admin-comp-actions"></div>';
-    var secondary=tools.querySelector('div');
-    ['ikrc-blind','ikrc-seed','ikrc-head-input','score-backup','judge-qr'].forEach(function(act){
-      var button=actions.querySelector('[data-act="'+act+'"]');if(button)secondary.appendChild(button);
-    });
-    if(!secondary.querySelector('[data-act="ikrc-blind"]'))tools.querySelector('summary').textContent='운영 도구 · 백업 / QR';
-    if(secondary.children.length)actions.insertAdjacentElement('afterend',tools);
-    var workflow=document.createElement('div');workflow.className='station-workflow-actions';
-    ['kcr-cal-station','ikrc-cal-input','kcr-cal-result','ikrc-cal','ikrc-cal-result','eval','review'].forEach(function(act){
-      var button=actions.querySelector('[data-act="'+act+'"]');if(button)workflow.appendChild(button);
-    });
-    if(workflow.children.length)actions.prepend(workflow);
-  };
   // One expanded editor per list keeps long mobile station lists manageable.
   document.addEventListener('toggle',function(event){
     var row=event.target;
