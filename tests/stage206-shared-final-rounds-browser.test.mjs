@@ -47,7 +47,6 @@ try{
     assert.equal((await inspectPage(page)).pageOverflow,false);
     // Reuse the real API with a team-lead-shaped UI actor; auth remains local-only.
     await page.evaluate(actor=>{_judge={judgeToken:actor.judgeToken,name:'QA 팀장',phone:actor.phone,type:'TEAMLEAD',accountType:'TEAMLEAD',role:'대회팀장',access:'KBC,MOC',accountTypeMap:{KBC:'TEAMLEAD',MOC:'TEAMLEAD'},roleMap:{KBC:'대회팀장',MOC:'대회팀장'}};loadTeamPanel();},api.actor);
-    await page.locator('#pTeam [data-team-competition=KBC] .kcl-team-settings > summary').click();
     await page.waitForSelector('#team-cfg-round-KBC-stage');
     assert.equal(await page.locator('#team-cfg-round-KBC').inputValue(),'결선');
     await page.locator('#team-cfg-round-KBC-stage').selectOption('본선:1');

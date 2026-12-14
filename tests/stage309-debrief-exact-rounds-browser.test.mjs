@@ -5,7 +5,7 @@ import {createDebriefRoundFixture,roundMarkers} from './helpers/debrief-round-fi
 import {createBrowserFixture,inspectPage} from './helpers/browser-fixture.mjs';
 
 test('admin and lead preview selectors distinguish preliminary/main/final; each round opens only its own cards at mobile/tablet/desktop widths',async()=>{
- const api=await createDebriefRoundFixture(),qa=await createBrowserFixture({apiHandler:api.handle});
+ const api=await createDebriefRoundFixture(),qa=await createBrowserFixture({includePaused:true,apiHandler:api.handle});
  fs.mkdirSync('tmp/stage309-qa',{recursive:true});
  try{
   const before=JSON.stringify(api.db.prepare('SELECT * FROM scores ORDER BY id').all());

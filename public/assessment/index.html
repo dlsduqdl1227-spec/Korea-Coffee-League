@@ -2035,15 +2035,15 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <script src="/assets/account-security.js?v=321"></script>
 <link rel="stylesheet" href="/assets/operator-accounts.css?v=329">
 <script src="/assets/operator-login.js?v=347"></script>
-<script src="/assets/all-competition-backup.js?v=319"></script>
+<script src="/assets/all-competition-backup.js?v=348"></script>
 <script src="/assets/final-evaluation-workflow.js?v=322"></script>
 <script defer src="/assets/ikrc-score-history.js?v=293"></script>
 <link rel="stylesheet" href="/assets/kcl-ui.css?v=258">
 <script defer src="/assets/kcl-ui.js?v=331"></script>
 <link rel="stylesheet" href="/assets/admin-workspace.css?v=277">
 <link rel="stylesheet" href="/assets/admin-appearance.css?v=327">
-<script defer src="/assets/admin-flow.js?v=347"></script>
-<script defer src="/assets/operations-workspace.js?v=345"></script>
+<script src="/assets/admin-flow.js?v=348"></script>
+<script defer src="/assets/operations-workspace.js?v=348"></script>
 <link rel="stylesheet" href="/assets/kcr-viewport.css?v=228">
 <script defer src="/assets/kcr-viewport.js?v=228"></script>
 <link rel="stylesheet" href="/assets/station-manager.css?v=246">
@@ -2055,7 +2055,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <link rel="stylesheet" href="/assets/operational-health.css?v=278">
 <link rel="stylesheet" href="/assets/evaluation-attribute-layout.css?v=20261214">
 <link rel="stylesheet" href="/assets/competition-planning.css?v=346">
-<script src="/assets/competition-planning.js?v=346"></script>
+<script src="/assets/competition-planning.js?v=348"></script>
 <script src="/assets/evaluation-navigation.js?v=328"></script>
 <link rel="stylesheet" href="/assets/mobile-score-flow.css?v=335">
 <script src="/assets/mobile-score-flow.js?v=337"></script>
@@ -2071,9 +2071,9 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <link rel="stylesheet" href="/assets/competition-portal.css?v=20261214-2">
 <link rel="stylesheet" href="/assets/ikrc-final-timetable.css?v=282">
 <link rel="stylesheet" href="/assets/competition-screen.css?v=328">
-<link rel="stylesheet" href="/assets/admin-flow.css?v=346">
+<link rel="stylesheet" href="/assets/admin-flow.css?v=348">
 <script defer src="/assets/ikrc-final-timetable.js?v=282"></script>
-<link rel="stylesheet" href="/assets/kcl-layout.css?v=347">
+<link rel="stylesheet" href="/assets/kcl-layout.css?v=348">
 </head>
 <body>
 
@@ -2205,16 +2205,16 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
       <a id="admin-kcr-class-link" href="/kcr-class/?view=questions" hidden>KCR 시험 문제</a>
       <button type="button" id="ops-refresh">운영 정보 새로고침</button>
     </div>
-    <details id="all-backup-tools"><summary>전체 대회 운영자료 백업</summary>
+    <section id="all-backup-tools">
     <section id="all-backup" class="all-backup-card" aria-labelledby="all-backup-title">
-      <h3 id="all-backup-title">백업 범위</h3>
-      <p>7개 대회의 모든 라운드·선수·심사위원·점수·코멘트·운영 설정을 ZIP 하나로 내려받습니다. 기존 기록을 수정하거나 삭제하지 않습니다.</p>
-      <p class="all-backup-note">인증 키·로그인 세션은 제외됩니다. DB에 저장된 사진·서명은 JSON 원본에 포함되며 외부 파일은 URL 참조만 포함합니다. 조회 시점별 수집 자료이며 DB 시점 복구를 대체하지 않습니다.</p>
+      <h3 id="all-backup-title">전체 대회 백업</h3>
+      <p>숨긴 대회까지 명단·점수·코멘트·설정을 ZIP으로 저장합니다.</p>
+      <p class="all-backup-note">저장된 사진·서명 포함 · 외부 파일은 링크만 저장 · 인증 키와 세션 제외. DB 시점 복구용은 아닙니다.</p>
       <label class="all-backup-check"><input id="all-backup-excel" type="checkbox" checked>대회별 조회용 점수·검수 엑셀도 포함</label>
       <div class="all-backup-actions"><button id="all-backup-start" type="button" onclick="downloadAllCompetitionBackup_()">전체 대회 백업 다운로드</button><button id="all-backup-cancel" type="button" hidden>수집 취소</button></div>
       <p id="all-backup-progress" role="status" aria-live="polite">전체 관리자 전용 · 파일에 개인정보가 포함되므로 안전하게 보관해주세요.</p>
     </section>
-    </details>
+    </section>
     <details class="login-security-card" id="login-security-card" hidden>
       <summary>기존 로그인 보안번호 관리</summary>
       <div class="login-security-head">
@@ -6154,7 +6154,7 @@ function adminOpenCompetitionSettings_(cfg) {
   adminSwitchSection('config');
   var card=document.getElementById('admin-config-card-'+code);
   var stations=card&&card.querySelector('.ops-special');
-  if(stations){stations.open=true;stations.querySelector('summary').focus();stations.scrollIntoView({block:'start'});}
+  if(stations){stations.focus({preventScroll:true});stations.scrollIntoView({block:'start'});}
 }
 function adminOpenRanking_(cfg) { _selComp = cfg; clearAdminRoleOverride_(cfg.code); document.getElementById('ranking-back-btn').onclick = function(){ showPanel('pAdmin'); }; goRankingByCode(cfg.code, cfg.name, cfg.currentRound); }
 function adminOpenReview_(cfg) { _selComp = cfg; clearAdminRoleOverride_(cfg.code); _reviewCalibrationOnly = false; document.getElementById('review-back-btn').onclick = function(){ showPanel('pAdmin'); }; goReviewByCode(cfg.code, cfg.name, 'pAdmin'); }
@@ -6402,12 +6402,10 @@ function adminRenderRunCards_() {
         '<button data-act="rank">실시간 순위</button>' +
         '<a data-act="debrief-preview" href="'+escHtml(KCLAdminFlow.routes(code).debrief)+'">디브리핑 미리보기</a>' +
       '</div>' +
-      '<details class="workspace-operation-extras"><summary>' +
-        (code==='KCR'||code==='IKRC'?'스테이션·심사 도구':code==='MOB'?'켈리브레이션·심사 도구':'심사 도구') +
-        ' · 백업</summary><div class="admin-comp-actions">' + extra +
+      '<section class="workspace-operation-extras"><h3>심사 도구·백업</h3><div class="admin-comp-actions">' + extra +
         '<button data-act="judge-qr">심사 웹 QR</button>' +
         '<button data-act="score-backup">점수·검수 백업</button>' +
-      '</div></details>';
+      '</div></section>';
     var evaluateButton = div.querySelector('[data-act="eval"]');
     if (isKcacFinalConfig_(c)) evaluateButton.textContent = '결선 평가표';
     if (ikrcPreview) evaluateButton.textContent = '결선 평가표 미리보기';
@@ -6463,7 +6461,6 @@ function adminRenderPlanningCards_(){
 function adminRenderConfigList_(savedCode) {
   var wrap = document.getElementById('admin-config-list');
   if (!wrap) return;
-  var expanded=Array.from(wrap.querySelectorAll('.ops-special[open]'),el=>el.parentElement.dataset.workspaceCompetition);
   if(!savedCode)wrap.innerHTML = '';
   var configs = _adminConsole.configs || [];
   if (!configs.length) { wrap.innerHTML = '<p style="color:var(--muted);text-align:center;padding:20px;font-size:14px">Config 정보가 없습니다</p>'; return; }
@@ -6483,16 +6480,14 @@ function adminRenderConfigList_(savedCode) {
         debriefPublicationControlHtml_(c,'admin-cfg') +
         '<label class="ops-toggle"><input type="checkbox" id="admin-cfg-debrief-' + code + '" ' + (c.debriefing ? 'checked' : '') + '> 선택한 단계 공개</label></section>' +
       '</div>' +
-      (special?'<details class="ops-special"><summary>'+(code==='KTCC'?'세션별 주제':'스테이션 관리')+'</summary>'+special+'</details>':'')+
-      '<details class="ops-rename"><summary>대회명 변경</summary><label class="round-mode-control"><span>대회명</span><input type="text" id="admin-cfg-name-' + code + '" value="' + escHtml(c.name || '') + '"></label></details>' +
+      '<label class="round-mode-control ops-rename"><span>대회명</span><input type="text" id="admin-cfg-name-' + code + '" value="' + escHtml(c.name || '') + '"></label>' +
+      (special?'<section tabindex="-1" class="ops-special"><h3>'+(code==='KTCC'?'세션별 주제':'스테이션 관리')+'</h3>'+special+'</section>':'')+
       '<div class="admin-comp-actions ops-save"><span role="status"></span><button class="primary" data-save="' + code + '">'+code+' 설정 저장</button></div>';
     div.querySelector('[data-save="' + code + '"]').onclick = function(){ adminSaveCompetitionConfig(c); };
     if (code === 'IKRC' || code === 'KCR') {
       var adminIkrcRound = div.querySelector('#admin-cfg-round-' + code);
       if (adminIkrcRound) adminIkrcRound.onchange = function(){ ikrcRenderStationConfigForRound_('admin-cfg', c, this.value); };
     }
-    var specialPanel=div.querySelector('.ops-special');
-    if(specialPanel&&expanded.includes(code))specialPanel.open=true;
     var previous=savedCode&&document.getElementById(div.id);
     if(previous)previous.replaceWith(div);else wrap.appendChild(div);
   });
@@ -17913,8 +17908,6 @@ function focusKcrStationManager_(button) {
   var card = button && button.closest ? button.closest('.admin-comp-card') : null;
   var panel = card && card.querySelector ? card.querySelector('[data-kcr-station-manager]') : null;
   if (!panel) { toast('KCR 스테이션 관리 영역을 찾지 못했습니다. 관리 정보를 새로고침해주세요.', true); return; }
-  var settings=panel.closest('.kcl-team-settings');
-  if(settings)settings.open=true;
   panel.classList.add('focused');
   try { panel.scrollIntoView({behavior:'smooth', block:'start'}); } catch(e) { panel.scrollIntoView(); }
   setTimeout(function(){

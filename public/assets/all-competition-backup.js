@@ -2,9 +2,7 @@
   'use strict';
   if(window.KCLBackup)return;
   var active=false;
-  function openRequestedBackup(){if(location.hash==='#all-backup'){var section=document.getElementById('all-backup-tools');if(section)section.open=true;}}
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',openRequestedBackup);else openRequestedBackup();
-  var link=document.createElement('link');link.rel='stylesheet';link.href='/assets/all-competition-backup.css?v=319';document.head.appendChild(link);
+  var link=document.createElement('link');link.rel='stylesheet';link.href='/assets/all-competition-backup.css?v=348';document.head.appendChild(link);
   function rpc(action,args){return new Promise(function(resolve,reject){google.script.run.withSuccessHandler(function(result){if(!result?.success)reject(new Error(result?.message||'백업 요청을 완료하지 못했습니다.'));else resolve(result);}).withFailureHandler(reject)[action].apply(null,args||[]);});}
   async function download(options){
     if(active)throw new Error('전체 대회 백업이 이미 진행 중입니다.');

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import {createRpcFixture} from './helpers/rpc-fixture.mjs';
 import {createBrowserFixture,inspectPage} from './helpers/browser-fixture.mjs';
 import {buildFinalistPlan} from '../maintenance/finalist-plan.mjs';
-const api=await createRpcFixture(),qa=await createBrowserFixture({apiHandler:api.handle});
+const api=await createRpcFixture(),qa=await createBrowserFixture({includePaused:true,apiHandler:api.handle});
 fs.mkdirSync('tmp/stage232-qa',{recursive:true});
 try{
  const codes=['MOC','KBC','KCAC','KTCC','IKRC','MOB'];

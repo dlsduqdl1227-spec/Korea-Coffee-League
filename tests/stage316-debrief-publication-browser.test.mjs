@@ -11,7 +11,7 @@ function finalsOnly(api){for(const cfg of api.db.prepare('SELECT code,option_set
 const snapshot=api=>JSON.stringify(['scores','participants'].map(table=>api.db.prepare('SELECT * FROM '+table+' ORDER BY id').all()));
 
 test('players cannot see or select prelim; genuine OTP flow opens only the selected post-prelim round in all seven competitions',async()=>{
-  const api=await createAllDebriefFixture(),qa=await createBrowserFixture({apiHandler:api.handle});
+  const api=await createAllDebriefFixture(),qa=await createBrowserFixture({includePaused:true,apiHandler:api.handle});
   fs.mkdirSync('tmp/stage316-qa',{recursive:true});
   try{
     finalsOnly(api);const before=snapshot(api);

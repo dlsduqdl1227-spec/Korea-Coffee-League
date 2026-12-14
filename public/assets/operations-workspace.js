@@ -2,26 +2,7 @@
  'use strict';
  var panel=document.querySelector('#pAdmin .admin-console-inner');if(!panel)return;
  var selected='',teamSelected='';
- function renderPicker(group,cfgs,active,choose){
-  var signature=JSON.stringify(cfgs.map(function(c){return [c.code,c.name];}));
-  if(group.dataset.options!==signature){
-   group.replaceChildren();
-   cfgs.forEach(function(c){
-    var button=document.createElement('button');button.type='button';button.dataset.kclCode=c.code;
-    var comp=window.KCLCompetitions&&KCLCompetitions.get(c.code);
-    var shortName=comp?comp.label:(c.name||'대회');
-    var code=document.createElement('strong'),name=document.createElement('small');
-    code.textContent=c.code;name.textContent=shortName;button.append(code,name);
-    button.setAttribute('aria-label',c.code+' '+shortName);
-    group.appendChild(button);
-   });
-   group.dataset.options=signature;
-  }
-  Array.from(group.children).forEach(function(button){
-   button.setAttribute('aria-pressed',String(button.dataset.kclCode===active));
-   button.onclick=function(){choose(button.dataset.kclCode);};
-  });
- }
+ const renderPicker=KCLAdminFlow.renderPicker;
  const by=id=>document.getElementById(id);
  const picker=by('admin-workspace-competition'),notice=by('admin-comp-announcement');
  const nav=panel.querySelector('.ops-steps');
@@ -80,8 +61,8 @@
  // actions stay first; editing a competition's settings is an explicit step.
  function arrangeTeamCard(card) {
   var actions=card.querySelector('.team-actions');if(!actions||card.querySelector('.kcl-team-settings'))return;
-  var settings=document.createElement('details');settings.className='kcl-team-settings';
-  var summary=document.createElement('summary');summary.textContent='운영 설정';settings.appendChild(summary);
+  var settings=document.createElement('section');settings.className='kcl-team-settings';
+  var title=document.createElement('h3');title.textContent='운영 설정';settings.appendChild(title);
   Array.from(card.children).slice(1,Array.prototype.indexOf.call(card.children,actions)).forEach(function(node){settings.appendChild(node);});
   var save=actions.querySelector('[data-act=save-cfg]');
   if(save){var controls=document.createElement('div');controls.className='admin-comp-actions kcl-team-save';controls.appendChild(save);settings.appendChild(controls);}

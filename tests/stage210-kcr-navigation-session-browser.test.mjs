@@ -31,7 +31,7 @@ try {
     for(const [actor,panel] of [[api.actor,'pAdmin'],[lead,'pTeam'],[judges[0],'pSelect'],[judges[1],'pSelect']]){
       await page.evaluate(actor=>{stopRegistryLiveSync_();_judge=actor;if(isAdminRole())loadAdminPanel();else if(isTeamLeaderRole())loadTeamPanel();else loadSelectPanel();},actor);
       const entry=page.locator('#'+panel+' [data-act=kcr-cal-station],#'+panel+' [data-kcr-mode=cal-station]');
-      if(panel==='pAdmin'){await page.locator('#admin-workspace-competition button[data-kcl-code=KCR]').click();await page.locator('#admin-comp-list [data-workspace-competition=KCR] .workspace-operation-extras summary').click();}
+      if(panel==='pAdmin'){await page.locator('#admin-workspace-competition button[data-kcl-code=KCR]').click();}
       await entry.waitFor();assert.equal(await entry.count(),1);assert.equal(await entry.innerText(),'켈리브레이션');
       assert.equal(await page.locator('[data-act=kcr-cal-all],[data-kcr-mode=cal-all]').count(),0);
       await entry.click();
@@ -46,7 +46,7 @@ try {
     await page.waitForFunction(()=>document.querySelectorAll('#kcr-station-grid button').length===2);
     assert.ok(!(await page.locator('#kcr-station-grid').innerText()).includes('스테이션 1'));
     await page.evaluate(actor=>{_judge=actor;loadAdminPanel();},api.actor);
-    await page.locator('#admin-workspace-competition button[data-kcl-code=KCR]').click();await page.locator('#admin-comp-list [data-workspace-competition=KCR] .workspace-operation-extras summary').click();
+    await page.locator('#admin-workspace-competition button[data-kcl-code=KCR]').click();
     await page.waitForSelector('#admin-comp-list [data-workspace-competition=KCR] [data-act=station-settings]');
     const stationCard=page.locator('#admin-comp-list .admin-comp-card').filter({has:page.locator('[data-act=kcr-cal-station]')});
     // Render the real station editor at every size; add defaults must be competition-only.

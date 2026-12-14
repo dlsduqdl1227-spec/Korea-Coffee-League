@@ -51,9 +51,37 @@
  function openUtility(card,title){[importCard,danger].forEach(function(item){item.hidden=item!==card;});card.open=true;document.getElementById('registry-utility-dialog-title').textContent=title;utility.showModal();}
  var globalContext=el('div','전체 대회 공통 관리자 계정입니다.','workspace-global-context');globalContext.hidden=true;context.appendChild(globalContext);
  const updateLinks=KCLAdminFlow.mount(main.querySelector('.ops-steps'),'registry');
+ const picker=main.querySelector('#admin-workspace-competition'),comp=document.getElementById('comp');
+ comp.tabIndex=-1;
+ comp.closest('.registry-competition').setAttribute('aria-hidden','true');
+ function choose(code){
+  if(code===comp.value)return;
+  comp.value=code;
+  comp.dispatchEvent(new Event('change',{bubbles:true}));
+ }
+ document.getElementById('registry-logout').onclick=async function(){
+  if(!actor?.judgeToken||this.disabled)return;
+  this.disabled=true;
+  try{
+    await KCLAccount.rpc('logoutSession',[{judgeToken:actor.judgeToken}]);
+    clearSavedAdminActor();
+    localStorage.removeItem('kclAssessmentSession');
+    location.replace('/admin/');
+  }catch(e){this.disabled=false;feedback.textContent='로그아웃하지 못했습니다. 연결을 확인하세요.';}
+ };
  function update(){
   var tab=currentRegistryTab||'players',isGlobal=tab==='admins',cfg=configs.find(function(item){return item.code===selectedCompetitionCode_();});
   const links=updateLinks(cfg?.code);
+  document.getElementById('ops-home').href=links.home;
+  document.getElementById('registry-preview').href=links.debrief;
+  document.getElementById('admin-sub').textContent=actor?.name||actor?.judgeName||'관리자';
+  KCLAdminFlow.renderPicker(picker,configs,cfg?.code,choose);
+  const current=main.querySelector('.ops-current');
+  if(cfg){
+   const status=[cfg.currentRound,cfg.isActive?'대회 오픈':'대회 닫힘'];
+   if(cfg.debriefing!=null)status.push(cfg.debriefing?'디브리핑 공개':'디브리핑 비공개');
+   current.replaceChildren(el('strong',KCLCompetitions.get(cfg.code)?.label||cfg.name),el('span',status.filter(Boolean).join(' · ')));
+  }
   document.getElementById('registry-home').href=links.home;
   document.getElementById('registry-debrief').href=links.debrief;
   context.querySelector('.registry-competition').hidden=isGlobal;importButton.hidden=isGlobal;dataButton.hidden=isGlobal;globalContext.hidden=!isGlobal;

@@ -5,7 +5,8 @@ import {createBrowserFixture,inspectPage} from './helpers/browser-fixture.mjs';
 import {auditTextContrast} from './helpers/contrast-audit.mjs';
 import {seedKcrStations} from './helpers/kcr-station-fixture.mjs';
 import {createAllDebriefFixture} from './helpers/all-debrief-fixture.mjs';
-const api=await createRpcFixture(),qa=await createBrowserFixture({apiHandler:api.handle}),reports=[];
+// Check the paused KCAC forms too; public visibility is tested with the default catalog in stage280.
+const api=await createRpcFixture(),qa=await createBrowserFixture({includePaused:true,apiHandler:api.handle}),reports=[];
 fs.mkdirSync('tmp/stage278-qa',{recursive:true});
 async function check(page,label,root='body'){const viewport=page.viewportSize();for(const width of [390,1440]){await page.setViewportSize({...viewport,width});reports.push({label:label+'-'+width,failures:await auditTextContrast(page,root)});}await page.setViewportSize(viewport);assert.deepEqual(page.qaErrors,[],label);}
 try{
@@ -25,7 +26,7 @@ try{
  for(const code of ['KBC','KTCC','MOC','MOB','KCR','IKRC','KCAC']){await ops.locator('#admin-workspace-competition button[data-kcl-code="'+code+'"]').click();await ops.locator('#admin-config-list details').evaluateAll(ns=>ns.forEach(n=>n.open=true));await check(ops,'config-'+code,'#pAdmin');}
  const registry=await qa.page(390,950);await registry.goto(qa.origin+'/registry/');await check(registry,'registry-login');await registry.evaluate(a=>{actor=a;document.getElementById('loginCard').classList.add('hidden');document.getElementById('main').classList.remove('hidden');loadRegistry();},api.actor);await registry.locator('#comp option[value=MOB]').waitFor({state:'attached'});await registry.locator('#comp').selectOption('MOB');await registry.waitForFunction(()=>participantRows[0]?.competitionCode==='MOB');
  for(const target of ['players','operators','admins']){await registry.locator('#tabbtn-'+target).click();await check(registry,'registry-'+target);await registry.locator('[data-registry-create="'+({players:'participants',operators:'operators',admins:'admins'}[target])+'"]').click();await check(registry,'editor-'+target,'#registry-editor-dialog');await registry.locator('#registry-editor-dialog .workspace-close').click();}
- await registry.locator('#tabbtn-players').click();await registry.locator('.registry-extra summary').click();for(const name of ['엑셀 등록·백업','데이터 관리']){await registry.getByRole('button',{name,exact:true}).click();await check(registry,'utility-'+name,'#registry-utility-dialog');await registry.locator('#registry-utility-dialog .workspace-close').click();}
+ await registry.locator('#tabbtn-players').click();for(const name of ['엑셀 등록·백업','데이터 관리']){await registry.getByRole('button',{name,exact:true}).click();await check(registry,'utility-'+name,'#registry-utility-dialog');await registry.locator('#registry-utility-dialog .workspace-close').click();}
  await registry.locator('#participantSelectAll').check();await registry.locator('#registry-tools-participants [data-registry-action=edit]').click();await registry.locator('.registry-individual-fields').filter({has:registry.locator('[data-registry-row]')}).evaluate(el=>el.open=true);await check(registry,'bulk-editor','#registry-bulk-dialog');await registry.locator('#registry-bulk-dialog header button').click();
  const home=await qa.page(390,950);await home.goto(qa.origin+'/admin/');await check(home,'admin-login');await home.evaluate(a=>showAdmin(a),api.actor);await home.locator('.admin-system-details').evaluate(el=>el.open=true);await check(home,'admin-home');
  const judge=await qa.page(390,950);await judge.goto(qa.origin+'/assessment/');await judge.evaluate(a=>{_judge=a;refreshParticipantAssignmentsForActiveComp_=()=>{};},api.actor);

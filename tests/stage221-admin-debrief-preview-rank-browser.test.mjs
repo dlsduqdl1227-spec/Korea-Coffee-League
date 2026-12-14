@@ -4,7 +4,7 @@ import {createAllDebriefFixture} from './helpers/all-debrief-fixture.mjs';
 import {createBrowserFixture, inspectPage} from './helpers/browser-fixture.mjs';
 
 const api = await createAllDebriefFixture();
-const qa = await createBrowserFixture({apiHandler:api.handle});
+const qa = await createBrowserFixture({includePaused:true,apiHandler:api.handle});
 const originalScores = api.db.prepare('SELECT * FROM scores ORDER BY id').all();
 const originalParticipants = api.db.prepare('SELECT * FROM participants ORDER BY id').all();
 fs.mkdirSync('tmp/stage221-qa', {recursive:true});

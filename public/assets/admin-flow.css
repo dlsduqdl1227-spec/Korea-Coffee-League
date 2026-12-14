@@ -1,5 +1,29 @@
 /* Scoped to the admin journey, never a score sheet or a printed report. */
 @media screen{
+  html.ops-arriving{background:var(--kcl-shell-bg)}
+  html.ops-arriving body{visibility:hidden}
+  .ops-placeholder{
+    visibility:visible;position:fixed;inset:0 0 auto;z-index:10000;
+    width:min(960px,calc(100% - 32px));margin:auto;padding-top:8px;
+    font:16px/1.5 var(--kcl-shell-type);color:var(--kcl-shell-ink);pointer-events:none
+  }
+  .ops-placeholder .ops-header{height:50px;padding-left:3px;font-size:14px;font-weight:600}
+  html.ops-busy::after{
+    content:"";position:fixed;z-index:10001;pointer-events:none;
+    inset:env(safe-area-inset-top,0px) 0 auto;height:3px;
+    background:var(--kcl-shell-ink,#1d1d1f);transform-origin:left;
+  }
+  html.ops-busy.kcl-page-pending::before{display:none}
+}
+@media screen and (prefers-reduced-motion:no-preference){
+  html.ops-busy::after{animation:ops-load .75s ease-in-out infinite}
+  #pAdmin .admin-manage-section.active,.registry-workspace #main:not(.hidden)>.ops-steps~:is(.card,.tabs){
+    animation:ops-enter .24s ease-out both
+  }
+  @keyframes ops-load{from{transform:scaleX(.08)}to{transform:scaleX(1);opacity:.45}}
+  @keyframes ops-enter{from{opacity:.55;translate:0 4px}to{opacity:1;translate:0 0}}
+}
+@media screen{
   .ops-steps{
     display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;
     margin:14px 0;padding:4px;border-radius:14px;background:#e6e6eb;
@@ -16,39 +40,34 @@
   }
   .ops-steps :is(button.active,a[aria-current]) .flow-number{font-weight:800}
   .ops-steps strong{font-weight:inherit}
-  #registry-context .registry-extra{min-width:0}
-  #registry-context .registry-extra summary{
-    min-height:44px;align-content:center;font-size:14px;cursor:pointer;font-weight:650;text-align:right;
-  }
-  #registry-context .registry-extra[open]{grid-column:1/-1}
-  #registry-context .registry-extra[open] summary{text-align:left}
-  #registry-context:has(.registry-extra[open]){grid-template-columns:1fr}
-  #registry-context .registry-extra .workspace-utilities{justify-content:flex-start}
-  #registry-context .registry-extra .workspace-utilities .btn{min-height:44px}
+  .registry-workspace #main #registry-context{display:grid;grid-template-columns:1fr;padding:12px;gap:8px}
+  #registry-context .registry-extra{min-width:0;grid-row:2}
+  #registry-context .registry-extra .workspace-utilities{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
+  #registry-context .registry-extra .workspace-utilities .btn{min-height:44px;font-size:14px;padding:8px 4px;word-break:keep-all}
   #pAdmin.panel.active>.admin-console-inner{
     width:min(960px,calc(100% - 32px));max-width:none;padding:8px 0 max(36px,env(safe-area-inset-bottom));
     color:var(--kcl-shell-ink);font:16px/1.5 var(--kcl-shell-type);
   }
   #pAdmin.panel.active{scroll-padding-top:86px}
-  #pAdmin .ops-steps{position:sticky;top:0;z-index:7}
+  :is(#pAdmin,#main) .ops-steps{position:sticky;top:0;z-index:7}
   .ops-header,.ops-current,.ops-group-title,#pAdmin .workspace-common-settings{
     display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
   }
   .ops-header{border-bottom:1px solid var(--kcl-shell-line);padding-bottom:5px}
-  #pAdmin .ops-header #admin-sub{margin:0 0 0 auto!important;font-size:14px;overflow-wrap:anywhere}
-  #pAdmin :is(.ops-header,.ops-group-title,.workspace-common-settings) :is(a,button){
+  :is(#pAdmin,#main) .ops-header #admin-sub{margin:0 0 0 auto!important;font-size:14px;overflow-wrap:anywhere}
+  :is(#pAdmin,#main) :is(.ops-header,.ops-group-title,.workspace-common-settings) :is(a,button){
     display:inline-flex;align-items:center;justify-content:center;padding:6px 3px;min-height:44px;
     font:600 14px/1.4 var(--kcl-shell-type);text-decoration:none;background:none;
     color:var(--kcl-shell-ink);border:0;margin:0;cursor:pointer;
   }
   #pAdmin :is(.ops-header,.ops-group-title,.workspace-common-settings) :is(a,button):hover{text-decoration:underline}
-  #pAdmin .ops-context h2{margin:14px 0 12px;font-size:clamp(23px,3vw,28px);line-height:1.3;text-align:left;letter-spacing:-.04em}
+  :is(#pAdmin,#main,.ops-placeholder) .ops-context h2{margin:14px 0 12px;font-size:clamp(23px,3vw,28px);line-height:1.3;text-align:left;letter-spacing:-.04em}
   .kcl-competition-switch:has(>button:nth-child(6):last-child){grid-template-columns:repeat(6,minmax(0,1fr))}
-  #admin-workspace-competition button{border-width:1px;min-height:44px;padding:8px 2px;font:inherit}
-  #admin-workspace-competition button[aria-pressed=true]{background:var(--kcl-shell-action);border-color:transparent}
-  #admin-workspace-competition button[aria-pressed=true] :is(strong,small){color:white}
-  #admin-workspace-competition strong{font-size:15px;color:var(--kcl-shell-ink)}
-  #admin-workspace-competition small{font-size:12px;word-break:keep-all}
+  :is(#admin-workspace-competition,.ops-placeholder .kcl-competition-switch) button{border-width:1px;min-height:44px;padding:8px 2px;font:inherit}
+  :is(#admin-workspace-competition,.ops-placeholder .kcl-competition-switch) button[aria-pressed=true]{background:var(--kcl-shell-action);border-color:transparent}
+  :is(#admin-workspace-competition,.ops-placeholder .kcl-competition-switch) button[aria-pressed=true] :is(strong,small){color:white}
+  :is(#admin-workspace-competition,.ops-placeholder .kcl-competition-switch) strong{font-size:15px;color:var(--kcl-shell-ink)}
+  :is(#admin-workspace-competition,.ops-placeholder .kcl-competition-switch) small{font-size:12px;word-break:keep-all}
   .ops-current{margin:14px 1px 0;gap:4px 12px;line-height:1.4}
   .ops-current span{font-size:14px;color:var(--kcl-shell-muted);word-break:keep-all}
   #pAdmin .admin-manage-section :is(.admin-comp-card,.admin-mini-card,.competition-planning){
@@ -73,12 +92,14 @@
   #pAdmin .workspace-operation-extras,#pAdmin :is(.ops-rename,.ops-special){
     padding:6px 0 0;margin:14px 0 0;border-top:1px solid var(--kcl-shell-line);
   }
-  #pAdmin :is(.ops-rename,.ops-special,.workspace-operation-extras,.ops-server,#all-backup-tools)>summary{
+  #pAdmin .ops-server>summary{
     cursor:pointer;min-height:46px;align-content:center;color:var(--kcl-shell-ink);
     font-size:15px;font-weight:600;line-height:1.45;
   }
-  #pAdmin .workspace-operation-extras[open] .admin-comp-actions{margin-top:8px}
-  #pAdmin :is(.workspace-operation-extras,.ops-rename):not([open]){margin-bottom:-7px}
+  #pAdmin .workspace-operation-extras h3,#pAdmin .ops-special h3{margin-top:10px}
+  #pAdmin .ops-special{scroll-margin-top:80px}
+  #pAdmin .ops-rename{display:grid;gap:6px;padding-top:16px;font-size:15px;font-weight:600}
+  #pAdmin:not(:has(#admin-section-run.active)) #all-backup-tools{display:none}
   #pAdmin .ops-special .kcr-station-manager-head{display:none}
   #pAdmin .ops-special .kcr-station-manager-panel{margin-top:0}
   #pAdmin .ops-settings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
@@ -113,21 +134,19 @@
   #pAdmin .planning-actions button{font-size:15px}
   @media(max-width:760px){
     .kcl-competition-switch:has(>button:nth-child(6):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}
-    .registry-workspace #registry-context:not(:has(.registry-extra[open])){grid-template-columns:minmax(0,1fr) auto;align-items:end}
-    .registry-workspace #registry-context .registry-extra[open] .workspace-utilities{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+    #registry-context .registry-extra .workspace-utilities{grid-template-columns:repeat(2,minmax(0,1fr))}
+    #registry-context .workspace-utilities .btn:last-child:nth-child(odd){grid-column:1/-1}
     #pAdmin.panel.active>.admin-console-inner{width:calc(100% - 24px)}
     #pAdmin .ops-settings{grid-template-columns:minmax(0,1fr);gap:10px}
     #pAdmin .ops-settings section+section{border-top:1px solid var(--kcl-shell-line);padding-top:16px}
-    #admin-workspace-competition small{display:none}
+    :is(#admin-workspace-competition,.ops-placeholder .kcl-competition-switch) small{display:none}
     .ops-steps :is(a,button){flex-direction:column;gap:3px;font-size:14px;line-height:1.25;word-break:keep-all}
     .ops-steps .flow-number{font-size:11px}
     #pAdmin.panel.active .admin-comp-actions :is(button,a){font-size:14px}
   }
   @media(max-width:375px){
-    .registry-workspace #registry-context:not(:has(.registry-extra[open])){grid-template-columns:1fr}
-    #registry-context .registry-extra summary{text-align:left}
     .ops-steps :is(a,button){font-size:13px;padding-inline:0}
     #pAdmin .planning-fields{grid-template-columns:1fr}
-    #pAdmin .ops-current span{font-size:13px}
+    :is(#pAdmin,#main,.ops-placeholder) .ops-current span{font-size:13px}
   }
 }

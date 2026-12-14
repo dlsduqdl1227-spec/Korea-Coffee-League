@@ -87,7 +87,10 @@
         if(!res.success)throw Error(res.message);
         model=res;dirty=false;delete root.dataset.edited;renderPlanning();tell('');
       }catch(error){tell(error.message||'일정을 불러오지 못했습니다. 다시 시도해주세요.',true);}
-      finally{state(false);}
+      finally{
+        state(false);
+        if(!team&&!root.hidden&&root.closest('#admin-section-planning.active'))window.KCLAdminFlow?.ready();
+      }
     }
     form.oninput=()=>{root.dataset.edited='true';stale();};
     form.onsubmit=async event=>{

@@ -1,15 +1,14 @@
-#all-backup{margin:18px 0;padding:20px;border:1px solid #48484a;border-radius:18px;background:#1c1c1e;color:#f5f5f7;line-height:1.6}
-#all-backup h3{margin:0 0 10px;font-size:18px;color:#f5f5f7}
-#all-backup p{font-size:14px;color:#d1d1d6;overflow-wrap:anywhere}
-#all-backup .all-backup-note{font-size:12px;color:#b2b2b7}
-#all-backup .all-backup-check{display:flex;align-items:center;gap:12px;margin:16px 0;color:#f5f5f7;font-size:14px}
-#all-backup .all-backup-check input{width:24px!important;height:24px!important;min-width:24px;accent-color:#0071e3}
+#all-backup{margin:18px 0;padding:20px;border:1px solid var(--kcl-shell-line);border-radius:var(--kcl-panel-radius);background:var(--kcl-shell-paper);color:var(--kcl-shell-ink);line-height:1.6}
+#all-backup h3{margin:0 0 10px;font-size:18px;color:var(--kcl-shell-ink)}
+#all-backup p{font-size:14px;color:var(--kcl-shell-muted);overflow-wrap:anywhere}
+#all-backup .all-backup-note{font-size:13px;color:var(--kcl-shell-muted)}
+#all-backup .all-backup-check{display:flex;align-items:center;gap:12px;margin:16px 0;color:var(--kcl-shell-ink);font-size:14px}
+#all-backup .all-backup-check input{width:24px!important;height:24px!important;min-width:24px;accent-color:var(--kcl-shell-action)}
 #all-backup .all-backup-actions{display:flex;flex-wrap:wrap;gap:12px}
-#all-backup .all-backup-actions button{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:12px 18px;font-size:15px;border:1px solid #0071e3;border-radius:11px;background:#0071e3;color:#fff;font-weight:650;cursor:pointer}
+#all-backup .all-backup-actions button{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:12px 18px;font-size:15px;border:1px solid var(--kcl-shell-action);border-radius:999px;background:var(--kcl-shell-action);color:#fff;font-weight:650;cursor:pointer}
 #all-backup .all-backup-actions button:disabled{opacity:.65;cursor:wait}
-#all-backup .all-backup-actions button:focus-visible{outline:3px solid #84bfff;outline-offset:3px}
-#all-backup #all-backup-cancel{background:#2c2c2e;border-color:#636366;color:#f5f5f7}
+#all-backup .all-backup-actions button:focus-visible{outline:3px solid var(--kcl-shell-edge);outline-offset:3px}
+#all-backup #all-backup-cancel{background:var(--kcl-shell-tint);border-color:var(--kcl-shell-edge);color:var(--kcl-shell-ink)}
 #all-backup-progress{min-height:24px;margin-bottom:0;white-space:pre-line}
-#all-backup-tools>summary{min-height:48px;padding:12px 0;cursor:pointer;font-size:14px;font-weight:650;line-height:1.6}
 #all-backup .all-backup-actions [hidden]{display:none!important}
 @media(max-width:420px){#all-backup .all-backup-actions button{flex:1 1 100%}#all-backup{padding:16px}}
