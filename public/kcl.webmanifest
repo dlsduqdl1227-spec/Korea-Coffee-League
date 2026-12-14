@@ -2,6 +2,11 @@
   "name": "코리아커피리그 심사",
   "short_name": "KCL 심사",
   "lang": "ko",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "description": "코리아커피리그 대회 평가 및 선수 디브리핑",
   "theme_color": "#f5f5f7",
   "background_color": "#f5f5f7",
   "icons": [

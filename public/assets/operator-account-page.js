@@ -31,9 +31,8 @@
     const labels={
       signup:['회원가입','등록 명단과 같은 이름과 휴대폰 번호를 적어주세요. 관리자가 신청을 확인해 승인하면 로그인할 수 있습니다.','가입 신청'],
       admin:['관리자 아이디 등록','현재 로그인한 관리자의 등록 휴대폰으로 본인을 확인합니다.','관리자 아이디 등록'],
-      reset:['비밀번호 찾기','등록한 연락처를 확인하고 새 비밀번호를 설정합니다.','비밀번호 변경'],
-      find:['아이디 찾기','등록한 이름과 휴대폰 번호로 본인 확인 후 이메일 아이디를 확인합니다.','아이디 확인'],
-      'verify-email':['복구 이메일 확인','등록한 이메일 주소가 본인 주소인지 확인합니다.','이메일 확인']
+      reset:['비밀번호 찾기','이메일 아이디와 등록된 휴대폰 번호를 입력한 뒤 문자로 인증합니다.','비밀번호 변경'],
+      find:['아이디 찾기','이름과 등록된 휴대폰 번호를 입력한 뒤 문자로 인증합니다.','아이디 확인']
     };
     const mode=labels[view];
     if(!mode){statusAt(status,'요청하신 화면을 찾을 수 없습니다.',true);return;}
@@ -42,13 +41,7 @@
       statusAt(status,own?.enrolled?'이미 이메일 아이디가 등록되어 있습니다.':own?.cutover?'다른 사용자와 동일하게 회원가입 후 관리자 승인을 받아주세요.':'먼저 운영센터에서 관리자로 로그인해주세요.',true);return;
     }
     const request=get('account-request'),confirm=get('account-confirm'),verify=get('account-verify');
-    const signup=view==='signup',recovery=view==='reset'||view==='find',find=view==='find',verifyEmail=view==='verify-email';
-    if(verifyEmail){
-      if(!own?.enrolled){statusAt(status,'로그인한 뒤 다시 열어주세요.',true);return;}
-      if(own.recoveryEmailVerified){statusAt(status,'복구 이메일 확인이 완료된 계정입니다.');get('account-done').hidden=false;verify.hidden=false;request.hidden=true;return;}
-      if(!channels?.email){statusAt(status,'현재 이메일 인증을 사용할 수 없습니다. 문자로 계정을 찾을 수 있습니다.');return;}
-      intro.textContent=own.email+' 주소로 받은 인증번호를 입력해주세요.';
-    }
+    const signup=view==='signup',recovery=view==='reset'||view==='find',find=view==='find';
     if(recovery){
       get('account-recovery-nav').hidden=false;
       for(const [id,tab] of [['account-find-link','find'],['account-reset-link','reset']]){
@@ -59,34 +52,21 @@
     verify.hidden=false;
     const askName=signup||find;
     get('account-name-row').hidden=!askName;request.elements.name.required=askName;request.elements.name.disabled=!askName;
-    const askEmail=!find&&!verifyEmail;
+    const askPhone=view!=='admin',askEmail=!find;
+    get('account-phone-row').hidden=!askPhone;request.elements.phone.required=askPhone;request.elements.phone.disabled=!askPhone;
     get('account-email-row').hidden=!askEmail;request.elements.email.required=askEmail;request.elements.email.disabled=!askEmail;
     for(const [row,field] of [['account-signup-password-row','signupPassword'],['account-signup-repeat-row','signupRepeat']]){
       get(row).hidden=!signup;request.elements[field].required=signup;request.elements[field].disabled=!signup;
     }
     for(const field of ['password','repeat']){
-      const input=confirm.elements[field],ask=!find&&!verifyEmail;
+      const input=confirm.elements[field],ask=!find;
       input.closest('.kcl-account-field').hidden=!ask;input.required=ask;input.disabled=!ask;
     }
-    const hasSms=channels?.sms!==false,hasEmail=channels?.email===true;
-    const choice=get('account-channels');
-    choice.hidden=!recovery;
-    if(recovery){
-      choice.querySelector('[value=sms]').disabled=!hasSms;
-      choice.querySelector('[value=email]').disabled=!hasEmail;
-      if(!hasSms&&hasEmail)request.elements.channel.value='email';
+    if(signup)get('account-request-button').textContent='가입 신청';
+    if(recovery&&channels?.sms===false){
+      get('account-request-button').disabled=true;
+      statusAt(status,'지금은 인증 문자를 보낼 수 없습니다. 운영팀에 문의해주세요.',true);
     }
-    const channel=()=>verifyEmail?'email':recovery?request.elements.channel.value:'sms';
-    function syncChannel(){
-      const mail=channel()==='email',askPhone=signup||find||(view==='reset'&&!mail);
-      get('account-phone-row').hidden=!askPhone;request.elements.phone.required=askPhone;request.elements.phone.disabled=!askPhone;
-      const button=get('account-request-button');
-      button.textContent=signup?'가입 신청':mail?'인증 이메일 받기':'인증 문자 받기';
-      button.disabled=recovery&&!hasSms&&!hasEmail;
-      get('account-channel-note').textContent=!hasSms&&!hasEmail?'지금은 인증을 이용할 수 없습니다. 운영팀에 문의해주세요.':
-        !hasEmail?'현재는 문자 인증을 이용할 수 있습니다.':mail?'로그인 후 확인한 등록 이메일로만 보냅니다.':'등록된 휴대폰으로 보냅니다.';
-    }
-    choice.onchange=syncChannel;syncChannel();
     let challenge='';
     get('account-confirm-button').textContent=mode[2];
     request.onsubmit=event=>{
@@ -100,13 +80,11 @@
           request.reset();request.hidden=true;statusAt(status,result.message);
           get('account-done').hidden=false;get('account-finish-link').focus();return;
         }
-        const method=channel();
         const result=await rpc(view==='admin'?'requestOperatorAccountSms':'requestOperatorRecovery',{
-          mode:view,channel:method,name:request.elements.name.value,email:request.elements.email.value,
+          mode:view,name:request.elements.name.value,email:request.elements.email.value,
           phone:request.elements.phone.disabled?'':KCLPhone.digits(request.elements.phone.value)
-        },view==='admin'||verifyEmail?actor:null);
+        },view==='admin'?actor:null);
         challenge=result.challengeToken;
-        confirm.querySelector('label[for="account-code"]').textContent=method==='email'?'이메일로 받은 번호 6자리':'문자로 받은 번호 6자리';
         request.hidden=true;confirm.hidden=false;confirm.reset();
         statusAt(status,result.message);confirm.elements.code.focus();
       },status);
@@ -117,7 +95,7 @@
         if(confirm.elements.password.value!==confirm.elements.repeat.value)throw new Error('새 비밀번호가 서로 다릅니다.');
         const result=await rpc(view==='admin'?'completeOperatorAccountSms':'completeOperatorRecovery',{
           mode:view,challengeToken:challenge,code:confirm.elements.code.value,password:confirm.elements.password.value
-        },view==='admin'||verifyEmail?actor:null);
+        },view==='admin'?actor:null);
         confirm.reset();request.reset();confirm.hidden=true;challenge='';
         statusAt(status,result.message||'새 계정을 등록했습니다.');
         if(result.judgeToken){
@@ -134,7 +112,7 @@
     get('account-request-again').onclick=()=>{
       if(confirm.getAttribute('aria-busy')==='true')return;
       challenge='';confirm.reset();confirm.hidden=true;request.hidden=false;statusAt(status);
-      (find?request.elements.name:verifyEmail?get('account-request-button'):request.elements.email).focus();
+      (find?request.elements.name:request.elements.email).focus();
     };
   }
   async function managePage(){
@@ -145,7 +123,6 @@
     statusAt(status);get('account-manage').hidden=false;
     get('account-current').textContent=own.name+' · '+(own.email||'이메일 아이디 미등록');
     get('account-enroll-link').hidden=own.enrolled||own.cutover;
-    get('account-recovery-settings').hidden=!own.enrolled||own.recoveryEmailVerified;
     let state='pending',page=0,rows=[],serial=0,resetTarget=null,selected=new Map(),allSelected=false,selectingAll=false,approving=false;
     const list=get('account-list'),listStatus=get('account-list-status'),all=get('account-select-all'),approve=get('account-approve');
     const identity=get('account-identity-confirm'),reject=get('account-reject');
@@ -268,8 +245,8 @@
   (async()=>{
     if(view==='manage'){await managePage();return;}
     const [own,settings]=await Promise.all([
-      (view==='admin'||view==='verify-email')&&actor?rpc('getOwnOperatorAccount',actor).catch(()=>null):null,
-      ['find','reset','verify-email'].includes(view)?rpc('getOperatorAccountMode').catch(()=>null):null
+      view==='admin'&&actor?rpc('getOwnOperatorAccount',actor).catch(()=>null):null,
+      ['find','reset'].includes(view)?rpc('getOperatorAccountMode').catch(()=>null):null
     ]);
     verifyPage(own,settings?.recovery);
   })().catch(error=>statusAt(status,error.message,true));

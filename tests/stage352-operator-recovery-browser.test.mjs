@@ -27,7 +27,7 @@ test('login recovery links and mobile SMS ID lookup',async()=>{
     await p.getByLabel('이름',{exact:true}).fill(name);
     await p.getByLabel('휴대폰 번호',{exact:true}).fill(phone);
     assert.equal(await p.locator('#account-email').isVisible(),false);
-    assert.equal(await p.getByRole('radio',{name:'이메일 인증'}).isDisabled(),true);
+    assert.equal(await p.getByText('이메일 인증',{exact:true}).count(),0);
     assert.equal((await inspectPage(p)).pageOverflow,false);
     await p.getByRole('button',{name:'인증 문자 받기'}).click();
     await p.locator('#account-code').waitFor();

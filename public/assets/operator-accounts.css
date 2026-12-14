@@ -27,12 +27,6 @@
 .kcl-credential-links,.kcl-account-actions{
   display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:12px 0 0
 }
-.kcl-account-channels{min-width:0;border:0;margin:0 0 8px;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.kcl-account-channels legend{font-weight:700;padding:0 0 7px}
-.kcl-account-channels label{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 9px;border:1px solid #cbc9c3;border-radius:9px;cursor:pointer;overflow-wrap:anywhere}
-.kcl-account-channels label:has(:checked){border-color:var(--kcl-shell-ink,#252423);font-weight:700}
-.kcl-account-channels label:has(:disabled){opacity:.59;cursor:default}
-.kcl-account-channels p{grid-column:1/-1;margin:0}
 #account-recovery-nav{margin:0 0 12px}
 #account-recovery-nav a[aria-current="page"]{font-weight:750;text-decoration:underline}
 .kcl-account-result{padding:14px 0;display:grid;gap:6px;overflow-wrap:anywhere}

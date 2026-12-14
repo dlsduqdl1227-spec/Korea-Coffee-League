@@ -1,7 +1,6 @@
 import {randomBase32,matchTotp,encryptTotpSecret,decryptTotpSecret,recoveryDigest,generateRecoveryCodes} from '../../lib/totp.mjs';
 import {KCR_CLASS_ACTIONS,runKcrClassAction} from '../../lib/kcr-class.mjs';
 import {smsSettings,normalizeSmsNumber,SMS_DIAGNOSTIC_MESSAGES,submitSolapiMessage,inspectSolapiConnection} from '../../lib/solapi.mjs';
-import {operatorRecoveryEmailSettings,sendOperatorRecoveryEmail} from '../../lib/operator-recovery-email.mjs';
 import {auditOperatorAccess,changeOperatorIpBlock,operatorIpBlocked,readOperatorSecurity} from '../../lib/operator-security.mjs';
 import {OPERATOR_ACCOUNT_ONLY,OPERATOR_ACCOUNT_TABLE,OPERATOR_ACCOUNT_ACTIONS,accountSessionRecord,linkedOperatorAccount,operatorAccountOnly,runOperatorAccountAction} from '../../lib/operator-accounts.mjs';
 import {siteCopyScope,siteIconSettings,readSiteCopy,changeSiteIcon,changeSiteCopy} from '../../lib/site-appearance.mjs';
@@ -623,7 +622,6 @@ async function ensureDefaultData(env) {
 function resolveRpcHandler_(action,args,env,request){
   if(OPERATOR_ACCOUNT_ACTIONS.includes(action))return ()=>{
     const provider=smsSettings(env);
-    const recoveryEmail=operatorRecoveryEmailSettings(env);
     return runOperatorAccountAction(action,args,{
       db:env.DB,ip:clientIp_(request),hash:sha256Hex_,
       limit:async(key,count,seconds)=>(await authRateLimit_(env,key,count,seconds)).ok,
@@ -633,8 +631,6 @@ function resolveRpcHandler_(action,args,env,request){
       operatorType:row=>normalizeAccountType_(row.account_type,row.role),normalizePhone:normalizeSmsNumber,
       legacyCodeKey:LOGIN_SECURITY_SETTING_KEY,smsReady:provider.ready,
       proofSecret:mfaMaster_(env)||provider.secret,
-      emailReady:recoveryEmail.ready,
-      email:(...values)=>sendOperatorRecoveryEmail(recoveryEmail,...values),
       waitUntil:env.__kclWaitUntil,
       sms:(...values)=>sendSms_(env,...values),
       audit:(...values)=>logSecurityEvent_(env,...values),

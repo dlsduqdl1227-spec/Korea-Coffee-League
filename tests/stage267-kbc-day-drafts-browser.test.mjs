@@ -50,7 +50,7 @@ try {
   assert.equal((await inspectPage(page)).pageOverflow,false);
   await page.screenshot({path:'tmp/stage267-qa/kbc-evaluation-mobile.png'});
   assert.deepEqual(page.qaErrors,[]);
-  await page.goto(qa.origin+'/registry/');
+  await page.goto(qa.origin+'/registry/?view=schedule');
   await page.evaluate(a=>{actor=a;document.getElementById('loginCard').classList.add('hidden');document.getElementById('main').classList.remove('hidden');loadRegistry();},api.actor);
   await page.locator('[data-roster-phase=finals]').click();await page.locator('#kbc-roster-day1').click();
   await page.waitForFunction(()=>document.querySelectorAll('#partTable [data-edit-part]').length===10);

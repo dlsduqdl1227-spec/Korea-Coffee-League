@@ -12,7 +12,7 @@
   <link rel="manifest" href="/kcl.webmanifest">
   <link rel="stylesheet" href="/assets/kcl-shell.css?v=331">
   <script defer src="/assets/kcl-page-motion.js?v=331"></script>
-  <link rel="stylesheet" href="/assets/operator-accounts.css?v=352">
+  <link rel="stylesheet" href="/assets/operator-accounts.css?v=353">
 <link rel="stylesheet" href="/assets/kcl-layout.css?v=347">
 </head>
 <body class="kcl-shell-page">
@@ -31,12 +31,6 @@
 
   <section class="kcl-account-card" id="account-verify" aria-label="계정 신청 및 비밀번호 관리" hidden>
     <form id="account-request">
-      <fieldset class="kcl-account-channels" id="account-channels" hidden>
-        <legend>인증 방법</legend>
-        <label><input type="radio" name="channel" value="sms" checked>문자 인증</label>
-        <label><input type="radio" name="channel" value="email">이메일 인증</label>
-        <p id="account-channel-note"></p>
-      </fieldset>
       <div class="kcl-account-field" id="account-name-row" hidden><label for="account-name">이름</label><input id="account-name" name="name" autocomplete="name" maxlength="80" placeholder="등록 명단의 이름"></div>
       <div class="kcl-account-field" id="account-phone-row"><label for="account-phone">휴대폰 번호</label><input id="account-phone" name="phone" type="tel" data-kcl-phone autocomplete="tel" inputmode="tel" required></div>
       <div class="kcl-account-field" id="account-email-row"><label for="account-email">이메일 아이디</label><input id="account-email" name="email" type="email" autocomplete="username" maxlength="254" required></div>
@@ -60,7 +54,6 @@
       <h2 id="account-current-title">내 아이디</h2>
       <p id="account-current"></p>
       <a class="kcl-account-action" id="account-enroll-link" href="/account/?view=admin" hidden>이메일 아이디 등록</a>
-      <a class="kcl-inline-link" id="account-recovery-settings" href="/account/?view=verify-email&amp;next=%2Fadmin%2F" hidden>복구 이메일 확인</a>
     </section>
     <section class="kcl-account-card" aria-labelledby="account-list-title">
       <h2 id="account-list-title">가입 요청</h2>
@@ -103,6 +96,6 @@
 <script src="/assets/kcl-api-shim.js?v=stage335"></script>
 <script src="/assets/account-security.js?v=321"></script>
 <script src="/assets/kcl-phone.js?v=328"></script>
-<script src="/assets/operator-account-page.js?v=352"></script>
+<script src="/assets/operator-account-page.js?v=353"></script>
 </body>
 </html>

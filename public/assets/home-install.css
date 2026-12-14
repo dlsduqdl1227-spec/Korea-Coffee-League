@@ -1,0 +1,26 @@
+.home-install{text-align:center}
+.home-install [hidden]{display:none!important}
+#home-install-button{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;
+  margin:4px auto 0;padding:8px 14px;border:0;border-radius:999px;
+  background:none;color:var(--kcl-shell-ink,#252423);font:600 14px/1.5 var(--kcl-shell-type);cursor:pointer
+}
+#home-install-button:is(:hover,:focus-visible){background:var(--kcl-shell-tint,#ededf0)}
+#home-install-status{margin:6px 0 0;font-size:14px;color:var(--kcl-shell-muted,#595750)}
+#home-install-guide{
+  position:fixed;width:min(400px,calc(100% - 32px));max-height:calc(100dvh - 32px);margin:auto;
+  padding:0;border:1px solid var(--kcl-shell-line,#dfdfe1);border-radius:22px;
+  background:var(--kcl-shell-paper,#fff);color:var(--kcl-shell-ink,#252423);box-shadow:0 16px 64px #0003
+}
+#home-install-guide::backdrop{background:#14141a77}
+.home-install-content{padding:22px;overflow-wrap:anywhere}
+.home-install-content img{display:block;border-radius:14px}
+.home-install-content h2{margin:12px 0 6px;font-size:23px;letter-spacing:-.035em}
+.home-install-content p,.home-install-content ol{font-size:15px;line-height:1.6}
+.home-install-content p{margin:0;color:var(--kcl-shell-muted,#595750)}
+.home-install-content ol{margin:12px 0 18px;padding-inline-start:1.5rem}
+.home-install-content li+li{margin-top:6px}
+.home-install-content button{
+  width:100%;min-height:44px;padding:8px 12px;border:0;border-radius:12px;
+  background:var(--kcl-shell-action,#252423);color:#fff;font:600 15px/1.35 var(--kcl-shell-type);cursor:pointer
+}
