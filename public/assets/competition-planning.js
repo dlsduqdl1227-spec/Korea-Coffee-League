@@ -144,10 +144,10 @@
     if(team)root.addEventListener('toggle',()=>{if(root.open)root.loadCompetitionPlanning();});
     return root;
   }
-  function refreshSelected(){
+  function activateSelection(){
     const panel=document.getElementById('admin-section-planning');
     if(!panel?.classList.contains('active'))return;
     panel.querySelector(selectable+':not([hidden])')?.loadCompetitionPlanning();
   }
-  window.KCLCompetitionPlanning={create,refreshSelected};
+  window.KCLCompetitionPlanning={create,activateSelection};
 })();

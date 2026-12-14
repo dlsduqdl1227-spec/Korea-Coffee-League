@@ -6005,7 +6005,7 @@ function adminSwitchSection(section) {
     if (body) body.classList.toggle('active', k === section);
     if (tab) { tab.classList.toggle('active', k === section); tab.setAttribute('aria-pressed', String(k === section)); }
   });
-  if(window.KCLCompetitionPlanning)KCLCompetitionPlanning.refreshSelected();
+  if(window.KCLCompetitionPlanning)KCLCompetitionPlanning.activateSelection();
 }
 
 

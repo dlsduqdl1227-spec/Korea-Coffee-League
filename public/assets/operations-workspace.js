@@ -52,7 +52,7 @@
   nav.children[3].href='/debriefing/?from=admin&preview=1'+(code?'&comp='+code:'');
   if(kcrClassLink)kcrClassLink.hidden=selected!=='KCR';
   updateCompetitionAnnouncement_(notice,isAdminRole()?selected:'');
-  if(window.KCLCompetitionPlanning)KCLCompetitionPlanning.refreshSelected();
+  if(window.KCLCompetitionPlanning)KCLCompetitionPlanning.activateSelection();
  }
  function refresh(){
   var cfgs=(_adminConsole&&_adminConsole.configs)||_configs||[];
