@@ -50,7 +50,7 @@ try{
   const page=await qa.page(width);await page.goto(qa.origin+'/assessment/');
   const configs=(await api.rpc('getConfig')).configs;
   await page.evaluate(({actor,configs})=>{_judge=actor;_configs=configs;_adminConsole.configs=configs;showPanel('pAdmin');adminSwitchSection('config');adminRenderConfigList_();},{actor:api.actor,configs});
-  await selectOperationsCompetition(page,'KCR','config');
+  await selectOperationsCompetition(page,'KCR','stations');
   const box=page.locator('#admin-config-card-KCR .station-cup-identities');
   await box.locator('summary').click();await box.locator('[data-cup-load]').click();
   await box.locator('[data-cup-station]').waitFor();assert.match(await box.innerText(),/예선 선수/);

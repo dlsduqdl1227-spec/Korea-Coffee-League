@@ -2042,7 +2042,8 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <script defer src="/assets/kcl-ui.js?v=331"></script>
 <link rel="stylesheet" href="/assets/admin-workspace.css?v=277">
 <link rel="stylesheet" href="/assets/admin-appearance.css?v=327">
-<script defer src="/assets/operations-workspace.js?v=338"></script>
+<script defer src="/assets/admin-flow.js?v=345"></script>
+<script defer src="/assets/operations-workspace.js?v=345"></script>
 <link rel="stylesheet" href="/assets/kcr-viewport.css?v=228">
 <script defer src="/assets/kcr-viewport.js?v=228"></script>
 <link rel="stylesheet" href="/assets/station-manager.css?v=246">
@@ -2054,22 +2055,23 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <link rel="stylesheet" href="/assets/operational-health.css?v=278">
 <link rel="stylesheet" href="/assets/evaluation-attribute-layout.css?v=20261214">
 <link rel="stylesheet" href="/assets/competition-planning.css?v=338">
-<script src="/assets/competition-planning.js?v=338"></script>
+<script src="/assets/competition-planning.js?v=345"></script>
 <script src="/assets/evaluation-navigation.js?v=328"></script>
 <link rel="stylesheet" href="/assets/mobile-score-flow.css?v=335">
 <script src="/assets/mobile-score-flow.js?v=337"></script>
-<script src="/assets/operational-health.js?v=259"></script>
+<script src="/assets/operational-health.js?v=345"></script>
 <link rel="stylesheet" href="/assets/kcl-appearance.css?v=327">
 <link rel="stylesheet" href="/assets/ktcc-finals.css?v=302">
 <script defer src="/assets/ktcc-finals.js?v=312"></script>
 <link rel="stylesheet" href="/assets/paper-entry.css?v=304">
-<script defer src="/assets/paper-entry.js?v=304"></script>
+<script defer src="/assets/paper-entry.js?v=345"></script>
 <link rel="stylesheet" href="/assets/kcl-refinement.css?v=327">
 <link rel="stylesheet" href="/assets/kcl-shell.css?v=331">
 <script defer src="/assets/kcl-page-motion.js?v=331"></script>
 <link rel="stylesheet" href="/assets/competition-portal.css?v=20261214-2">
 <link rel="stylesheet" href="/assets/ikrc-final-timetable.css?v=282">
 <link rel="stylesheet" href="/assets/competition-screen.css?v=328">
+<link rel="stylesheet" href="/assets/admin-flow.css?v=345">
 <script defer src="/assets/ikrc-final-timetable.js?v=282"></script>
 </head>
 <body>
@@ -2165,12 +2167,46 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <!-- 3: 관리자 -->
 <div id="pAdmin" class="panel">
   <div class="admin-console-inner">
-    <h2>대회 운영</h2>
-    <p style="text-align:center;color:var(--text-3);margin-bottom:18px;font-size:14px" id="admin-sub"></p>
-    <a class="kcl-security-link" id="admin-kcr-class-link" href="/kcr-class/?view=questions" hidden>KCR 시험 문제</a>
+    <header class="ops-header">
+      <a id="ops-home" href="/admin/">‹ 운영센터</a>
+      <div id="admin-sub"></div>
+      <button type="button" onclick="doLogout()">로그아웃</button>
+    </header>
+    <section class="ops-context" aria-label="운영 대회">
+      <h2>대회 운영</h2>
+      <div id="admin-workspace-competition" class="kcl-competition-switch" role="group" aria-label="운영할 대회 선택"></div>
+      <div class="ops-current" role="status"></div>
+      <section id="admin-comp-announcement" aria-label="심사 안내 미리보기" hidden><h3></h3><p class="kcl-context-note"></p></section>
+    </section>
+    <nav class="ops-steps" aria-label="대회 운영 순서"></nav>
+    <div id="admin-section-planning" class="admin-manage-section">
+      <div id="admin-planning-list"></div>
+    </div>
+    <div id="admin-section-config" class="admin-manage-section">
+      <div id="admin-config-list"></div>
+      <section class="ops-shared-policy" aria-label="전체 대회 공통 설정"><h3>전체 대회 공통</h3></section>
+    </div>
+    <div id="admin-section-run" class="admin-manage-section active">
+      <div id="admin-comp-list"></div>
+      <details class="ops-server">
+        <summary>KCL 서버 상태 <span id="ops-signal" role="status">확인 중</span></summary>
+        <section id="server-health-card" class="d1-usage-card" aria-live="polite">
+          <div class="d1-usage-head">
+            <div class="d1-usage-sub">최근 15분 · 이 화면에서 1분마다 확인</div>
+            <button id="server-health-refresh" class="btn-outline d1-usage-refresh" type="button" onclick="loadOperationalHealth_()">새로고침</button>
+          </div>
+          <div id="server-health-body" class="d1-usage-status">서버 상태를 확인하는 중입니다.</div>
+          <div class="d1-usage-sub">최근 집계 기준이며, 실제 상황이 반영되기까지 수분이 걸릴 수 있습니다.</div>
+        </section>
+      </details>
+    </div>
+    <div class="workspace-common-settings">
+      <a id="admin-kcr-class-link" href="/kcr-class/?view=questions" hidden>KCR 시험 문제</a>
+      <button type="button" id="ops-refresh">운영 정보 새로고침</button>
+    </div>
     <details id="all-backup-tools"><summary>전체 대회 운영자료 백업</summary>
     <section id="all-backup" class="all-backup-card" aria-labelledby="all-backup-title">
-      <h3 id="all-backup-title">전체 대회 운영자료 백업</h3>
+      <h3 id="all-backup-title">백업 범위</h3>
       <p>7개 대회의 모든 라운드·선수·심사위원·점수·코멘트·운영 설정을 ZIP 하나로 내려받습니다. 기존 기록을 수정하거나 삭제하지 않습니다.</p>
       <p class="all-backup-note">인증 키·로그인 세션은 제외됩니다. DB에 저장된 사진·서명은 JSON 원본에 포함되며 외부 파일은 URL 참조만 포함합니다. 조회 시점별 수집 자료이며 DB 시점 복구를 대체하지 않습니다.</p>
       <label class="all-backup-check"><input id="all-backup-excel" type="checkbox" checked>대회별 조회용 점수·검수 엑셀도 포함</label>
@@ -2178,10 +2214,8 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
       <p id="all-backup-progress" role="status" aria-live="polite">전체 관리자 전용 · 파일에 개인정보가 포함되므로 안전하게 보관해주세요.</p>
     </section>
     </details>
-    <div class="review-edit-help" id="admin-permission-guide">
-      대회 실행·검수·순위·스테이션·켈리브레이션을 통합 관리합니다. 선수와 사용자 권한은 등록·데이터 관리에서 처리합니다.
-    </div>
-    <div class="login-security-card" id="login-security-card">
+    <details class="login-security-card" id="login-security-card" hidden>
+      <summary>기존 로그인 보안번호 관리</summary>
       <div class="login-security-head">
         <div><div class="login-security-title">전체 로그인 보안번호</div><div class="login-security-sub">설정하면 모든 심사위원·헤드·운영진·대회팀장이 이름과 연락처 외에 이 보안번호를 함께 입력해야 합니다.</div></div>
         <div class="login-security-status" id="login-security-status">확인 중</div>
@@ -2195,45 +2229,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
         <button class="btn-danger" id="login-security-delete" onclick="deleteLoginSecurityCode_()">보안번호 삭제</button>
       </div>
       <div class="login-security-message" id="login-security-message"></div>
-    </div>
-    <div class="admin-tabs kcl-planning-tabs">
-      <button id="admin-tab-run" class="active" onclick="adminSwitchSection('run')">대회 실행</button>
-      <button id="admin-tab-planning" onclick="adminSwitchSection('planning')">일정·진출</button>
-      <button id="admin-tab-config" onclick="adminSwitchSection('config')">대회/디브리핑</button>
-    </div>
-
-    <div id="admin-section-run" class="admin-manage-section active">
-      <div class="admin-section">운영 상태</div>
-      <section id="server-health-card" class="d1-usage-card" aria-live="polite">
-        <div class="d1-usage-head">
-          <div>
-            <div class="d1-usage-title">KCL 서버 상태</div>
-            <div class="d1-usage-sub">최근 15분 · 이 화면에서 1분마다 확인</div>
-          </div>
-          <button id="server-health-refresh" class="btn-outline d1-usage-refresh" type="button" onclick="loadOperationalHealth_()">새로고침</button>
-        </div>
-        <div id="server-health-body" class="d1-usage-status">서버 상태를 확인하는 중입니다.</div>
-        <div class="d1-usage-sub">최근 집계 기준이며, 실제 상황이 반영되기까지 수분이 걸릴 수 있습니다.</div>
-      </section>
-      <div class="admin-section">대회별 실행 / 순위 / 검수</div>
-      <div id="admin-comp-list"></div>
-    </div>
-
-    <div id="admin-section-planning" class="admin-manage-section">
-      <div id="admin-planning-list"></div>
-    </div>
-
-    <div id="admin-section-config" class="admin-manage-section">
-      <div class="admin-section">대회 오픈 / 디브리핑 오픈</div>
-      <div id="admin-config-list"></div>
-    </div>
-
-    <div class="divider"></div>
-    <div class="admin-footer-actions">
-      <button class="btn-outline" onclick="window.location.href='/registry/'">등록·데이터 관리</button>
-      <button class="btn-outline" onclick="loadAdminPanel()">관리 정보 새로고침</button>
-      <button class="btn-danger" onclick="doLogout()">로그아웃</button>
-    </div>
+    </details>
   </div>
 </div>
 
@@ -5924,7 +5920,7 @@ function setLoginSecurityMessage_(text, type) {
 }
 function renderLoginSecurityStatus_(res) {
   var card=document.getElementById('login-security-card');
-  if(card)card.hidden=!!res?.retired;
+  if(card)card.hidden=!res?.success||!!res.retired;
   if(res?.retired){_loginSecurityEnabled=false;return;}
   var status = document.getElementById('login-security-status');
   var del = document.getElementById('login-security-delete');
@@ -5997,8 +5993,9 @@ function deleteLoginSecurityCode_() {
   }).deleteLoginSecurityCode(adminActorPayload_());
 }
 function adminSwitchSection(section) {
-  if (section === 'accounts') { window.location.href = '/registry/'; return; }
-  _adminPreferredSection = section || 'run';
+  if (section === 'accounts') { window.location.href = document.querySelector('#pAdmin [data-step=registry]').href; return; }
+  if (!['run','planning','config'].includes(section)) section='run';
+  _adminPreferredSection = section;
   ['run','planning','config'].forEach(function(k){
     var body = document.getElementById('admin-section-' + k);
     var tab = document.getElementById('admin-tab-' + k);
@@ -6006,6 +6003,7 @@ function adminSwitchSection(section) {
     if (tab) { tab.classList.toggle('active', k === section); tab.setAttribute('aria-pressed', String(k === section)); }
   });
   if(window.KCLCompetitionPlanning)KCLCompetitionPlanning.activateSelection();
+  if(section==='run'&&activePanelId_()==='pAdmin'&&_healthRefreshTimer)loadOperationalHealth_();
 }
 
 
@@ -6153,7 +6151,9 @@ function adminOpenCompetitionSettings_(cfg) {
   var code = String((cfg && cfg.code) || '').toUpperCase();
   _adminPreferredSection = 'config';
   adminSwitchSection('config');
-  setTimeout(function(){var card=document.getElementById('admin-config-card-'+code);if(card&&card.scrollIntoView)card.scrollIntoView({behavior:'smooth',block:'start'});}, 0);
+  var card=document.getElementById('admin-config-card-'+code);
+  var stations=card&&card.querySelector('.ops-special');
+  if(stations){stations.open=true;stations.querySelector('summary').focus();stations.scrollIntoView({block:'start'});}
 }
 function adminOpenRanking_(cfg) { _selComp = cfg; clearAdminRoleOverride_(cfg.code); document.getElementById('ranking-back-btn').onclick = function(){ showPanel('pAdmin'); }; goRankingByCode(cfg.code, cfg.name, cfg.currentRound); }
 function adminOpenReview_(cfg) { _selComp = cfg; clearAdminRoleOverride_(cfg.code); _reviewCalibrationOnly = false; document.getElementById('review-back-btn').onclick = function(){ showPanel('pAdmin'); }; goReviewByCode(cfg.code, cfg.name, 'pAdmin'); }
@@ -6390,27 +6390,29 @@ function adminRenderRunCards_() {
     div.dataset.paperCode=c.code;
     div.dataset.workspaceCompetition=code;
     div.innerHTML =
-      '<div class="admin-card-top">' + compLogoHtml(c.code, 'admin-card-logo') + '<div class="comp-card-text">' +
-        '<div class="admin-comp-name">' + escHtml(c.name || c.code) + '</div>' +
-        '<div class="admin-comp-round">현재 라운드: ' + escHtml(competitionRoundLabel_(c.code, c.currentRound, c.optionSettings)) + '</div>' +
-        '<div style="margin-top:6px"><span class="role-mode-badge">' + (c.isActive ? '대회 오픈' : '대회 닫힘') + '</span><span class="role-mode-badge">' + (c.debriefing ? debriefPublicationLabel_(c)+' 공개' : '디브리핑 비공개') + '</span></div>' +
-      '</div></div>' +
+      '<div class="ops-group-title"><h3>평가 진행</h3></div>' +
       '<div class="admin-comp-actions">' +
         workflowBefore +
         '<button class="primary" data-act="eval">대회 평가 시작</button>' +
-        '<button data-act="review">평가 관리 · 조회/수정/삭제</button>' +
+        '<button data-act="review">평가 내역 관리</button>' +
         workflowAfter +
-        '<button data-act="rank">실시간 순위 / 디브리핑</button>' +
-        '<button data-act="debrief-preview">선수 디브리핑 미리보기</button>' +
+      '</div>' +
+      '<h3>결과 확인</h3><div class="admin-comp-actions ops-results">' +
+        '<button data-act="rank">실시간 순위</button>' +
+        '<a data-act="debrief-preview" href="'+escHtml(KCLAdminFlow.routes(code).debrief)+'">디브리핑 미리보기</a>' +
+      '</div>' +
+      '<details class="workspace-operation-extras"><summary>' +
+        (code==='KCR'||code==='IKRC'?'스테이션·심사 도구':code==='MOB'?'켈리브레이션·심사 도구':'심사 도구') +
+        ' · 백업</summary><div class="admin-comp-actions">' + extra +
+        '<button data-act="judge-qr">심사 웹 QR</button>' +
         '<button data-act="score-backup">점수·검수 백업</button>' +
-        '<button data-act="judge-qr">심사 웹 QR</button>' + extra +
-      '</div>';
+      '</div></details>';
     var evaluateButton = div.querySelector('[data-act="eval"]');
     if (isKcacFinalConfig_(c)) evaluateButton.textContent = '결선 평가표';
     if (ikrcPreview) evaluateButton.textContent = '결선 평가표 미리보기';
     evaluateButton.onclick = function(){ adminOpenEval_(c, ''); };
     div.querySelector('[data-act="rank"]').onclick = function(){ adminOpenRanking_(c); };
-    div.querySelector('[data-act="debrief-preview"]').onclick = function(){ openAdminDebriefPreviewFromConsole_(c); };
+    div.querySelector('[data-act="debrief-preview"]').onclick = function(event){ event.preventDefault();openAdminDebriefPreviewFromConsole_(c); };
     div.querySelector('[data-act="review"]').onclick = function(){ adminOpenReview_(c); };
     div.querySelector('[data-act="score-backup"]').onclick = function(){ downloadScoreBackupExcel(c.code); };
     div.querySelector('[data-act="judge-qr"]').onclick = function(){ openJudgeQr_(c); };
@@ -6427,7 +6429,17 @@ function adminRenderRunCards_() {
     b = div.querySelector('[data-act="mob-tech-head"]'); if (b) b.onclick = function(){ adminOpenMobHeadInput_(c, 'technical'); };
     b = div.querySelector('[data-act="mob-sens-cal"]'); if (b) b.onclick = function(){ adminOpenMobCalibration_(c, 'sensory'); };
     b = div.querySelector('[data-act="mob-tech-cal"]'); if (b) b.onclick = function(){ adminOpenMobCalibration_(c, 'technical'); };
-    if (typeof compactStationActions_ === 'function') compactStationActions_(div, code);
+    if(code==='KCR'||code==='IKRC'){
+      var actions=div.querySelector('.admin-comp-actions');
+      actions.classList.add('station-workflow-actions');
+      var extras=div.querySelector('.workspace-operation-extras .admin-comp-actions');
+      ['kcr-cal-station','kcr-cal-result'].forEach(function(key){
+        var control=extras.querySelector('[data-act="'+key+'"]');
+        if(control)actions.insertBefore(control,evaluateButton);
+      });
+      var comparison=actions.querySelector('[data-act="ikrc-cal"]');
+      if(comparison)actions.insertBefore(comparison,evaluateButton);
+    }
     wrap.appendChild(div);
   });
 }
@@ -6447,38 +6459,43 @@ function adminRenderPlanningCards_(){
     wrap.appendChild(card);
   });
 }
-function adminRenderConfigList_() {
+function adminRenderConfigList_(savedCode) {
   var wrap = document.getElementById('admin-config-list');
   if (!wrap) return;
-  wrap.innerHTML = '';
+  var expanded=Array.from(wrap.querySelectorAll('.ops-special[open]'),el=>el.parentElement.dataset.workspaceCompetition);
+  if(!savedCode)wrap.innerHTML = '';
   var configs = _adminConsole.configs || [];
   if (!configs.length) { wrap.innerHTML = '<p style="color:var(--muted);text-align:center;padding:20px;font-size:14px">Config 정보가 없습니다</p>'; return; }
   configs.forEach(function(c){
     var code = String(c.code || '').toUpperCase();
+    if(savedCode&&savedCode!==code)return;
     var div = document.createElement('div');
     div.className = 'admin-mini-card';
     div.id = 'admin-config-card-' + code;
     div.dataset.workspaceCompetition=code;
-    div.innerHTML = '<div class="admin-mini-title">' + escHtml(c.name || code) + ' <span class="role-mode-badge">' + escHtml(code) + '</span></div>' +
-      '<div class="admin-mini-sub">데이터 키: ' + escHtml(c.code || '-') + ' · 디브리핑: ' + (c.debriefing ? debriefPublicationLabel_(c)+' 공개' : '비공개') + '</div>' +
-      '<div class="admin-form-grid">' +
+    var special=configSelectableOptionsHtml_(c, 'admin-cfg');
+    div.innerHTML = '<div class="ops-settings">' +
+      '<section><h3>심사위원 평가</h3>' +
         competitionRoundControlHtml_('admin-cfg', code, c.currentRound || '', c.optionSettings) +
-        '<label class="round-mode-control"><span>대회명</span><input type="text" id="admin-cfg-name-' + code + '" value="' + escHtml(c.name || '') + '" placeholder="대회명"></label>' +
+        '<label class="ops-toggle"><input type="checkbox" id="admin-cfg-active-' + code + '" ' + (c.isActive ? 'checked' : '') + '> 대회 오픈</label></section>' +
+      '<section><h3>선수 디브리핑</h3>' +
         debriefPublicationControlHtml_(c,'admin-cfg') +
+        '<label class="ops-toggle"><input type="checkbox" id="admin-cfg-debrief-' + code + '" ' + (c.debriefing ? 'checked' : '') + '> 선택한 단계 공개</label></section>' +
       '</div>' +
-      '<div class="admin-check-row">' +
-        '<label><input type="checkbox" id="admin-cfg-active-' + code + '" ' + (c.isActive ? 'checked' : '') + '> 대회 오픈</label>' +
-        '<label><input type="checkbox" id="admin-cfg-debrief-' + code + '" ' + (c.debriefing ? 'checked' : '') + '> 선택한 단계의 디브리핑 오픈</label>' +
-      '</div>' +
-      configSelectableOptionsHtml_(c, 'admin-cfg') +
-      '<div class="admin-comp-actions"><button class="primary" data-save="' + code + '">설정 저장</button></div>';
+      (special?'<details class="ops-special"><summary>'+(code==='KTCC'?'세션별 주제':'스테이션 관리')+'</summary>'+special+'</details>':'')+
+      '<details class="ops-rename"><summary>대회명 변경</summary><label class="round-mode-control"><span>대회명</span><input type="text" id="admin-cfg-name-' + code + '" value="' + escHtml(c.name || '') + '"></label></details>' +
+      '<div class="admin-comp-actions ops-save"><span role="status"></span><button class="primary" data-save="' + code + '">'+code+' 설정 저장</button></div>';
     div.querySelector('[data-save="' + code + '"]').onclick = function(){ adminSaveCompetitionConfig(c); };
     if (code === 'IKRC' || code === 'KCR') {
       var adminIkrcRound = div.querySelector('#admin-cfg-round-' + code);
       if (adminIkrcRound) adminIkrcRound.onchange = function(){ ikrcRenderStationConfigForRound_('admin-cfg', c, this.value); };
     }
-    wrap.appendChild(div);
+    var specialPanel=div.querySelector('.ops-special');
+    if(specialPanel&&expanded.includes(code))specialPanel.open=true;
+    var previous=savedCode&&document.getElementById(div.id);
+    if(previous)previous.replaceWith(div);else wrap.appendChild(div);
   });
+  if(window.KCLOperations)KCLOperations.refresh();
 }
 function adminSaveCompetitionConfig(cfg) {
   var code = String(cfg.code || '').toUpperCase();
@@ -6498,12 +6515,12 @@ function adminSaveCompetitionConfig(cfg) {
   showOverlay();
   google.script.run.withSuccessHandler(function(res){
     hideOverlay(); toast((res && res.message) || (res && res.success ? '저장 완료' : '저장 실패'), !(res && res.success));
-    _adminPreferredSection = 'config'; loadAdminPanel();
+    if(res&&res.success){_adminPreferredSection = 'config'; loadAdminPanel(false,code);}
   }).withFailureHandler(function(err){ hideOverlay(); toast('저장 실패: ' + ((err && err.message) || err || ''), true); })
     .updateCompetitionAdminSettings(payload, adminActorPayload_());
 }
-function loadAdminPanel(authorityRefreshed) {
-  document.getElementById('admin-sub').innerHTML = judgeIdentityHtml('관리자', 'badge-관리자');
+function loadAdminPanel(authorityRefreshed,savedCode) {
+  document.getElementById('admin-sub').textContent=(_judge.name||_judge.judgeName||'관리자');
   showOverlay();
   google.script.run.withSuccessHandler(function(res){
     hideOverlay();
@@ -6519,7 +6536,7 @@ function loadAdminPanel(authorityRefreshed) {
         if (ref && ref.success && ref.actor) {
           _judge = ref.actor;
           try{localStorage.setItem('kclAdminActor', JSON.stringify(ref.actor));}catch(e){}
-          loadAdminPanel(true);
+          loadAdminPanel(true,savedCode);
         } else {
           toast((res && res.message) || '관리 정보를 불러오지 못했습니다', true);
           showPanel('pAdmin');
@@ -6530,16 +6547,19 @@ function loadAdminPanel(authorityRefreshed) {
       }).refreshAdminActor(adminActorPayload_());
       return;
     }
-    _adminConsole = { configs: res.configs || [] };
-    _configs = res.configs || [];
-    adminRenderPlanningCards_();
+    // Keep other forms and their config objects together while an edit is in progress.
+    var fresh=res.configs||[],prior=_adminConsole.configs||[];
+    var single=savedCode&&fresh.length===prior.length&&fresh.every(c=>prior.some(p=>p.code===c.code));
+    _configs=single?prior.map(c=>c.code===savedCode?fresh.find(item=>item.code===savedCode):c):fresh;
+    _adminConsole = { configs:_configs };
+    if(!single)adminRenderPlanningCards_();
     adminRenderRunCards_();
-    adminRenderConfigList_();
+    adminRenderConfigList_(single?savedCode:'');
     showPanel('pAdmin');
     adminSwitchSection(_adminPreferredSection || 'run');
     loadLoginSecurityStatus_();
     if (isAdminRole()) {
-      loadOperationalHealth_();
+      if(!_healthRefreshTimer)loadOperationalHealth_();
       if (_healthRefreshTimer) clearInterval(_healthRefreshTimer);
       _healthRefreshTimer = setInterval(loadOperationalHealth_, 60 * 1000);
     }

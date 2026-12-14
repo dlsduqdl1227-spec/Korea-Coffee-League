@@ -44,6 +44,8 @@ try{
    _healthLast=null;loadOperationalHealth_();
   },api.actor);
   await page.waitForFunction(()=>document.querySelector('.server-health-signal')?.dataset.state==='ok');
+  assert.equal(await page.locator('#ops-signal').innerText(),'정상');
+  await page.locator('.ops-server>summary').click();
   const initialCalls=healthCalls;
   await page.evaluate(()=>{loadOperationalHealth_();loadOperationalHealth_();});
   assert.equal(healthCalls,initialCalls,'presentation adds no requests and existing one-minute cache is retained');

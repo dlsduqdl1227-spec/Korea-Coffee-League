@@ -2,7 +2,7 @@
   'use strict';
   const by=id=>document.getElementById(id),details=by('judge-screen-preview');
   if(!details)return;
-  const comp=by('judge-preview-comp'),round=by('judge-preview-round'),role=by('judge-preview-role');
+  const comp=by('admin-overview-competition'),round=by('judge-preview-round'),role=by('judge-preview-role');
   const host=by('judge-preview-host'),caption=by('judge-preview-caption'),button=by('judge-preview-open');
   let options=[],generation=0;
   function resetPreview(){host.replaceChildren();caption.textContent='';}
@@ -24,10 +24,8 @@
       const response=await KCLAccount.rpc('getJudgeScreenPreview',[actor]);
       if(run!==generation||!response?.success)return;
       options=response.competitions||[];
-      comp.replaceChildren();
-      for(const item of options)comp.add(new Option(item.code+' · '+(window.KCLCompetitions?.get(item.code)?.label||item.code),item.code));
-      comp.value='MOB';renderRounds();
-      details.hidden=!options.length;
+      renderRounds();
+      details.hidden=!compOption();
     }catch{}
   }
   function render(){
@@ -48,7 +46,11 @@
     host.replaceChildren(frame);
   }
   const changed=()=>{if(host.firstElementChild)render();};
-  comp.addEventListener('change',()=>{renderRounds();changed();});
+  comp.addEventListener('change',()=>{
+    details.hidden=!compOption();
+    if(details.hidden){resetPreview();return;}
+    renderRounds();changed();
+  });
   round.addEventListener('change',()=>{renderRoles();changed();});
   role.addEventListener('change',changed);
   button.addEventListener('click',render);

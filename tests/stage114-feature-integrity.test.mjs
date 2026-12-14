@@ -74,10 +74,11 @@ const missingInlineHandlers = Array.from(new Set(inlineHandlers)).filter(
 assert.deepEqual(missingInlineHandlers, [], "Every inline assessment handler must exist");
 
 assert.match(
-  assessment,
-  /onclick="window\.location\.href='\/registry\/'">등록·데이터 관리<\/button>/,
+  fs.readFileSync(path.join(root,'public/assets/admin-flow.js'),'utf8'),
+  /registry:'\/registry\/'\+\(value\?'\?comp='\+value/,
   "The operations console must link directly to the single registry manager",
 );
+assert.match(assessment,/src="\/assets\/admin-flow\.js/);
 assert.match(registry, /<title>KCL 등록·데이터 관리<\/title>/);
 
 for (const retiredMarker of [

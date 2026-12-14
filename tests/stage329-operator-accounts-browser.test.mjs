@@ -181,8 +181,8 @@ test('mobile and desktop email accounts: one signup form, identity-confirmed app
     await fresh.goto(qa.origin+'/assessment/?competition=KCAC&workspace=judge');
     await fresh.locator('#pAdmin.active [data-kcl-code=KCAC][aria-pressed=true]').waitFor();
     const closed=fresh.locator('#admin-comp-list [data-workspace-competition=KCAC]:visible');
-    assert.match(await closed.innerText(),/대회 닫힘/);
-    await closed.getByRole('button',{name:'평가 관리 · 조회/수정/삭제',exact:true}).click();
+    assert.match(await fresh.locator('.ops-current').innerText(),/커피 아트 챔피언십[\s\S]*대회 닫힘/);
+    await closed.getByRole('button',{name:'평가 내역 관리',exact:true}).click();
     await fresh.locator('#pReview.active').waitFor();
     assert.equal(await fresh.evaluate(()=>_reviewState.code),'KCAC');
     assert.deepEqual(competitionState(),beforeAssessment,'the admin workspace does not change event publication');

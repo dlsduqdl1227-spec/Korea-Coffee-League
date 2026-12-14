@@ -23,11 +23,11 @@ test('system administrator can compare isolated sensory, technical and head prev
     await page.addInitScript(actor=>{
       if(top===self)localStorage.setItem('kclAdminActor',JSON.stringify(actor));
     },api.actor);
-    await page.goto(qa.origin+'/admin/');
+    await page.goto(qa.origin+'/admin/?competition=MOB');
     const panel=page.locator('#judge-screen-preview');
     await panel.waitFor();
     await panel.locator('summary').tap();
-    assert.equal(await page.locator('#judge-preview-comp').inputValue(),'MOB');
+    assert.equal(await page.locator('#admin-overview-competition').inputValue(),'MOB');
     await page.locator('#judge-preview-open').tap();
     const iframe=page.locator('#judge-preview-host iframe');
     const child=page.frameLocator('#judge-preview-host iframe');
@@ -45,10 +45,10 @@ test('system administrator can compare isolated sensory, technical and head prev
     await page.locator('#judge-preview-role').selectOption('sensory-head');
     await child.getByText('센서리 헤드 심사위원 · 미리보기 · 저장 안 됨',{exact:true}).waitFor();
     assert.match(await child.locator('#mobCalibrationNotice').textContent(),/켈리브레이션/);
-    await page.locator('#judge-preview-comp').selectOption('KCR');
+    await page.locator('#admin-overview-competition').selectOption('KCR');
     await child.locator('#evalCupping.active').waitFor();
     assert.equal(await child.locator('#cupping-attr-tabs').isVisible(),true);
-    await page.locator('#judge-preview-comp').selectOption('KCAC');
+    await page.locator('#admin-overview-competition').selectOption('KCAC');
     await page.locator('#judge-preview-round').selectOption('결선');
     await page.locator('#judge-preview-role').selectOption('sensory-oat');
     await child.getByText('오트 센서리 헤드 · 미리보기 · 저장 안 됨',{exact:true}).waitFor();

@@ -8,14 +8,18 @@
     ops.add(new Option(label,competition.code));
     scope.add(new Option(label,competition.code));
   }
+  const setCompetition=KCLAdminFlow.mount(document.querySelector('#adminMain .kcl-admin-cards'),'overview');
+  const requested=KCLCompetitions.get(new URLSearchParams(location.search).get('competition'));
+  if(requested)ops.value=requested.code;
   ops.parentElement.hidden=false;
-  ops.addEventListener('change',()=>{
-    const code=KCLCompetitions.get(ops.value)?.code;
-    by('admin-overview-registry').href='/registry/'+(code?'?comp='+code:'');
-    by('admin-overview-operations').href='/assessment/?admin=1'+(code?'&competition='+code:'');
-    by('admin-overview-debrief').href='/debriefing/?from=admin&preview=1'+(code?'&comp='+code:'');
+  function updateDestinations(){
+    const code=ops.value;
+    by('admin-overview-debrief').href=setCompetition(code).debrief;
     by('admin-overview-kcr-class').hidden=code!=='KCR';
-  });
+  }
+  updateDestinations();
+  ops.addEventListener('change',updateDestinations);
+  window.addEventListener('pageshow',updateDestinations);
   const preview=by('site-icon-preview'),mode=by('site-icon-mode'),file=by('site-icon-file');
   const save=by('site-icon-save'),remove=by('site-icon-remove'),form=by('site-copy-form');
   const title=by('site-copy-title'),description=by('site-copy-description'),copySave=by('site-copy-save');

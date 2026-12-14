@@ -260,7 +260,8 @@
     "tests/stage335-mobile-score-access-browser.test.mjs",
     "tests/stage336-judge-screen-preview-browser.test.mjs",
     "tests/stage337-security-browser.test.mjs",
-    "tests/stage338-competition-planning-browser.test.mjs"
+    "tests/stage338-competition-planning-browser.test.mjs",
+    "tests/stage345-admin-flow-browser.test.mjs"
   ],
   "critical": [
     "tests/stage113-full-flow.test.mjs",

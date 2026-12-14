@@ -43,7 +43,7 @@ try {
     await save(plan);
     const page=await qa.page(width);await page.goto(qa.origin+'/assessment/');
     await page.evaluate(actor=>{_judge=actor;_adminPreferredSection='config';loadAdminPanel();},api.actor);
-    await selectOperationsCompetition(page,'KCR','config');
+    await selectOperationsCompetition(page,'KCR','stations');
     const panel=page.locator('#admin-config-card-KCR [data-kcr-station-manager]');await panel.waitFor();
     const row=panel.locator('[data-station-id="station4"]');
     assert.equal(await row.locator('[data-field=end]').inputValue(),'9');

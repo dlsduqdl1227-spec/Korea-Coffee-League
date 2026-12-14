@@ -16,11 +16,12 @@
 <link rel="stylesheet" href="/assets/kcl-shell.css?v=331">
 <script defer src="/assets/kcl-page-motion.js?v=331"></script>
 <link rel="stylesheet" href="/assets/operator-accounts.css?v=329">
-<link rel="stylesheet" href="/assets/admin-overview.css?v=333">
+<link rel="stylesheet" href="/assets/admin-overview.css?v=345">
+<script defer src="/assets/admin-flow.js?v=345"></script>
 <link rel="stylesheet" href="/assets/judge-screen-preview.css?v=335">
 <script defer src="/assets/competition-catalog.js?v=338"></script>
-<script defer src="/assets/site-appearance-admin.js?v=344"></script>
-<script defer src="/assets/judge-screen-preview.js?v=335"></script>
+<script defer src="/assets/site-appearance-admin.js?v=345"></script>
+<script defer src="/assets/judge-screen-preview.js?v=345"></script>
 </head>
 <body class="admin-home-workspace kcl-shell-page kcl-admin-page">
 <header class="kcl-site-header"><div class="kcl-site-inner">
@@ -29,7 +30,6 @@
 </div></header>
 <main class="kcl-admin-layout">
   <h1>운영센터</h1>
-  <p class="kcl-lede">대회 운영과 사이트 설정을 한곳에서 관리합니다.</p>
   <section class="kcl-admin-panel" aria-label="관리자 도구">
     <div id="loginBox">
       <form class="login" id="admin-legacy-login" onsubmit="event.preventDefault();login()" hidden>
@@ -50,24 +50,19 @@
         <div class="kcl-ops-section-head">
           <h2 id="admin-ops-title">대회 운영</h2>
           <div class="kcl-ops-choose" hidden>
-            <label for="admin-overview-competition">바로 갈 대회</label>
-            <select id="admin-overview-competition"><option value="">전체 대회</option></select>
+            <label for="admin-overview-competition">대회 선택</label>
+            <select id="admin-overview-competition"></select>
           </div>
         </div>
-        <nav class="kcl-admin-cards" aria-label="주요 관리 메뉴">
-          <a id="admin-overview-registry" class="admin-card kcl-admin-card" href="/registry/"><span class="kcl-admin-card-copy"><strong>등록·데이터 관리</strong><span class="kcl-card-note">선수·심사위원 명단과 권한</span></span><span class="kcl-card-arrow" aria-hidden="true">→</span></a>
-          <a id="admin-overview-operations" class="admin-card kcl-admin-card" href="/assessment/?admin=1"><span class="kcl-admin-card-copy"><strong>평가·대회 설정</strong><span class="kcl-card-note">대회 오픈, 평가 확인, 순위</span></span><span class="kcl-card-arrow" aria-hidden="true">→</span></a>
-          <a id="admin-overview-debrief" class="admin-card kcl-admin-card" href="/debriefing/?from=admin&amp;preview=1"><span class="kcl-admin-card-copy"><strong>디브리핑 확인</strong><span class="kcl-card-note">선수에게 공개할 결과 미리보기</span></span><span class="kcl-card-arrow" aria-hidden="true">→</span></a>
-        </nav>
+        <nav class="kcl-admin-cards" aria-label="대회 운영 순서"></nav>
         <nav class="kcl-admin-tools" aria-label="대회 보조 도구">
+          <a id="admin-overview-debrief" class="kcl-inline-link" href="/debriefing/?from=admin&amp;preview=1">선수 디브리핑 미리보기</a>
           <a class="kcl-inline-link" id="admin-overview-kcr-class" href="/kcr-class/?view=questions" hidden>KCR 시험 문제</a>
-          <a class="kcl-inline-link" href="/assessment/?admin=1#all-backup">전체 대회 백업</a>
         </nav>
         <details id="judge-screen-preview" class="kcl-admin-details" hidden>
           <summary>역할별 심사 화면 미리보기</summary>
           <p class="kcl-ops-help">시스템 관리자 전용 · 샘플 화면입니다. 실제 명단이나 평가 데이터를 불러오지 않으며, 입력은 저장되지 않습니다.</p>
           <div class="judge-preview-controls">
-            <label>대회<select id="judge-preview-comp"></select></label>
             <label>라운드<select id="judge-preview-round"></select></label>
             <label>심사 역할<select id="judge-preview-role"></select></label>
             <button id="judge-preview-open" type="button">미리보기</button>
@@ -76,11 +71,13 @@
           <div id="judge-preview-host"></div>
         </details>
       </section>
+      <div class="admin-shared">
       <section class="kcl-ops-section" aria-labelledby="admin-access-title">
         <h2 id="admin-access-title">계정·보안</h2>
         <nav class="kcl-admin-tools" aria-label="계정과 보안 메뉴">
           <a class="kcl-inline-link" href="/account/?view=manage">가입 승인·계정 관리</a>
           <a class="kcl-inline-link" id="admin-security-audit-link" href="/security/" hidden>보안 기록·접속 차단</a>
+          <a class="kcl-inline-link" href="/assessment/?admin=1#all-backup">전체 대회 백업</a>
         </nav>
       </section>
       <section class="kcl-ops-section" aria-labelledby="admin-system-title">
@@ -130,6 +127,7 @@
         </div>
         </details>
       </section>
+      </div>
     </div>
   </section>
 </main>

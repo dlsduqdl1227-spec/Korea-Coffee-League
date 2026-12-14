@@ -95,7 +95,11 @@ export async function openLegacyLogin(page) {
 // Follow the same competition selector and tabs as the production operations console.
 export async function selectOperationsCompetition(page,code,section='run') {
   await page.locator('#admin-workspace-competition button[data-kcl-code="'+code+'"]').click();
-  await page.locator('#admin-tab-'+section).click();
+  await page.locator('#admin-tab-'+(section==='stations'?'config':section)).click();
+  if(section==='stations'){
+    const panel=page.locator('#admin-config-card-'+code+' .ops-special');
+    if(!await panel.evaluate(el=>el.open))await panel.locator(':scope>summary').click();
+  }
 }
 
 export async function inspectPage(page) {

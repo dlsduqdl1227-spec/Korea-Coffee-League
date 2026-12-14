@@ -59,10 +59,11 @@ try{
     const card=page.locator('#admin-comp-list .admin-comp-card').filter({has:page.locator('[data-act=kcr-cal-station]')});
     assert.deepEqual(await card.locator('.station-workflow-actions button').evaluateAll(els=>els.map(el=>el.dataset.act)),['kcr-cal-station','kcr-cal-result','eval','review']);
     assert.equal(await card.locator('[data-act=score-backup]').isVisible(),false);
-    await card.locator('.station-tools summary').click();
+    assert.equal(await card.locator('details').count(),1,'station and backup shortcuts share a single drawer');
+    await card.locator('.workspace-operation-extras summary').click();
     assert.equal(await card.locator('[data-act=score-backup]').isVisible(),true);
     assert.equal(await card.locator('[data-act=judge-qr]').evaluate(el=>typeof el.onclick),'function','moved controls retain handlers');
-    await card.locator('.workspace-operation-extras summary').click();
+    assert.equal(await card.locator('[data-act=station-settings]').isVisible(),true);
     await card.locator('[data-act=station-settings]').click();
     const panel=page.locator('#admin-config-card-KCR');
     await panel.waitFor({state:'visible'});
@@ -105,7 +106,7 @@ try{
     const layout=await inspectPage(page);assert.equal(layout.pageOverflow,false);assert.deepEqual(layout.overflow,[]);
     await page.screenshot({path:`tmp/stage229-qa/kcr-${width}.png`});
     // IKRC uses the same compact controls, not KCR's participant-number model.
-    await selectOperationsCompetition(page,'IKRC','config');
+    await selectOperationsCompetition(page,'IKRC','stations');
     await page.locator('#admin-config-card-IKRC details.station-editor').first().locator('summary').click();
     const ikrc=page.locator('#admin-config-card-IKRC details.station-editor').first();
     await ikrc.locator('[data-field=prefix]').fill('Z');

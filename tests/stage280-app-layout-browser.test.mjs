@@ -169,8 +169,8 @@ try{
  await ops.locator('#admin-workspace-competition [data-kcl-code=MOB]').click();
  assert.equal(await ops.locator('#admin-kcr-class-link').isVisible(),false);
  assert.deepEqual(await ops.locator('#admin-comp-list [data-workspace-competition]:visible').evaluateAll(ns=>ns.map(n=>n.dataset.workspaceCompetition)),['MOB']);
- assert.equal(await ops.getByRole('link',{name:'등록·데이터 관리',exact:true}).getAttribute('href'),'/registry/?comp=MOB');
- assert.equal(await ops.getByRole('link',{name:'디브리핑 확인',exact:true}).getAttribute('href'),'/debriefing/?from=admin&preview=1&comp=MOB');
+ assert.equal(await ops.getByRole('link',{name:'명단·권한',exact:true}).getAttribute('href'),'/registry/?comp=MOB');
+ assert.equal(await ops.getByRole('link',{name:'디브리핑 미리보기',exact:true}).getAttribute('href'),'/debriefing/?from=admin&preview=1&comp=MOB');
  await check(ops,'operations');
  const admin=await qa.page();await admin.goto(qa.origin+'/admin/');await admin.evaluate(a=>showAdmin(a),api.actor);await check(admin,'admin-home');
  const judge=await qa.page();await judge.goto(qa.origin+'/assessment/');await judge.evaluate(a=>{_judge=a;refreshParticipantAssignmentsForActiveComp_=()=>{};},api.actor);

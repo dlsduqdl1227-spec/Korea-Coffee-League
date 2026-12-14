@@ -12,7 +12,7 @@ try{
   for(const width of [360,768,1440]){
     await save();const page=await qa.page(width);await page.goto(qa.origin+'/assessment/');
     await page.evaluate(actor=>{_judge=actor;_adminPreferredSection='config';loadAdminPanel();},api.actor);
-    await selectOperationsCompetition(page,'KCR','config');
+    await selectOperationsCompetition(page,'KCR','stations');
     const panel=page.locator('#admin-config-card-KCR [data-kcr-station-manager]');await panel.waitFor();
     const filter=panel.locator('[data-kcr-day-filter]'),all=panel.locator('[data-ikrc-station-row]');
     assert.equal(await all.count(),3);

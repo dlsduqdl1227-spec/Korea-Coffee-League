@@ -30,6 +30,8 @@ function renderOperationalHealth_(res) {
   if (refresh) { refresh.disabled = _healthLoading; refresh.textContent = _healthLoading ? '확인 중…' : '새로고침'; }
   if (!body) return;
   var signal = operationalHealthSignal_(res,_healthLoading);
+  var compact=document.getElementById('ops-signal');
+  if(compact){compact.textContent=signal.label;compact.dataset.state=signal.tone;}
   var detailsOpen = !!body.querySelector('details[open]');
   var summaryFocused = body.contains(document.activeElement) && document.activeElement.tagName === 'SUMMARY';
   function card(label,value,detail,warn) {

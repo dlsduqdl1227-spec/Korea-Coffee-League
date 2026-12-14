@@ -1,5 +1,41 @@
 @media screen{
   .kcl-admin-overview{display:grid;gap:24px}
+  .kcl-admin-layout:has(#adminMain:not(.hidden)){padding-block:24px 48px}
+  .kcl-admin-layout:has(#adminMain:not(.hidden)) .kcl-admin-panel{margin-top:0;padding:0;background:none;border:0}
+  .kcl-admin-layout:has(#adminMain:not(.hidden))>h1{font-size:clamp(25px,3vw,32px)}
+  .kcl-admin-overview .kcl-account-row{margin-top:4px}
+  .kcl-admin-page .kcl-account-row button.secondary{min-height:44px;padding:7px 14px;font-size:14px}
+  .admin-shared{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);align-items:start;gap:16px}
+  #adminMain .kcl-ops-section{margin:0;padding:clamp(14px,2.4vw,24px);border:1px solid var(--kcl-shell-line);background:white;border-radius:18px}
+  #adminMain .kcl-admin-cards{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:18px 0}
+  #adminMain .kcl-admin-card{grid-template-columns:1fr auto;gap:4px 8px;padding:16px;border-radius:13px;transition:border-color .15s}
+  #adminMain .kcl-admin-card:hover{border-color:var(--kcl-shell-action)}
+  #adminMain .flow-number{font-size:13px;font-weight:750;letter-spacing:.05em;color:var(--kcl-shell-muted)}
+  #adminMain .kcl-card-arrow{grid-area:1/2}
+  #adminMain .kcl-admin-card strong{grid-column:1/-1;margin-top:10px;font-size:18px}
+  #adminMain .kcl-card-note{grid-column:1/-1}
+  #adminMain .kcl-admin-tools{gap:8px}
+  #adminMain .kcl-admin-tools a{font-size:14px}
+  #adminMain .judge-preview-controls{grid-template-columns:1fr 1fr auto}
+  #adminMain .kcl-ops-choose select{font-size:16px}
+  @media(max-width:950px){
+    #adminMain .kcl-admin-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .admin-shared{grid-template-columns:1fr}
+  }
+  @media(max-width:620px){
+    .kcl-admin-layout:has(#adminMain:not(.hidden)){padding-top:16px}
+    #adminMain .kcl-admin-cards{grid-template-columns:1fr;margin:14px 0;gap:7px}
+    #adminMain .kcl-admin-card{grid-template-columns:auto minmax(0,1fr) auto;gap:1px 12px;padding:11px 14px}
+    #adminMain .flow-number{grid-area:1/1/3/2;font-size:15px}
+    #adminMain .kcl-admin-card strong{grid-area:1/2;font-size:16px;margin:0}
+    #adminMain .kcl-card-note{grid-area:2/2;font-size:13px}
+    #adminMain .kcl-card-arrow{grid-area:1/3/3/4}
+    #adminMain .judge-preview-controls{grid-template-columns:1fr 1fr}
+    #judge-preview-open{grid-column:1/-1}
+    #adminMain .kcl-ops-choose{display:grid;gap:5px}
+    #adminMain .kcl-ops-choose label{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+    #adminMain .kcl-ops-choose select{width:100%}
+  }
   .kcl-admin-overview .kcl-account-row{padding-bottom:16px;border-bottom:1px solid var(--kcl-shell-line)}
   .kcl-admin-overview .kcl-account-row .msg{margin:0;color:var(--kcl-shell-ink);font-weight:650}
   .kcl-ops-section{min-width:0}

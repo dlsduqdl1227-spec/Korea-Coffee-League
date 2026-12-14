@@ -16,7 +16,8 @@ try {
       if(management){
         assert.equal(await nav.locator('a.kcl-site-brand').getAttribute('href'),'/');
         const links=await nav.locator('nav a').evaluateAll(nodes=>nodes.map(a=>a.getAttribute('href')));
-        assert.deepEqual(links,route==='registry'?['/admin/','/assessment/?admin=1','/debriefing/?from=admin&preview=1']:['/']);
+        assert.deepEqual(links,route==='registry'?['/admin/','/debriefing/?from=admin&preview=1']:['/']);
+        if(route==='registry')assert.equal(await page.locator('.ops-steps [data-step=run]').getAttribute('href'),'/assessment/?admin=1');
         assert.equal(await page.locator('.global-nav-buttons').count(),0);
       }else{
         assert.equal(await nav.locator('button').count(),2);

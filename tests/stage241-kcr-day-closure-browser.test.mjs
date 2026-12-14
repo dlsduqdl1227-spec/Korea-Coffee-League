@@ -14,7 +14,7 @@ try {
     await save([]);
     const page=await qa.page(width);await page.goto(qa.origin+'/assessment/');
     await page.evaluate(actor=>{_judge=actor;_adminPreferredSection='config';loadAdminPanel();},api.actor);
-    await selectOperationsCompetition(page,'KCR','config');
+    await selectOperationsCompetition(page,'KCR','stations');
     const panel=page.locator('#admin-config-card-KCR [data-kcr-station-manager]');await panel.waitFor();
     await panel.locator('[data-kcr-close-day="1"]').check();
     const saved=page.waitForResponse(r=>r.request().postDataJSON()?.action==='updateCompetitionAdminSettings');

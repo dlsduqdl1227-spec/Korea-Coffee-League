@@ -50,8 +50,12 @@
  [importCard,danger].forEach(function(card){utilityBody.appendChild(card);card.hidden=true;});
  function openUtility(card,title){[importCard,danger].forEach(function(item){item.hidden=item!==card;});card.open=true;document.getElementById('registry-utility-dialog-title').textContent=title;utility.showModal();}
  var globalContext=el('div','전체 대회 공통 관리자 계정입니다.','workspace-global-context');globalContext.hidden=true;context.appendChild(globalContext);
+ const updateLinks=KCLAdminFlow.mount(main.querySelector('.ops-steps'),'registry');
  function update(){
   var tab=currentRegistryTab||'players',isGlobal=tab==='admins',cfg=configs.find(function(item){return item.code===selectedCompetitionCode_();});
+  const links=updateLinks(cfg?.code);
+  document.getElementById('registry-home').href=links.home;
+  document.getElementById('registry-debrief').href=links.debrief;
   context.querySelector('.registry-competition').hidden=isGlobal;importButton.hidden=isGlobal;dataButton.hidden=isGlobal;globalContext.hidden=!isGlobal;
   if(cfg){document.getElementById('mainStatus').textContent=(cfg.currentRound||'')+' · '+(cfg.isActive?'대회 오픈':'대회 닫힘');}
   [['players','선수·팀','participants'],['operators','심사·운영','operators'],['admins','관리자','admins']].forEach(function(item){var tabButton=document.getElementById('tabbtn-'+item[0]);tabButton.textContent=item[1];var badge=el('span',counts[item[2]]==null?'—':String(counts[item[2]]),'workspace-tab-count');tabButton.appendChild(badge);tabButton.tabIndex=tab===item[0]?0:-1;});

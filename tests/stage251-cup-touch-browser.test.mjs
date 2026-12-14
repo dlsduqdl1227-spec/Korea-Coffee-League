@@ -103,6 +103,7 @@ try{
    renderOperationalHealth_({success:true,available:true,state:'warning',requests:200,errors:2,errorPercent:1,resourceErrors:2,cpuP50Ms:2.5,cpuP99Ms:18,
     windowStart:'2026-10-20T07:30:00Z',windowEnd:'2026-10-20T07:45:00Z',updatedAt:'2026-10-20T07:46:00Z'});
   },api.actor);
+  await page.locator('.ops-server>summary').click();
   await page.locator('#server-health-body summary').click();
   assert.match(await page.locator('#server-health-body').innerText(),/200건|18.00 ms/);
   assert.doesNotMatch(await page.locator('#pAdmin').innerText(),/D1 계정 사용량|남음/);

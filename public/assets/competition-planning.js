@@ -23,8 +23,7 @@
     save.type='submit';save.disabled=true;
     buttons.append(save,reload);form.append(buttons);
     const body=make('div',null,'planning-body'),result=make('section',null,'planning-advancement');
-    const title=make('h3','대회 일정과 진출');
-    body.append(title,make('p','날짜는 운영 일정입니다. 대회 오픈, 심사위원 적용일, 평가 라운드는 바뀌지 않습니다.','planning-note'),form,status,result);
+    body.append(form,status,result);
     root.append(body);
     let model=null,busy=false,dirty=false,current=null,readDates=new Map(),readRules=new Map(),target=null,preview=null,apply=null,unranked=null;
     const request=(name,input)=>KCLAccount.rpc(name,[{competitionCode,...input},actor()]);
@@ -41,7 +40,8 @@
     function stale(){clearPreview();dirty=true;controls();tell('수정한 내용을 저장하면 최신 순위로 진출자를 확인할 수 있습니다.');}
     function renderPlanning(){
       clearPreview();readDates=new Map();readRules=new Map();
-      const dates=fieldset('경기 일정'),rules=fieldset('순위로 배정할 인원');
+      const dates=fieldset('경기 일정'),rules=fieldset('진출 기준');
+      dates.append(make('p','여러 날 진행할 때만 종료일을 입력하세요. 일정 저장으로 대회가 열리지는 않습니다.','planning-note'));
       model.rounds.forEach((round,index)=>{
         const range=make('div',null,'planning-fields'),start=date(),end=date();
         start.value=model.plan.dates[round].start;end.value=model.plan.dates[round].end;
@@ -78,11 +78,11 @@
       try{
         const res=await request('getCompetitionPlanning',{});
         if(!res.success)throw Error(res.message);
-        model=res;dirty=false;renderPlanning();tell('');
+        model=res;dirty=false;delete root.dataset.edited;renderPlanning();tell('');
       }catch(error){tell(error.message||'일정을 불러오지 못했습니다. 다시 시도해주세요.',true);}
       finally{state(false);}
     }
-    form.oninput=stale;
+    form.oninput=()=>{root.dataset.edited='true';stale();};
     form.onsubmit=async event=>{
       event.preventDefault();if(!model||busy)return;
       const plan={dates:{},advancement:{}};
@@ -93,7 +93,7 @@
       try{
         const res=await request('saveCompetitionPlanning',{plan,revision:model.revision});
         if(!res.success)throw Error(res.message);
-        model=res;dirty=false;renderPlanning();target.value=chosen;tell(res.message);
+        model=res;dirty=false;delete root.dataset.edited;renderPlanning();target.value=chosen;tell(res.message);
       }catch(error){tell(error.message||'저장하지 못했습니다. 입력은 그대로 유지됩니다.',true);}
       finally{state(false);}
     };
