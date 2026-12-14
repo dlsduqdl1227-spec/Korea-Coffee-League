@@ -72,7 +72,7 @@ vm.createContext(mobPayloadContext);
 vm.runInContext(functionSource(assessment, "configSelectableOptionsPayload_"), mobPayloadContext);
 assert.equal(mobPayloadContext.configSelectableOptionsPayload_("MOB", "admin-cfg", {}), null);
 
-const dispatchSource = functionSource(rpc, "dispatch");
+const dispatchSource = functionSource(rpc, "resolveRpcHandler_");
 assert.match(dispatchSource, /saveRegistrySchedule/);
 assert.match(dispatchSource, /deleteRegistrySchedule/);
 assert.match(dispatchSource, /assignRegistrySchedule/);

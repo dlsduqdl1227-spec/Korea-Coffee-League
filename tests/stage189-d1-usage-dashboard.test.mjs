@@ -76,7 +76,7 @@ assert.equal(summary.storage.limit, 5_000_000_000);
 assert.equal(summary.storage.used, 0);
 
 // 관리자 전용 GraphQL 집계·캐시·마지막 정상 수치 보존이 모두 있어야 합니다.
-const dispatch = functionSource(rpc, 'dispatch');
+const dispatch = functionSource(rpc, 'resolveRpcHandler_');
 const getUsage = functionSource(rpc, 'getD1DailyUsage');
 const analytics = functionSource(rpc, 'fetchD1DailyUsageAnalytics_');
 assert.match(dispatch, /getD1DailyUsage/);

@@ -104,7 +104,7 @@ assert.match(extractFunction(assessment, "renderCompList"), /requestedCompetitio
 assert.ok(fs.existsSync(path.join(root, "public", "assets", "vendor", "qrcode.min.js")));
 
 const xlsxLoader = extractFunction(assessment, "ensureXlsxLib_");
-assert.match(xlsxLoader, /\/assets\/vendor\/xlsx\.full\.min\.js\?v=stage112/);
+assert.match(xlsxLoader, /\/assets\/vendor\/xlsx\.full\.min\.js\?v=0\.20\.3/);
 assert.doesNotMatch(xlsxLoader, /https?:\/\//);
 assert.match(extractFunction(assessment, "deliverWorkbook_"), /application\/vnd\.openxmlformats-officedocument\.spreadsheetml\.sheet/);
 assert.match(extractFunction(assessment, "deliverBlob_"), /fileDeliveryModal/);
