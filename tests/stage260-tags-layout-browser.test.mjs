@@ -12,10 +12,16 @@ async function custom(page,scope,label){
  assert.equal(await page.locator(scope+' .kcl-tag-fallback').first().isVisible(),false);
 }
 async function compact(page,selector){
+ await page.evaluate(async()=>{await document.fonts.ready;});
  const boxes=await page.locator(selector).evaluateAll(els=>els.map(e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height,align:getComputedStyle(e).textAlign};}));
  assert.ok(boxes.length>=6);
  assert.ok(new Set(boxes.map(b=>Math.round(b.y))).size<=2,'tabs must fit into no more than two rows');
- assert.equal(await page.locator(selector).evaluateAll(els=>els.some(e=>e.scrollWidth>e.clientWidth+1)),false,'attribute labels cannot overflow their button');
+ const overflowing=await page.locator(selector).evaluateAll(els=>els.filter(e=>{
+  const range=document.createRange();range.selectNodeContents(e);
+  const bounds=e.getBoundingClientRect();
+  return e.scrollWidth>e.clientWidth+1||[...range.getClientRects()].some(text=>text.left<bounds.left-1||text.right>bounds.right+1);
+ }).map(e=>e.textContent));
+ assert.deepEqual(overflowing,[],`attribute labels cannot overflow their button at ${page.viewportSize().width}px`);
  for(let i=0;i<boxes.length;i++){
   const box=boxes[i];assert.equal(box.align,'center');assert.ok(box.height>=44);
   if(i){const before=boxes[i-1];assert.ok(box.y>before.y||(box.y===before.y&&box.x>=before.x+before.width));}
