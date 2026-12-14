@@ -3571,7 +3571,11 @@ function compareCupIds_(a,b) {
   return (pa.num - pb.num) || String(a).localeCompare(String(b), 'ko', {numeric:true});
 }
 function escapeJsString_(value) {
-  return String(value == null ? '' : value).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+  // These string literals are embedded in HTML event attributes. Encode at
+  // both parsing boundaries without changing the value delivered to handlers.
+  return String(value == null ? '' : value).replace(/[\\'"&<>\r\n\u2028\u2029]/g, function(ch) {
+    return '\\u' + ch.charCodeAt(0).toString(16).padStart(4, '0');
+  });
 }
 function buildCupRange_(startValue, endValue) {
   var start = normalizeCupId_(startValue);
@@ -11317,14 +11321,14 @@ function detailMediaHtml_(row, compCode) {
         var thumb = s.thumb || src;
         if (!src) return;
         var label = (block.title || '이미지') + (s.label ? ' · ' + s.label : ' #' + (si+1));
-        html += '<div class="detail-media-thumb" onclick="openStoredMedia_(\'' + escapeJsString_(src) + '\')"><img src="' + thumb + '" alt=""><span>' + escHtml(label) + '</span></div>';
+        html += '<div class="detail-media-thumb" onclick="openStoredMedia_(\'' + escapeJsString_(src) + '\')"><img src="' + escHtml(thumb) + '" alt=""><span>' + escHtml(label) + '</span></div>';
       });
     });
     html += '</div></div>';
   }
   var sig = (row && (row.signatureData || row.signatureBase64 || row.signature)) || '';
   if (sig && /^data:image\//i.test(sig)) {
-    html += '<div class="detail-media"><div class="detail-media-title">확인 서명</div><div class="detail-media-list"><div class="detail-media-thumb" onclick="openStoredMedia_(\'' + escapeJsString_(sig) + '\')"><img src="' + sig + '" alt=""><span>서명</span></div></div></div>';
+    html += '<div class="detail-media"><div class="detail-media-title">확인 서명</div><div class="detail-media-list"><div class="detail-media-thumb" onclick="openStoredMedia_(\'' + escapeJsString_(sig) + '\')"><img src="' + escHtml(sig) + '" alt=""><span>서명</span></div></div></div>';
   } else if (sig) {
     html += '<div class="detail-media"><div class="detail-media-title">확인 서명</div><div style="font-size:12px;color:var(--text-3)">서명 데이터가 저장되어 있습니다.</div></div>';
   }

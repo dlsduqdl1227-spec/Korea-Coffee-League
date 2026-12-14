@@ -44,3 +44,29 @@ test('same-origin CSP keeps Excel import/export and Pretendard working without a
     assert.deepEqual(page.qaMissing,[]);
   }finally{await qa.close();}
 });
+
+test('saved review tags and thumbnail URLs keep punctuation as data',async()=>{
+  const qa=await createBrowserFixture({pagesHeaders:true});
+  try{
+    const page=await qa.page(390,844);
+    await page.goto(qa.origin+'/assessment/');
+    const label='과일 "배" & \'자두\' · &#39;';
+    const image='/assets/kcl-tab-icon.svg?캡션="예시"&버전=1';
+    const result=await page.evaluate(({label,image})=>{
+      let clicked;
+      window.toggleReviewSmartTag=(...args)=>{clicked=args;};
+      const tagWrap=document.createElement('div');
+      tagWrap.innerHTML=reviewSelectedSmartTagsHtml_(7,[label],false);
+      const tag=tagWrap.firstElementChild;
+      document.body.append(tagWrap);
+      tag.click();
+      tagWrap.remove();
+      const gallery=document.createElement('template');
+      gallery.innerHTML=detailMediaHtml_({payload:{rows:[{media:{snapshots:[{full:image,thumb:image}]}}]}},'KCAC');
+      const thumb=gallery.content.querySelector('img');
+      return {clicked,text:tag.textContent,tagAttrs:tag.getAttributeNames(),image:thumb.getAttribute('src'),imageAttrs:thumb.getAttributeNames()};
+    },{label,image});
+    assert.deepEqual(result,{clicked:[7,label],text:label+' ×',tagAttrs:['class','onclick'],image,imageAttrs:['src','alt']});
+    assert.deepEqual(page.qaErrors,[]);
+  }finally{await qa.close();}
+});
