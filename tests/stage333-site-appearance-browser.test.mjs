@@ -61,6 +61,14 @@ test('admin overview, icon upload/restore and public copy work on a touch screen
     assert.doesNotMatch(await pub.locator('#pLogin').innerText(),/KCR/);
     await pub.evaluate(token=>localStorage.setItem('kclAssessmentSession',JSON.stringify({judgeToken:token})),api.actor.judgeToken);
     await pub.reload();
+    const notice=pub.locator('#pAdmin.active #admin-comp-announcement');
+    await notice.getByRole('heading',{name:'KCR 심사 안내'}).waitFor();
+    assert.equal(await notice.locator('p').textContent(),'이용하실 심사 메뉴를 선택해주세요.');
+    assert.equal(await pub.locator('#pSelect').isVisible(),false);
+    await api.rpc('upsertOperatorAccount',{name:'KCR 안내 확인 QA',phone:'01033300123',accountType:'JUDGE',role:'센서리 심사위원',access:'KCR'},api.actor);
+    const judge=await api.rpc('judgeLogin','KCR 안내 확인 QA','01033300123');
+    await pub.evaluate(token=>localStorage.setItem('kclAssessmentSession',JSON.stringify({judgeToken:token})),judge.judgeToken);
+    await pub.reload();
     await pub.getByRole('heading',{name:'KCR 심사 안내'}).waitFor();
     assert.equal(await pub.locator('#judge-comp-announcement-text').textContent(),'이용하실 심사 메뉴를 선택해주세요.');
     assert.equal(await pub.locator('#comp-list [data-kcl-code=KCR] .assigned-kcr-exam').isVisible(),true);

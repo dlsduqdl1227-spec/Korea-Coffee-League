@@ -21,9 +21,9 @@
   .assignment-links{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;margin:0 0 12px}
   .assigned-comp-pick{cursor:pointer;touch-action:manipulation}
   .assigned-team-link,.assigned-kcr-exam{margin:8px 12px 0 0}
-  #judge-comp-announcement{margin:12px 0 0;padding:12px 14px;border:1px solid var(--kcl-shell-line);border-radius:10px}
-  #judge-comp-announcement h3{margin:0 0 4px;font-size:16px;overflow-wrap:anywhere}
-  #judge-comp-announcement p{white-space:pre-line}
+  :is(#judge-comp-announcement,#admin-comp-announcement){margin:12px 0 0;padding:12px 14px;border:1px solid var(--kcl-shell-line);border-radius:10px}
+  :is(#judge-comp-announcement,#admin-comp-announcement) h3{margin:0 0 4px;font-size:16px;overflow-wrap:anywhere}
+  :is(#judge-comp-announcement,#admin-comp-announcement) p{white-space:pre-line}
   #comp-list .kcl-context-note{margin:12px 0}
   #debrief-public-status{margin:10px 0 16px}
   .workspace-operation-context .kcl-competition-switch{flex-basis:100%}

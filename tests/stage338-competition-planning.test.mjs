@@ -1,0 +1,149 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {createRpcFixture} from './helpers/rpc-fixture.mjs';
+import {competitionCodes} from './helpers/round-ranking-fixture.mjs';
+import {addPlanningScore,planningPlayers} from './helpers/planning-fixture.mjs';
+
+const call=(api,action,input,actor=api.actor)=>api.handle({action,args:[input,actor]}).then(r=>r.json());
+const table=(api,name)=>api.db.prepare(`SELECT * FROM ${name} ORDER BY id`).all();
+const read=(api,code,actor)=>call(api,'getCompetitionPlanning',{competitionCode:code},actor);
+async function setPlan(api,code,{limit=2,target=['MOC','KBC'].includes(code)?'본선':'결선'}={},actor){
+  const cfg=await read(api,code,actor);
+  assert.equal(cfg.success,true,cfg.message);
+  cfg.plan.dates.예선={start:'2027-04-02',end:'2027-04-03'};
+  if(cfg.rounds.includes('본선'))cfg.plan.dates.본선={start:'2027-04-05',end:'2027-04-06'};
+  cfg.plan.dates.결선={start:'2027-04-09',end:''};
+  cfg.plan.advancement[target].limit=limit;
+  const saved=await call(api,'saveCompetitionPlanning',{competitionCode:code,revision:cfg.revision,plan:cfg.plan},actor);
+  assert.equal(saved.success,true,saved.message);
+  return saved;
+}
+
+test('admin can set explicit preliminary/final dates for all events; non-managers and cross-event leads cannot change them',async()=>{
+  const api=await createRpcFixture();
+  try{
+    await api.rpc('upsertOperatorAccount',{name:'MOB 운영 QA',phone:'01033801121',role:'대회팀장',accountType:'TEAMLEAD',access:'MOB'},api.actor);
+    await api.rpc('upsertOperatorAccount',{name:'일반 심사 QA',phone:'01033801122',role:'센서리 심사위원',accountType:'JUDGE',access:'ALL'},api.actor);
+    const lead=await api.rpc('judgeLogin','MOB 운영 QA','01033801121');
+    const judge=await api.rpc('judgeLogin','일반 심사 QA','01033801122');
+    const before=table(api,'competitions');
+    for(const code of competitionCodes){
+      const saved=await setPlan(api,code);
+      assert.deepEqual((await read(api,code)).plan,saved.plan);
+      assert.equal(saved.rounds.includes('본선'),['KBC','MOC'].includes(code));
+    }
+    await setPlan(api,'MOB',{},lead);
+    assert.equal((await read(api,'MOB',judge)).success,false);
+    assert.equal((await read(api,'KCR',lead)).success,false);
+    assert.equal((await call(api,'getCompetitionAdvancement',{competitionCode:'KCR',targetRound:'결선'},lead)).success,false);
+    assert.equal((await call(api,'applyCompetitionAdvancement',{competitionCode:'MOB',targetRound:'결선',confirmed:true},judge)).success,false);
+    const args=await read(api,'KCR'),old=structuredClone(args);
+    args.plan.dates.예선.start='2027-02-30';
+    assert.match((await call(api,'saveCompetitionPlanning',args)).message,/예선 시작일/);
+    args.plan.dates.예선.start='2027-04-10';args.plan.dates.예선.end='';
+    assert.match((await call(api,'saveCompetitionPlanning',args)).message,/이전 경기/);
+    old.plan.dates.결선.start='2027-04-10';assert.equal((await call(api,'saveCompetitionPlanning',old)).success,true);
+    assert.equal((await call(api,'saveCompetitionPlanning',old)).stale,true,'an older settings form cannot replace newer dates');
+    assert.deepEqual(table(api,'competitions'),before,'dates do not switch rounds, open events or modify existing settings');
+    assert.deepEqual(table(api,'scores'),[]);
+  }finally{api.close();}
+});
+
+test('all seven events take the official previous-round rank, keep prior scores and add reverse order only to the next stage',async()=>{
+  const api=await createRpcFixture();
+  try{
+    for(const code of competitionCodes)await planningPlayers(api,code);
+    const scores=table(api,'scores'),before=table(api,'participants'),settings=table(api,'competitions');
+    for(const code of competitionCodes){
+      const targetRound=['MOC','KBC'].includes(code)?'본선':'결선',input={competitionCode:code,targetRound};
+      await setPlan(api,code,{target:targetRound});
+      const rank=(await api.rpc('getRanking',code,api.actor,'예선')).ranking.filter(row=>!row.disqualified);
+      const plan=await call(api,'getCompetitionAdvancement',input);
+      assert.equal(plan.ready,true,code+': '+plan.message);
+      assert.deepEqual(plan.candidates.map(p=>p.sourceNumber),rank.slice(0,2).map(p=>p.unit).reverse());
+      assert.equal(plan.unrankedCount,1);assert.equal(plan.disqualifiedCount,1);
+      assert.ok(plan.candidates.every(p=>p.name&&p.phone===undefined&&p.id===undefined));
+      const apply={...input,revision:plan.revision,confirmed:true};
+      assert.equal((await call(api,'applyCompetitionAdvancement',apply)).success,false,'unranked participant requires confirmation');
+      const result=await call(api,'applyCompetitionAdvancement',{...apply,confirmUnranked:true});
+      assert.equal(result.success,true,code+': '+result.message);
+      assert.equal(result.assigned,2);
+      assert.equal((await call(api,'getCompetitionAdvancement',input)).ready,false,'existing assignments are protected');
+      const column=targetRound==='본선'?'main_cup_no':'final_cup_no';
+      const assigned=table(api,'participants').filter(p=>p.competition_code===code&&p[column]);
+      assert.deepEqual(assigned.map(p=>p[column]).sort(),code==='KCR'?['201','202']:['1','2']);
+      if(code==='KBC')assert.deepEqual(plan.candidates.map(p=>p.schedule),[{day:'1',date:'2027-04-05'},{day:'2',date:'2027-04-06'}]);
+      assert.ok(assigned.every(row=>JSON.parse(row.extra_json).roundSchedules[targetRound].order>0));
+      assert.ok(assigned.every(row=>JSON.parse(row.extra_json).roundSchedules.예선.date==='2027-04-02'));
+      if(targetRound==='본선')assert.ok(assigned.every(row=>!row.final_cup_no));
+    }
+    assert.deepEqual(table(api,'scores'),scores);
+    assert.deepEqual(table(api,'competitions'),settings);
+    assert.deepEqual(table(api,'participants').map(p=>[p.id,p.phone,p.prelim_cup_no]),before.map(p=>[p.id,p.phone,p.prelim_cup_no]));
+  }finally{api.close();}
+});
+
+test('cutoff ties, returned evaluations, existing records and concurrent changes cannot partially assign players',async()=>{
+  let racing=false,api;
+  api=await createRpcFixture({beforeBatch(stmts){
+    if(racing&&stmts.some(statement=>statement.params[1]==='QUALIFICATION_WRITE_GUARD')){
+      racing=false;
+      api.db.prepare("UPDATE scores SET payload_json=replace(payload_json,'기존 심사 원문','검수 심사 원문') WHERE competition_code='KCR' AND unit='1'").run();
+    }
+  }});
+  try{
+    for(let i=1;i<=2;i++)await api.rpc('upsertParticipant',{competitionCode:'KCR',name:'KCR QA '+i,phone:'0103380020'+i,prelimCupNo:String(i)},api.actor);
+    addPlanningScore(api,'KCR','1',10,{photo:'data:image/jpeg;base64,'+'a'.repeat(400_000)});
+    const second=addPlanningScore(api,'KCR','2',10);
+    await setPlan(api,'KCR',{limit:1});
+    const input={competitionCode:'KCR',targetRound:'결선'};
+    const preview=()=>call(api,'getCompetitionAdvancement',input);
+    assert.match((await preview()).message,/동점/);
+    api.db.prepare("UPDATE scores SET review_status='반려' WHERE id=?").run(second);
+    assert.match((await preview()).message,/반려/);
+    api.db.prepare("UPDATE scores SET review_status='검수완료',total_score=20,payload_json=replace(payload_json,'10','20') WHERE id=?").run(second);
+    const plan=await preview();assert.equal(plan.ready,true,plan.message);
+    const before=table(api,'participants');
+    const apply=()=>call(api,'applyCompetitionAdvancement',{...input,revision:plan.revision,confirmed:true});
+    racing=true;
+    assert.equal((await apply()).stale,true);
+    assert.deepEqual(table(api,'participants'),before,'same-length score edit cancels the entire write');
+    assert.equal(api.db.prepare("SELECT COUNT(*) n FROM sessions WHERE kind='QUALIFICATION_WRITE_GUARD'").get().n,0);
+    addPlanningScore(api,'KCR','201',30,{round:'Final'});
+    assert.match((await preview()).message,/이미 시작/);
+    assert.deepEqual(table(api,'participants'),before);
+  }finally{api.close();}
+});
+
+test('blind participant labels in advancement follow the existing competition privacy rules',async()=>{
+  const api=await createRpcFixture();
+  try{
+    await planningPlayers(api,'KCR');
+    await setPlan(api,'KCR');
+    await api.rpc('upsertOperatorAccount',{name:'KCR 운영 QA',phone:'01033801123',role:'대회팀장',accountType:'TEAMLEAD',access:'KCR'},api.actor);
+    const lead=await api.rpc('judgeLogin','KCR 운영 QA','01033801123');
+    const plan=await call(api,'getCompetitionAdvancement',{competitionCode:'KCR',targetRound:'결선'},lead);
+    assert.equal(plan.ready,true,plan.message);
+    assert.ok(plan.candidates.every(p=>p.sourceNumber&&p.name===undefined&&p.affiliation===undefined));
+  }finally{api.close();}
+});
+
+test('a separate main round qualifies against main scores and not preliminary or unrelated events',async()=>{
+  const api=await createRpcFixture();
+  try{
+    for(let i=1;i<=3;i++)for(const code of ['MOC','KBC']){
+      await api.rpc('upsertParticipant',{competitionCode:code,name:code+' 가상 '+i,phone:'0103380030'+i,
+        prelimCupNo:String(i),mainCupNo:String(i+10)},api.actor);
+      addPlanningScore(api,code,String(i),100-i);
+      addPlanningScore(api,code,String(i+10),10*i,{round:'본선'});
+    }
+    await setPlan(api,'MOC',{target:'결선',limit:2});
+    const input={competitionCode:'MOC',targetRound:'결선'};
+    const preview=await call(api,'getCompetitionAdvancement',input);
+    assert.equal(preview.sourceRound,'본선');
+    assert.deepEqual(preview.candidates.map(p=>p.sourceNumber),['12','13']);
+    assert.equal((await call(api,'applyCompetitionAdvancement',{...input,revision:preview.revision,confirmed:true})).success,true);
+    assert.deepEqual(table(api,'participants').map(p=>[p.competition_code,p.main_cup_no,p.final_cup_no||'']),
+      [['MOC','11',''],['KBC','11',''],['MOC','12','1'],['KBC','12',''],['MOC','13','2'],['KBC','13','']]);
+  }finally{api.close();}
+});

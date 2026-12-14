@@ -2042,7 +2042,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <script defer src="/assets/kcl-ui.js?v=331"></script>
 <link rel="stylesheet" href="/assets/admin-workspace.css?v=277">
 <link rel="stylesheet" href="/assets/admin-appearance.css?v=327">
-<script defer src="/assets/operations-workspace.js?v=335"></script>
+<script defer src="/assets/operations-workspace.js?v=338"></script>
 <link rel="stylesheet" href="/assets/kcr-viewport.css?v=228">
 <script defer src="/assets/kcr-viewport.js?v=228"></script>
 <link rel="stylesheet" href="/assets/station-manager.css?v=246">
@@ -2053,6 +2053,8 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <link rel="stylesheet" href="/assets/multi-cup-navigation.css?v=253">
 <link rel="stylesheet" href="/assets/operational-health.css?v=278">
 <link rel="stylesheet" href="/assets/evaluation-attribute-layout.css?v=20261214">
+<link rel="stylesheet" href="/assets/competition-planning.css?v=338">
+<script src="/assets/competition-planning.js?v=338"></script>
 <script src="/assets/evaluation-navigation.js?v=328"></script>
 <link rel="stylesheet" href="/assets/mobile-score-flow.css?v=335">
 <script src="/assets/mobile-score-flow.js?v=337"></script>
@@ -2065,7 +2067,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <link rel="stylesheet" href="/assets/kcl-refinement.css?v=327">
 <link rel="stylesheet" href="/assets/kcl-shell.css?v=331">
 <script defer src="/assets/kcl-page-motion.js?v=331"></script>
-<link rel="stylesheet" href="/assets/competition-portal.css?v=338">
+<link rel="stylesheet" href="/assets/competition-portal.css?v=20261214-2">
 <link rel="stylesheet" href="/assets/ikrc-final-timetable.css?v=282">
 <link rel="stylesheet" href="/assets/competition-screen.css?v=328">
 <script defer src="/assets/ikrc-final-timetable.js?v=282"></script>
@@ -2194,8 +2196,9 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
       </div>
       <div class="login-security-message" id="login-security-message"></div>
     </div>
-    <div class="admin-tabs">
+    <div class="admin-tabs kcl-planning-tabs">
       <button id="admin-tab-run" class="active" onclick="adminSwitchSection('run')">대회 실행</button>
+      <button id="admin-tab-planning" onclick="adminSwitchSection('planning')">일정·진출</button>
       <button id="admin-tab-config" onclick="adminSwitchSection('config')">대회/디브리핑</button>
     </div>
 
@@ -2214,6 +2217,10 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
       </section>
       <div class="admin-section">대회별 실행 / 순위 / 검수</div>
       <div id="admin-comp-list"></div>
+    </div>
+
+    <div id="admin-section-planning" class="admin-manage-section">
+      <div id="admin-planning-list"></div>
     </div>
 
     <div id="admin-section-config" class="admin-manage-section">
@@ -5992,12 +5999,13 @@ function deleteLoginSecurityCode_() {
 function adminSwitchSection(section) {
   if (section === 'accounts') { window.location.href = '/registry/'; return; }
   _adminPreferredSection = section || 'run';
-  ['run','config'].forEach(function(k){
+  ['run','planning','config'].forEach(function(k){
     var body = document.getElementById('admin-section-' + k);
     var tab = document.getElementById('admin-tab-' + k);
     if (body) body.classList.toggle('active', k === section);
-    if (tab) tab.classList.toggle('active', k === section);
+    if (tab) { tab.classList.toggle('active', k === section); tab.setAttribute('aria-pressed', String(k === section)); }
   });
+  if(window.KCLCompetitionPlanning)KCLCompetitionPlanning.refreshSelected();
 }
 
 
@@ -6429,6 +6437,16 @@ function openAdminDebriefPreviewFromConsole_(cfg) {
   var code = encodeURIComponent(String((cfg && cfg.code) || '').toUpperCase());
   window.location.href = '/debriefing/?from=admin&preview=1' + (code ? ('&comp=' + code) : '');
 }
+function adminRenderPlanningCards_(){
+  var wrap=document.getElementById('admin-planning-list');
+  if(!wrap||!window.KCLCompetitionPlanning)return;
+  wrap.replaceChildren();
+  (_adminConsole.configs||[]).forEach(function(cfg){
+    var card=KCLCompetitionPlanning.create(cfg.code,adminActorPayload_);
+    card.hidden=true;
+    wrap.appendChild(card);
+  });
+}
 function adminRenderConfigList_() {
   var wrap = document.getElementById('admin-config-list');
   if (!wrap) return;
@@ -6514,6 +6532,7 @@ function loadAdminPanel(authorityRefreshed) {
     }
     _adminConsole = { configs: res.configs || [] };
     _configs = res.configs || [];
+    adminRenderPlanningCards_();
     adminRenderRunCards_();
     adminRenderConfigList_();
     showPanel('pAdmin');
@@ -6690,6 +6709,7 @@ function loadTeamPanel() {
           var kcrCalResultBtn = div.querySelector('[data-act="kcr-cal-result"]');
           if (kcrCalResultBtn) kcrCalResultBtn.onclick = (function(cfg){ return function(){ managementOpenKcrCalibrationResults_(cfg, 'pTeam'); }; })(c);
           if (typeof compactStationActions_ === 'function') compactStationActions_(div, cardCode);
+          if(window.KCLCompetitionPlanning)div.appendChild(KCLCompetitionPlanning.create(cardCode,adminActorPayload_,true));
           wrap.appendChild(div);
         });
       }
@@ -6820,7 +6840,10 @@ function updateAssignedCardLabels_(){
 }
 
 function updateAssignedCompetitionCopy_(){
-  var notice=document.getElementById('judge-comp-announcement'),code=_selComp&&_selComp.code;
+  updateCompetitionAnnouncement_(document.getElementById('judge-comp-announcement'),_selComp&&_selComp.code);
+}
+function updateCompetitionAnnouncement_(notice,code){
+  if(!notice)return;
   if(code&&notice.dataset.kclCode===code)return;
   notice.hidden=true;
   delete notice.dataset.kclCode;
@@ -6829,8 +6852,8 @@ function updateAssignedCompetitionCopy_(){
   notice.dataset.kclCode=code;
   KCLSiteCopy.read(code).then(function(copy){
     if(!copy||generation!==_sessionRestoreGeneration||notice.dataset.kclCode!==code)return;
-    var title=document.getElementById('judge-comp-announcement-title');
-    var text=document.getElementById('judge-comp-announcement-text');
+    var title=notice.querySelector('h3');
+    var text=notice.querySelector('p');
     if(!copy.title&&!copy.description)return;
     title.textContent=copy.title||'대회 안내';
     text.textContent=copy.description||'';

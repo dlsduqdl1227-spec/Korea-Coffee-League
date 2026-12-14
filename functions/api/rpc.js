@@ -5,6 +5,7 @@ import {auditOperatorAccess,changeOperatorIpBlock,operatorIpBlocked,readOperator
 import {OPERATOR_ACCOUNT_ONLY,OPERATOR_ACCOUNT_TABLE,OPERATOR_ACCOUNT_ACTIONS,accountSessionRecord,linkedOperatorAccount,operatorAccountOnly,runOperatorAccountAction} from '../../lib/operator-accounts.mjs';
 import {siteCopyScope,siteIconSettings,readSiteCopy,changeSiteIcon,changeSiteCopy} from '../../lib/site-appearance.mjs';
 import {isTrustedRequestOrigin,readBoundedJson} from '../../lib/http-security.mjs';
+import {COMPETITION_PLANNING_ACTIONS,runCompetitionPlanningAction} from '../../lib/competition-planning.mjs';
 
 const COMPETITION_CODES = ['KBC', 'KTCC', 'MOC', 'MOB', 'KCR', 'IKRC', 'KCAC'];
 const COMPETITION_NAMES = {
@@ -647,6 +648,17 @@ function resolveRpcHandler_(action,args,env,request){
         sms:(to,text,meta)=>sendSms_(env,to,text,meta),audit:(...values)=>logSecurityEvent_(env,...values)}
     });
   };
+  if(COMPETITION_PLANNING_ACTIONS.includes(action))return ()=>runCompetitionPlanningAction(action,args,{
+    db:env.DB,now:nowIso,hash:sha256Hex_,registryKey:REGISTRY_REVISION_SETTING_KEY,compareTie:compareTie_,
+    rounds:code=>Object.hasOwn(COMPETITION_ROUNDS,code)?COMPETITION_ROUNDS[code]:null,
+    authorize:(actor,code)=>requireManageActorForCode_(env,actor,code,'관리자 또는 담당 대회 팀장만 일정과 진출을 관리할 수 있습니다.'),
+    canIdentify:(actor,code,round)=>!participantRoundPolicy_(code,round).identityHidden||actorCanSeeParticipantIdentity_(actor,code),
+    participantSchedule:participantScheduleForRound_,
+    eligibleParticipant:(row,code,round)=>round==='예선'?!kcrPrelimPending_(row):!!safeStr(participantRoundNumber_(row,code,round)),
+    participantUnit:(row,code,round)=>code==='IKRC'?ikrcBlindUnitFromRow_(row,round)
+      :round==='예선'?firstNonEmpty([row.prelim_cup_no,row.cup_no,row.sample_no,row.team_no,row.unique_no]):participantRoundNumber_(row,code,round),
+    rank:(code,round)=>buildRankingData_(env,code,round,code==='KCR','',true)
+  });
   const handlers = {
     ping: async () => ({ success: true, message: 'KCL Cloudflare API 연결 성공', now: nowIso() }),
     getConfig: () => getConfig(env,args[0]),
@@ -8116,13 +8128,14 @@ function officialRankingBasisLabel_(code, basis) {
   return '최종 총점';
 }
 
-async function loadOfficialRankingOverrideMap_(env, competitionCode) {
+async function loadOfficialRankingOverrideMap_(env, competitionCode, witness) {
   const code = safeStr(competitionCode).toUpperCase();
   const map = new Map();
   if (!code) return map;
-  const raw = await env.DB.prepare("SELECT payload_json, created_at FROM sessions WHERE kind='OFFICIAL_RANKING_OVERRIDE' AND expires_at > ? ORDER BY created_at ASC")
+  const raw = await env.DB.prepare("SELECT token, payload_json, created_at FROM sessions WHERE kind='OFFICIAL_RANKING_OVERRIDE' AND expires_at > ? ORDER BY created_at ASC")
     .bind(nowIso()).all();
   (raw.results || []).forEach(row => {
+    if(witness)witness.push([row.token,row.payload_json]);
     const payload = parseJson(row.payload_json, {});
     if (safeStr(payload.competitionCode || payload.code).toUpperCase() !== code) return;
     const defaultRound = roundName_(payload.round, '예선');
@@ -8745,7 +8758,7 @@ async function applyMocManualFinalRanking_(env,ranking,participants,selectedRoun
   ranking.push(...finals);
 }
 
-async function buildRankingData_(env, competitionCode, selectedRound='', summaryOnly=false, ktccStage='') {
+async function buildRankingData_(env, competitionCode, selectedRound='', summaryOnly=false, ktccStage='', forAdvancement=false) {
   const code = safeStr(competitionCode).toUpperCase();
   const cfg = await env.DB.prepare('SELECT * FROM competitions WHERE code=?').bind(code).first();
   const participantRowsRaw = await env.DB.prepare('SELECT * FROM participants WHERE competition_code=? ORDER BY id ASC').bind(code).all();
@@ -8767,7 +8780,8 @@ async function buildRankingData_(env, competitionCode, selectedRound='', summary
   const headers = mergeHeaders(code, raw, preparedKcrRows);
   const participantIdx = indexParticipantIdentities_(participantRows, code);
   const ikrcSeedMap = code === 'IKRC' ? await loadIkrcSeedResultMap_(env, ikrcParticipantsForRound_(participantRows,'결선')) : null;
-  const officialRankingOverrides = await loadOfficialRankingOverrideMap_(env, code);
+  const overrideWitness=forAdvancement?[]:null;
+  const officialRankingOverrides = await loadOfficialRankingOverrideMap_(env, code,overrideWitness);
   const ikrcFinalizedUnits = new Set();
   if (code === 'IKRC') {
     const finalRows = await env.DB.prepare("SELECT payload_json FROM sessions WHERE kind='IKRC_STATION_FINALIZATION'").all();
@@ -8814,7 +8828,8 @@ async function buildRankingData_(env, competitionCode, selectedRound='', summary
       for(const item of converted)item.values=headers.map((h,i)=>(item['_col'+i]=item[h]??''));
     }
   }
-  if (code === 'IKRC') converted = ikrcApplyOfficialSelections_(converted, await loadIkrcOfficialSelections_(env));
+  const ikrcSelections=code==='IKRC'?await loadIkrcOfficialSelections_(env):null;
+  if (ikrcSelections) converted = ikrcApplyOfficialSelections_(converted,ikrcSelections);
   const groups = new Map();
   converted.forEach(item => {
     if (!shouldCountItemInRanking_(code, item)) return;
@@ -8967,7 +8982,20 @@ async function buildRankingData_(env, competitionCode, selectedRound='', summary
     }));
   });
   if(code==='MOC')await applyMocManualFinalRanking_(env,ranking,participantRows,selectedRound);
-  return { cfg, headers, rows: converted, ranking, participantRows, ktccStageCounts,ktccStageResults };
+  const result={cfg,headers,rows:converted,ranking,participantRows,ktccStageCounts,ktccStageResults};
+  if(forAdvancement){
+    result.pending=converted.some(item=>!item.ikrcRankingSuppressed&&!isCalibrationMode_(item.mode||item['모드'])&&!shouldCountItemInRanking_(code,item));
+    result.disqualifiedUnits=converted.filter(item=>shouldCountItemInRanking_(code,item)&&itemOfficialDq_(item)).map(itemNumber_);
+    result.occupiedRounds=new Set((rowsRaw.results||[]).map(row=>{
+      if(safeStr(row.round))return roundName_(row.round,'');
+      const payload=parseJson(row.payload_json,{});
+      return roundName_(firstNonEmpty([payload.round,payload.currentRound,extractExtra(payload,code,0)['라운드']]),'');
+    }).map(round=>COMPETITION_ROUNDS[code].includes(round)?round:''));
+    const sessionGroups=[{kind:'OFFICIAL_RANKING_OVERRIDE',entries:overrideWitness}];
+    if(ikrcSelections)sessionGroups.push({kind:IKRC_OFFICIAL_SELECTION_KIND_,entries:[...ikrcSelections.values()].map(item=>[item.token,item.storedPayload])});
+    result.snapshot={scores:rowsRaw.results||[],sessionGroups};
+  }
+  return result;
 }
 
 async function getRanking(env, competitionCode, actorArg, requestedRound, requestedKtccStage='') {

@@ -27,7 +27,10 @@
  var context=document.createElement('section');context.className='workspace-operation-context';context.setAttribute('aria-label','운영 대회');
  var label=document.createElement('h3');label.className='kcl-context-label';label.textContent='운영할 대회';context.appendChild(label);
  var picker=document.createElement('div');picker.id='admin-workspace-competition';picker.className='kcl-competition-switch';picker.setAttribute('role','group');picker.setAttribute('aria-label','운영할 대회 선택');context.appendChild(picker);
- var note=document.createElement('p');note.className='kcl-context-note';note.setAttribute('role','status');context.appendChild(note);document.getElementById('admin-sub').after(context);
+ var note=document.createElement('p');note.className='kcl-context-note';note.setAttribute('role','status');context.appendChild(note);
+ var notice=document.createElement('section');notice.id='admin-comp-announcement';notice.hidden=true;notice.setAttribute('aria-label','심사 안내 미리보기');
+ var noticeContent=document.createElement('p');noticeContent.className='kcl-context-note';notice.append(document.createElement('h3'),noticeContent);context.appendChild(notice);
+ document.getElementById('admin-sub').after(context);
  var security=document.getElementById('login-security-card'),common=document.createElement('div');common.className='workspace-common-settings';
  var manage=document.createElement('a');manage.href='/account/?view=manage&next=%2Fassessment%2F%3Fadmin%3D1';manage.className='kcl-inline-link';manage.textContent='가입 승인·계정 관리';
  security.hidden=true;common.append(manage,security);panel.appendChild(common);
@@ -48,6 +51,8 @@
   nav.children[1].href='/registry/'+(code?'?comp='+code:'');
   nav.children[3].href='/debriefing/?from=admin&preview=1'+(code?'&comp='+code:'');
   if(kcrClassLink)kcrClassLink.hidden=selected!=='KCR';
+  updateCompetitionAnnouncement_(notice,isAdminRole()?selected:'');
+  if(window.KCLCompetitionPlanning)KCLCompetitionPlanning.refreshSelected();
  }
  function refresh(){
   var cfgs=(_adminConsole&&_adminConsole.configs)||_configs||[];
