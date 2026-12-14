@@ -6108,8 +6108,9 @@ function clearAdminRoleOverride_(code) {
 }
 function adminHomePanel_() {
   var workspace=requestedAssessmentWorkspace_();
-  if(workspace==='judge'&&!isAdminCenterEntry_())return 'pSelect';
   if(workspace==='team'&&(isAdminRole()||isTeamLeaderRole()))return 'pTeam';
+  // The entry link expresses intent, not the signed-in user's authority.
+  // Administrators use the full server-authorized competition console.
   if(isAdminRole())return 'pAdmin';
   return workspace!=='judge'&&isTeamLeaderRole()?'pTeam':'pSelect';
 }

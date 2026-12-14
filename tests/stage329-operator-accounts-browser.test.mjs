@@ -69,6 +69,7 @@ test('mobile and desktop email accounts: one signup form, identity-confirmed app
     for(const [i,phone] of phones.entries())await api.rpc('upsertOperatorAccount',{accountType:'JUDGE',name:'심사 계정 '+(i+1),phone,access:'MOB',role:'센서리 심사위원'},api.actor);
     await api.rpc('upsertOperatorAccount',{accountType:'TEAMLEAD',name:'기존 팀장',phone:teamPhone,access:'MOB',role:'대회팀장'},api.actor);
     await api.rpc('updateCompetitionAdminSettings',{code:'MOB',isActive:true,currentRound:'예선'},api.actor);
+    await api.rpc('updateCompetitionAdminSettings',{code:'KCAC',isActive:false,debriefing:false},api.actor);
     await api.rpc('setLoginSecurityCode',{code:'8329',confirmCode:'8329'},api.actor);
     for(const [i,phone] of phones.entries())if(i>0){
       await api.rpc('submitOperatorSignup',{name:'심사 계정 '+(i+1),email:'judge-'+i+'@example.test',phone,password});
@@ -169,6 +170,22 @@ test('mobile and desktop email accounts: one signup form, identity-confirmed app
     await login(fresh,adminEmail,password);
     await fresh.locator('#adminMain').waitFor();
     await fresh.goto(qa.origin+'/registry/');await fresh.locator('#main').waitFor();
+    const competitionState=()=>api.db.prepare('SELECT * FROM competitions ORDER BY id').all();
+    const beforeAssessment=competitionState();
+    await fresh.goto(qa.origin+'/');
+    await fresh.locator('.home-role-nav a[href="/assessment/?workspace=judge"]').click();
+    const chooser=fresh.locator('#pAdmin.active #admin-workspace-competition button');
+    await chooser.first().waitFor();
+    assert.deepEqual((await chooser.evaluateAll(items=>items.map(item=>item.dataset.kclCode))).sort(),['IKRC','KBC','KCAC','KCR','KTCC','MOB','MOC']);
+    assert.equal(await fresh.locator('#pSelect').isVisible(),false);
+    await fresh.goto(qa.origin+'/assessment/?competition=KCAC&workspace=judge');
+    await fresh.locator('#pAdmin.active [data-kcl-code=KCAC][aria-pressed=true]').waitFor();
+    const closed=fresh.locator('#admin-comp-list [data-workspace-competition=KCAC]:visible');
+    assert.match(await closed.innerText(),/대회 닫힘/);
+    await closed.getByRole('button',{name:'평가 관리 · 조회/수정/삭제',exact:true}).click();
+    await fresh.locator('#pReview.active').waitFor();
+    assert.equal(await fresh.evaluate(()=>_reviewState.code),'KCAC');
+    assert.deepEqual(competitionState(),beforeAssessment,'the admin workspace does not change event publication');
     for(const page of [judge,admin,team,fresh]){
       assert.deepEqual(page.qaErrors,[]);
       assert.deepEqual(page.qaMissing,[]);
