@@ -4,6 +4,7 @@ import {smsSettings,normalizeSmsNumber,SMS_DIAGNOSTIC_MESSAGES,submitSolapiMessa
 import {auditOperatorAccess,changeOperatorIpBlock,operatorIpBlocked,readOperatorSecurity} from '../../lib/operator-security.mjs';
 import {OPERATOR_ACCOUNT_ONLY,OPERATOR_ACCOUNT_TABLE,OPERATOR_ACCOUNT_ACTIONS,accountSessionRecord,linkedOperatorAccount,operatorAccountOnly,runOperatorAccountAction} from '../../lib/operator-accounts.mjs';
 import {siteCopyScope,siteIconSettings,readSiteCopy,changeSiteIcon,changeSiteCopy} from '../../lib/site-appearance.mjs';
+import {isTrustedRequestOrigin,readBoundedJson} from '../../lib/http-security.mjs';
 
 const COMPETITION_CODES = ['KBC', 'KTCC', 'MOC', 'MOB', 'KCR', 'IKRC', 'KCAC'];
 const COMPETITION_NAMES = {
@@ -45,6 +46,7 @@ const D1_USAGE_DEFAULT_THECUP_DATABASE_ID = '40d049eb-3cf2-4906-a5ce-c40d2dd63c3
 let __schemaReadyPromise = null;
 let __defaultDataReadyPromise = null;
 const __readRateLimits = new Map();
+let __readLimitSweepAt=0;
 const __d1UsageMemoryCache = new Map();
 const RUNTIME_SCHEMA_OBJECTS = [
   'competitions', 'operators', 'operator_accounts', 'sessions', 'participants', 'scores', 'otps', 'sms_logs', 'rate_limits', 'security_events', 'system_settings',
@@ -145,25 +147,29 @@ export async function onRequestPost(context) {
   const env = {...context.env,__kclCookieSession:readOperationalCookie_(request),__kcrClassCookie:readOperationalCookie_(request,'__Host-kcr_class_session'),
     __kclWaitUntil:typeof context.waitUntil==='function'?promise=>context.waitUntil(promise):null};
   try {
-    if (!isTrustedOrigin_(request)) {
+    if (!isTrustedRequestOrigin(request)) {
       return json({ success: false, message: '허용되지 않은 요청 출처입니다.' }, 403, request);
     }
-    const len = Number(request.headers.get('content-length') || 0);
-    if (len && len > 8 * 1024 * 1024) {
+    const parsed=await readBoundedJson(request,8*1024*1024);
+    if (!parsed.ok&&parsed.status===413) {
       return json({ success: false, message: '요청 데이터가 너무 큽니다. 파일을 나누어 다시 시도해주세요.' }, 413, request);
     }
-    await ensureRuntimeReady_(env);
-    let body;
-    try { body = await request.json(); }
-    catch { return json({ success: false, message: '요청 형식이 올바르지 않습니다.' }, 400, request); }
-    const action = String(body.action || body.method || '').trim();
+    const body=parsed.value;
+    if(!parsed.ok||!body||typeof body!=='object'||Array.isArray(body))return json({success:false,message:'요청 형식이 올바르지 않습니다.'},400,request);
+    const method=body.action||body.method;
+    const action=typeof method==='string'?method.trim():'';
+    if(!action||action.length>80)return json({success:false,message:'요청 기능을 확인해주세요.'},400,request);
     const args = (Array.isArray(body.args) ? body.args : []).map(arg=>{
       if(!arg||typeof arg!=='object'||Array.isArray(arg)||!env.__kclCookieSession)return arg;
       const copy={...arg};
       for(const key of ['judgeToken','actorToken','operatorToken','adminToken','sessionToken'])if(copy[key]==='cookie')copy[key]=env.__kclCookieSession;
       return copy;
     });
-    if (!action) return json({ success: false, message: 'action이 없습니다.' }, 400, request);
+    const handler=resolveRpcHandler_(action,args,env,request);
+    // Invalid actions cannot create arbitrary D1 rate-limit rows or trigger
+    // initialization. The same resolver selects and runs known actions.
+    if(!handler)return json({success:false,message:'지원하지 않는 요청입니다.'},400,request);
+    await ensureRuntimeReady_(env);
 
     if (await operatorIpBlocked(env.DB,request)) {
       await auditOperatorAccess(env.DB,request,'ACCESS_IP_BLOCKED','DENIED','',{sample:true});
@@ -180,7 +186,7 @@ export async function onRequestPost(context) {
       : await rateLimit_(env, generalKey, 240, 60);
     if (!generalLimit.ok) return json({ success: false, message: '요청이 너무 많습니다. 잠시 후 다시 시도해주세요.' }, 429, request);
 
-    const result = await dispatch(action, args, env, request);
+    const result = await handler();
     const response=json(result,200,request,new Set([env.__kclCookieSession,env.__kclSetSession].filter(Boolean)));
     if(env.__kclSetSession)response.headers.set('Set-Cookie',operationalSessionCookie_(env.__kclSetSession));
     if(env.__kclClearSession)response.headers.set('Set-Cookie',operationalSessionCookie_('',0));
@@ -188,14 +194,14 @@ export async function onRequestPost(context) {
     if(env.__kcrClassClearSession)response.headers.append('Set-Cookie',operationalSessionCookie_('',0,'__Host-kcr_class_session'));
     return response;
   } catch (err) {
-    try { console.error('KCL_RPC_ERROR', err && err.stack ? err.stack : err); } catch (_) {}
+    try { console.error('KCL_RPC_ERROR', ['TypeError','RangeError','SyntaxError','AbortError'].includes(err?.name)?err.name:'RequestFailure'); } catch (_) {}
     return json({ success: false, message: '서버 처리 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.' }, 500, request);
   }
 }
 
 export async function onRequestOptions(context) {
   const request = context && context.request;
-  if (request && !isTrustedOrigin_(request)) return new Response(null, { status: 403, headers: securityHeaders_() });
+  if (request && !isTrustedRequestOrigin(request)) return new Response(null, { status: 403, headers: securityHeaders_() });
   return new Response(null, { status: 204, headers: corsHeaders_(request) });
 }
 
@@ -212,7 +218,7 @@ function corsHeaders_(request) {
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     'Vary': 'Origin'
   };
-  if (origin && isTrustedOrigin_(request)) headers['Access-Control-Allow-Origin'] = origin;
+  if (origin && isTrustedRequestOrigin(request)) headers['Access-Control-Allow-Origin'] = origin;
   return headers;
 }
 function securityHeaders_() {
@@ -222,18 +228,6 @@ function securityHeaders_() {
     'Referrer-Policy': 'no-referrer',
     'Cache-Control': 'no-store'
   };
-}
-function isTrustedOrigin_(request) {
-  if (!request) return true;
-  const origin = safeStr(request.headers.get('Origin'));
-  if (!origin) return true;
-  try {
-    const reqUrl = new URL(request.url);
-    const originUrl = new URL(origin);
-    if (originUrl.origin === reqUrl.origin) return true;
-    if (['localhost','127.0.0.1'].includes(originUrl.hostname)&&['localhost','127.0.0.1'].includes(reqUrl.hostname)) return true;
-  } catch (_) {}
-  return false;
 }
 function clientIp_(request) {
   return safeStr(request && (request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For') || request.headers.get('X-Real-IP'))).split(',')[0].trim() || '0.0.0.0';
@@ -245,12 +239,16 @@ function memoryRateLimit_(key, limit, windowSeconds) {
   const now = Date.now();
   const current = __readRateLimits.get(key);
   if (!current || current.resetAt <= now) {
-    __readRateLimits.set(key, { count:1, resetAt:now + windowSeconds * 1000 });
-    if (__readRateLimits.size > 1000) {
-      for (const [storedKey, value] of __readRateLimits) {
-        if (!value || value.resetAt <= now) __readRateLimits.delete(storedKey);
+    if (!current&&__readRateLimits.size>=4096) {
+      if(now>=__readLimitSweepAt){
+        __readLimitSweepAt=now+1000;
+        for(const [storedKey,value] of __readRateLimits){
+          if(value.resetAt<=now)__readRateLimits.delete(storedKey);
+        }
       }
+      if(__readRateLimits.size>=4096)return {ok:false,remaining:0};
     }
+    __readRateLimits.set(key, { count:1, resetAt:now + windowSeconds * 1000 });
     return { ok:true, remaining:Math.max(0, limit - 1) };
   }
   if (current.count >= limit) return { ok:false, remaining:0, resetAt:new Date(current.resetAt).toISOString() };
@@ -620,8 +618,8 @@ async function ensureDefaultData(env) {
   }
 }
 
-async function dispatch(action, args, env, request) {
-  if(OPERATOR_ACCOUNT_ACTIONS.includes(action)){
+function resolveRpcHandler_(action,args,env,request){
+  if(OPERATOR_ACCOUNT_ACTIONS.includes(action))return ()=>{
     const provider=smsSettings(env);
     return runOperatorAccountAction(action,args,{
       db:env.DB,ip:clientIp_(request),hash:sha256Hex_,
@@ -638,8 +636,8 @@ async function dispatch(action, args, env, request) {
       accessAudit:(...values)=>auditOperatorAccess(env.DB,request,...values),
       createSession:(actor,account)=>createOperatorCredentialSession_(env,actor,account,request)
     });
-  }
-  if(KCR_CLASS_ACTIONS.includes(action)){
+  };
+  if(KCR_CLASS_ACTIONS.includes(action))return async ()=>{
     const actor=await getActor(env,args[1]);
     return runKcrClassAction(action,args[0],{
       env,actor,authArg:args[1],manager:!!actor&&!actor._paperEntry&&hasManageAccess(actor,'KCR'),allowed:!!actor&&!actor._paperEntry&&hasAccess(actor,'KCR'),
@@ -648,18 +646,7 @@ async function dispatch(action, args, env, request) {
         limit:async(key,count,seconds)=>(await authRateLimit_(env,key,count,seconds)).ok,ip:await sha256Hex_(clientIp_(request)),
         sms:(to,text,meta)=>sendSms_(env,to,text,meta),audit:(...values)=>logSecurityEvent_(env,...values)}
     });
-  }
-  const hasPaperToken=value=>typeof value==='string'?value.startsWith('paper-entry-'):Array.isArray(value)?value.some(hasPaperToken):value&&typeof value==='object'?Object.values(value).some(hasPaperToken):false;
-  const paperActions=['getPaperEntryBootstrap','getConfig','getParticipantAssignments','getKcrStationEvaluationState','checkIkrcFinalJudgeAccess','getKtccFinalTeams','submitScores','submitWithSignature','getKcacSharedPhotos'];
-  if(hasPaperToken(args)&&!paperActions.includes(action)&&!/^generate(?:Cupping|Kbc|Kcac|Mob|Ikrc)Comment$/.test(action))return {success:false,message:'이 권한은 선택한 심사위원의 수기 평가 입력에만 사용할 수 있습니다.'};
-  if (['getReviewList','getRanking','getRankingDetail'].includes(action)) {
-    const code = safeStr(args[0]).toUpperCase();
-    const diagnostics = action === 'getReviewList'
-      ? {compact:!!args[1]?.compactReview,detail:safeStr(args[1]?.detailRowIndex) !== ''}
-      : {};
-    // Route-only diagnostics: never log actors, tokens, identifiers or scores.
-    console.info('KCL_RPC_READ',action,COMPETITION_CODES.includes(code) ? code : '',diagnostics);
-  }
+  };
   const handlers = {
     ping: async () => ({ success: true, message: 'KCL Cloudflare API 연결 성공', now: nowIso() }),
     getConfig: () => getConfig(env,args[0]),
@@ -800,18 +787,36 @@ async function dispatch(action, args, env, request) {
     finalizeIkrcStationEvaluation: () => finalizeIkrcStationEvaluation(env, args[0], args[1]),
     cleanupCompetitionSheetTabs: async () => ({ success: true, message: 'Cloudflare D1 기준으로 관리 중입니다. 별도 정리 작업은 필요하지 않습니다.', hiddenSheets: [] })
   };
-  if (!handlers[action]) return { success: false, message: '아직 1.0ver에 구현되지 않은 기능입니다: ' + action };
-  const auditAction=REGISTRY_SECURITY_ACTIONS_.get(action);
-  if(auditAction){
-    const actor=await getActor(env,args[1]);
-    const result=await handlers[action]();
+  if(!Object.hasOwn(handlers,action))return null;
+  return async ()=>{
+    const paperActions=['getPaperEntryBootstrap','getConfig','getParticipantAssignments','getKcrStationEvaluationState','checkIkrcFinalJudgeAccess','getKtccFinalTeams','submitScores','submitWithSignature','getKcacSharedPhotos'];
+    if(!paperActions.includes(action)&&!/^generate(?:Cupping|Kbc|Kcac|Mob|Ikrc)Comment$/.test(action)&&containsPaperToken_(args))return {success:false,message:'이 권한은 선택한 심사위원의 수기 평가 입력에만 사용할 수 있습니다.'};
+    if(['getReviewList','getRanking','getRankingDetail'].includes(action)){
+      const code=safeStr(args[0]).toUpperCase();
+      const diagnostics=action==='getReviewList'?{compact:!!args[1]?.compactReview,detail:safeStr(args[1]?.detailRowIndex)!==''}:{};
+      // Route-only diagnostics: never log actors, tokens, identifiers or scores.
+      console.info('KCL_RPC_READ',action,COMPETITION_CODES.includes(code)?code:'',diagnostics);
+    }
+    const auditAction=REGISTRY_SECURITY_ACTIONS_.get(action);
+    if(!auditAction)return handlers[action]();
+    const actor=await getActor(env,args[1]),result=await handlers[action]();
     if(result?.success&&actor&&!actor._paperEntry){
       const target=safeStr(args[0]?.target).toLowerCase();
       await auditOperatorAccess(env.DB,request,target==='admins'&&auditAction==='OPERATOR_REGISTRY_CHANGED'?'ADMIN_REGISTRY_CHANGED':auditAction,'SUCCESS',actor.name);
     }
     return result;
+  };
+}
+function containsPaperToken_(args){
+  const pending=[args];
+  while(pending.length){
+    const current=pending.pop();
+    if(typeof current==='string'&&current.startsWith('paper-entry-'))return true;
+    if(current&&typeof current==='object'){
+      for(const key of Object.keys(current))pending.push(current[key]);
+    }
   }
-  return handlers[action]();
+  return false;
 }
 
 const REGISTRY_SECURITY_ACTIONS_=new Map([
@@ -9824,16 +9829,19 @@ async function verifyOTP(env, name, phone, competitionCode, otp, request = null,
   }
   const publishedPhases=debriefPublicationPhases_(cfg);
   if(!publishedPhases.length||(requestedPhase&&!publishedPhases.includes(requestedPhase)))return debriefPhaseClosed_(requestedPhase);
-  const row = await env.DB.prepare(`SELECT * FROM otps WHERE competition_code=? AND name=? AND phone=? AND used_at IS NULL AND expires_at > ? ORDER BY id DESC LIMIT 1`)
-    .bind(code, name, phone, nowIso()).first();
-  if (!row) return { success: false, message: '유효한 인증번호가 없습니다.' };
-  if (safeStr(row.otp) !== safeStr(otp)) return { success: false, message: '인증번호가 일치하지 않습니다.' };
+  const row=await env.DB.prepare('SELECT id,otp,used_at,expires_at FROM otps WHERE competition_code=? AND name=? AND phone=? ORDER BY id DESC LIMIT 1')
+    .bind(code,name,phone).first();
+  if(!row||row.used_at||row.expires_at<=nowIso())return {success:false,message:'유효한 인증번호가 없습니다.'};
+  if(!timingSafeEqual_(safeStr(row.otp),safeStr(otp)))return {success:false,message:'인증번호가 일치하지 않습니다.'};
   const participants = await findDebriefParticipants_(env, code, name, phone);
   if (!participants.length) return { success: false, message: '등록된 선수 정보를 찾지 못했습니다.' };
   // Keep each original round and participant number together. Selecting final
   // must not fetch main-round cards, even for the same registered participant.
   const allTargets = participants.flatMap(p => participantDebriefTargets_(p, code)).filter(target=>publishedPhases.includes(target.round));
-  await env.DB.prepare('UPDATE otps SET used_at=? WHERE id=?').bind(nowIso(), row.id).run();
+  const confirmedAt=nowIso();
+  const consumed=await env.DB.prepare('UPDATE otps SET used_at=? WHERE id=? AND used_at IS NULL AND expires_at>? AND NOT EXISTS (SELECT 1 FROM otps newer WHERE newer.competition_code=? AND newer.name=? AND newer.phone=? AND newer.id>?)')
+    .bind(confirmedAt,row.id,confirmedAt,code,name,phone,row.id).run();
+  if(!Number(consumed.meta?.changes))return {success:false,message:'이미 사용됐거나 만료된 인증번호입니다. 새 인증번호를 요청해주세요.'};
   const availablePhases = debriefAvailablePhases_(allTargets);
   const targets = requestedPhase ? debriefPhaseTargets_(allTargets, requestedPhase) : allTargets;
   const ids = [...new Set(targets.map(target => target.unit))];

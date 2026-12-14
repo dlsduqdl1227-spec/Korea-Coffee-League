@@ -10,14 +10,6 @@ const MOC_FINAL_NAMES=Object.freeze(Array.from({length:10},(_,i)=>'QA 결선 참
 const mark=env=>markRequestedMocFinalParticipants(env.DB,MOC_FINAL_NAMES);
 const fixturePlan={version:1,nonce:'a'.repeat(64),mocFinalNames:MOC_FINAL_NAMES,kbcFirstPerformer:'QA 첫 시연자'};
 const fixtureDigest=createHash('sha256').update(JSON.stringify(fixturePlan)).digest('hex');
-const dataUrl=source=>'data:text/javascript;base64,'+Buffer.from(source).toString('base64');
-const guardSource=fs.readFileSync(new URL('../lib/deployment-correction-20261113.mjs',import.meta.url),'utf8').replace(/(export const DEPLOYMENT_CORRECTION_DIGEST=)'[a-f0-9]+'/,"$1'"+fixtureDigest+"'");
-const testMiddlewareSource=fs.readFileSync(new URL('../functions/api/_middleware.js',import.meta.url),'utf8')
-  .replace('../../lib/moc-final-result-20261114.mjs',new URL('../lib/moc-final-result-20261114.mjs',import.meta.url).href)
-  .replace('../../lib/moc-final-registration.mjs',new URL('../lib/moc-final-registration.mjs',import.meta.url).href)
-  .replace('../../lib/kbc-final-order-20261113.mjs',new URL('../lib/kbc-final-order-20261113.mjs',import.meta.url).href)
-  .replace('../../lib/deployment-correction-20261113.mjs',dataUrl(guardSource));
-const {onRequest:applyFixtureRequest}=await import(dataUrl(testMiddlewareSource));
 const participants=api=>api.db.prepare('SELECT * FROM participants ORDER BY id').all();
 const snapshot=api=>JSON.stringify(participants(api));
 const scores=api=>JSON.stringify(api.db.prepare('SELECT * FROM scores ORDER BY id').all());
@@ -77,7 +69,7 @@ test('preview, GET health and foreign-origin requests never apply the production
   const api=await createRpcFixture();try{
     await seed(api);const before=snapshot(api);let calls=0;
     for(const request of [new Request('https://preview.kcl-cloudflare.pages.dev/api/rpc',{method:'POST'}),new Request('https://kcl-cloudflare.pages.dev/api/health'),new Request('https://kcl-cloudflare.pages.dev/api/rpc',{method:'POST',headers:{Origin:'https://foreign.test'}})])await onRequest({request,env:api.env,next:()=>{calls++;return new Response('next');}});
-    assert.equal(calls,3);assert.equal(snapshot(api),before);assert.equal(receipt(api),undefined);
+    assert.equal(calls,2);assert.equal(snapshot(api),before);assert.equal(receipt(api),undefined);
     await onRequest({request:new Request('https://kcl-cloudflare.pages.dev/api/rpc',{method:'POST'}),env:api.env,next:()=>new Response('next')});assert.equal(receipt(api),undefined);
     await mark(api.env);assert.equal(JSON.parse(receipt(api).setting_value).status,'applied');
     const denied=await(await api.handle({action:'listParticipants',args:['MOC',{}]})).json();assert.equal(denied.success,false);
@@ -85,7 +77,7 @@ test('preview, GET health and foreign-origin requests never apply the production
 });
 test('machine diagnostics verify completion read-only and reveal no registration details',async()=>{
   let source=fs.readFileSync(new URL('../functions/api/operations.js',import.meta.url),'utf8');
-  source=source.replace("import {RELEASE_INFO} from '../../lib/release-info.mjs';","const RELEASE_INFO={sourceId:'test'};").replace("import {verifyOperationsToken} from '../../lib/ops-auth.mjs';","const verifyOperationsToken=async()=>true;").replace("import {runCompetitionAudit} from './rpc.js';","const runCompetitionAudit=async()=>({status:'ok'});");
+  source=source.replace("import {RELEASE_INFO} from '../../lib/release-info.mjs';","const RELEASE_INFO={sourceId:'test'};").replace("import {verifyOperationsToken} from '../../lib/ops-auth.mjs';","const verifyOperationsToken=async()=>true;").replace("import {runCompetitionAudit} from './rpc.js';","const runCompetitionAudit=async()=>({status:'ok'});").replace('../../lib/http-security.mjs',new URL('../lib/http-security.mjs',import.meta.url).href);
   const {onRequestPost}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
   const api=await createRpcFixture();try{
     await seed(api);const call=()=>onRequestPost({request:new Request('https://qa.test/api/operations',{method:'POST',body:JSON.stringify({competition:'MOC'})}),env:api.env});
@@ -98,14 +90,13 @@ test('the blinded commitment accepts only the exact requested plan and never rev
   assert.equal(await verifyDeploymentCorrection(fixturePlan),false);
   for(const changed of [{...fixturePlan,nonce:'b'.repeat(64)},{...fixturePlan,kbcFirstPerformer:'다른 선수'},{...fixturePlan,mocFinalNames:[...MOC_FINAL_NAMES].reverse()},{...fixturePlan,mocFinalNames:['임의 선수']}])assert.equal(await verifyDeploymentCorrection(changed,fixtureDigest),false);
 });
-test('only the exact committed plan on the production RPC can apply the fixed correction',async()=>{
+test('the historical final correction cannot write through the retired public route',async()=>{
   const api=await createRpcFixture();try{
     await seed(api);const before=snapshot(api);
-    const request=(url,plan,origin)=>new Request(url,{method:'POST',headers:{'Content-Type':'application/json','X-KCL-Correction':'20261113-finals',...(origin?{Origin:origin}:{})},body:JSON.stringify({action:'getConfig',args:[],deploymentCorrection:plan})});
-    for(const req of [request('https://preview.kcl-cloudflare.pages.dev/api/rpc',fixturePlan),request('https://kcl-cloudflare.pages.dev/api/rpc',fixturePlan,'https://foreign.test'),request('https://kcl-cloudflare.pages.dev/api/rpc',{...fixturePlan,kbcFirstPerformer:'타인'})])await applyFixtureRequest({request:req,env:api.env,next:()=>new Response('next')});
+    const request=new Request('https://qa.test/api/rpc',{method:'POST',headers:{'Content-Type':'application/json','X-KCL-Correction':'20261113-finals'},body:JSON.stringify({action:'getConfig',args:[],deploymentCorrection:fixturePlan})});
+    const response=await onRequest({request,env:api.env,next:()=>assert.fail('the retired route must not reach RPC')});
+    assert.equal(response.status,410);
     assert.equal(snapshot(api),before);assert.equal(receipt(api),undefined);
-    await applyFixtureRequest({request:request('https://kcl-cloudflare.pages.dev/api/rpc',fixturePlan),env:api.env,next:()=>new Response('next')});
-    assert.equal(JSON.parse(receipt(api).setting_value).status,'applied');assert.ok(participants(api).filter(p=>p.competition_code==='MOC'&&MOC_FINAL_NAMES.includes(p.name)).every(p=>p.final_cup_no));
     const denied=await(await api.handle({action:'listParticipants',args:['MOC',{}]})).json();assert.equal(denied.success,false);
   }finally{api.close();}
 });

@@ -161,7 +161,8 @@
     "tests/stage321-sms-mfa.test.mjs",
     "tests/stage323-operator-security.test.mjs",
     "tests/stage329-operator-accounts.test.mjs",
-    "tests/stage333-site-appearance.test.mjs"
+    "tests/stage333-site-appearance.test.mjs",
+    "tests/stage337-http-security.test.mjs"
   ],
   "browser": [
     "tests/stage201-finals-browser.test.mjs",
@@ -256,7 +257,8 @@
     "tests/stage333-site-appearance-browser.test.mjs",
     "tests/stage334-home-shortcut-icons-browser.test.mjs",
     "tests/stage335-mobile-score-access-browser.test.mjs",
-    "tests/stage336-judge-screen-preview-browser.test.mjs"
+    "tests/stage336-judge-screen-preview-browser.test.mjs",
+    "tests/stage337-security-browser.test.mjs"
   ],
   "critical": [
     "tests/stage113-full-flow.test.mjs",
@@ -310,6 +312,7 @@
     "tests/stage321-sms-mfa.test.mjs",
     "tests/stage323-operator-security.test.mjs",
     "tests/stage329-operator-accounts.test.mjs",
-    "tests/stage333-site-appearance.test.mjs"
+    "tests/stage333-site-appearance.test.mjs",
+    "tests/stage337-http-security.test.mjs"
   ]
 }

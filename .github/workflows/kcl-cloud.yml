@@ -29,6 +29,9 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Verify committed release fingerprint
+        if: github.ref == 'refs/heads/main'
+        run: pnpm release:verify
       - run: |
           pnpm release:prepare
           node --input-type=module -e "import {RELEASE_INFO} from './lib/release-info.mjs'; console.log('KCL_RELEASE_INFO '+JSON.stringify(RELEASE_INFO))"

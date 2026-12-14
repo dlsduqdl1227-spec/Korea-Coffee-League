@@ -1,13 +1,15 @@
 import {RELEASE_INFO} from '../../lib/release-info.mjs';
 import {verifyOperationsToken} from '../../lib/ops-auth.mjs';
+import {readBoundedJson} from '../../lib/http-security.mjs';
 import {runCompetitionAudit} from './rpc.js';
 const headers={'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
 export async function onRequestPost({request,env}){
   const token=/^Bearer ([A-Za-z0-9_.-]+)$/.exec(request.headers.get('Authorization')||'')?.[1];
   let stage='token_format';
   if(!await verifyOperationsToken(token,{onReject:code=>{stage=code;}}))return new Response(JSON.stringify({success:false,error:'unauthorized',stage}),{status:401,headers});
-  if(Number(request.headers.get('content-length')||0)>1024)return new Response(JSON.stringify({success:false,error:'request_too_large'}),{status:413,headers});
-  let body;try{const text=await request.text();if(text.length>1024)throw new Error();body=JSON.parse(text);}catch{return new Response(JSON.stringify({success:false,error:'invalid_request'}),{status:400,headers});}
+  const parsed=await readBoundedJson(request,1024);
+  if(!parsed.ok)return new Response(JSON.stringify({success:false,error:parsed.status===413?'request_too_large':'invalid_request'}),{status:parsed.status,headers});
+  const body=parsed.value;
   if(!['KBC','KTCC','MOC','MOB','KCR','IKRC','KCAC'].includes(body?.competition))return new Response(JSON.stringify({success:false,error:'invalid_competition'}),{status:400,headers});
   try{
     const audit=await runCompetitionAudit(env,body.competition);

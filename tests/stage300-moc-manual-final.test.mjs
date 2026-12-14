@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {generateKeyPairSync,sign} from 'node:crypto';
-import fs from 'node:fs';
+import {onRequest} from '../functions/api/_middleware.js';
 import {createMocManualFinalFixture} from './helpers/moc-manual-final-fixture.mjs';
 import {applyMocFinalResult,verifyMocFinalResultPlan,MOC_FINAL_RESULT_KEY} from '../lib/moc-final-result-20261114.mjs';
 const saved=api=>api.db.prepare('SELECT setting_value FROM system_settings WHERE setting_key=?').get(MOC_FINAL_RESULT_KEY);
@@ -65,21 +65,15 @@ test('a concurrent roster edit blocks the whole batch and completed requests do 
   }finally{api.close();}
 });
 
-test('the private signature rejects changes of entrant, rank, nonce and preview/foreign origins; authenticated RPC status is preserved',async()=>{
+test('historical offline signatures reject modifications and the public write route is retired',async()=>{
   const api=await createMocManualFinalFixture();try{
     const plan={version:1,nonce:'b'.repeat(64),entries:api.entries};const pair=generateKeyPairSync('ec',{namedCurve:'prime256v1'}),publicKey=pair.publicKey.export({format:'jwk'});plan.signature=sign('sha256',Buffer.from(JSON.stringify(plan)),{key:pair.privateKey,dsaEncoding:'ieee-p1363'}).toString('base64url');
     assert.equal(await verifyMocFinalResultPlan(plan,publicKey),true);assert.equal(await verifyMocFinalResultPlan(plan),false);
     assert.equal(await verifyMocFinalResultPlan({...plan,entries:[...plan.entries].reverse()},publicKey),false);
     assert.equal(await verifyMocFinalResultPlan({...plan,nonce:'c'.repeat(64)},publicKey),false);
-    const url=source=>'data:text/javascript;base64,'+Buffer.from(source).toString('base64');
-    const module=fs.readFileSync(new URL('../lib/moc-final-result-20261114.mjs',import.meta.url),'utf8').replace(/export const MOC_FINAL_RESULT_PUBLIC_KEY=.*;/,'export const MOC_FINAL_RESULT_PUBLIC_KEY='+JSON.stringify(publicKey)+';');
-    let source=fs.readFileSync(new URL('../functions/api/_middleware.js',import.meta.url),'utf8');
-    for(const path of ['moc-final-registration.mjs','kbc-final-order-20261113.mjs','deployment-correction-20261113.mjs'])source=source.replace('../../lib/'+path,new URL('../lib/'+path,import.meta.url).href);
-    source=source.replace('../../lib/moc-final-result-20261114.mjs',url(module));const {onRequest}=await import(url(source));
-    const request=(host,origin)=>new Request(host+'/api/rpc',{method:'POST',headers:{'Content-Type':'application/json','X-KCL-Correction':'20261114-moc-final-result',...(origin?{Origin:origin}:{})},body:JSON.stringify({action:'getConfig',args:[],mocFinalResult:plan})});
-    for(const req of [request('https://preview.kcl-cloudflare.pages.dev'),request('https://kcl-cloudflare.pages.dev','https://foreign.test')])await onRequest({request:req,env:api.env,next:()=>new Response('next')});assert.equal(saved(api),undefined);
-    const result=await onRequest({request:request('https://kcl-cloudflare.pages.dev'),env:api.env,next:()=>new Response('denied',{status:401,headers:{'X-QA':'preserved'}})});
-    assert.equal(result.status,401);assert.equal(result.headers.get('X-QA'),'preserved');assert.equal(result.headers.get('X-KCL-MOC-Result'),'applied');assert.equal(JSON.parse(saved(api).setting_value).entries.length,10);
+    const request=new Request('https://qa.test/api/rpc',{method:'POST',headers:{'Content-Type':'application/json','X-KCL-Correction':'20261114-moc-final-result'},body:JSON.stringify({action:'getConfig',args:[],mocFinalResult:plan})});
+    const result=await onRequest({request,env:api.env,next:()=>assert.fail('the retired route must not reach RPC')});
+    assert.equal(result.status,410);assert.equal(result.headers.get('X-KCL-MOC-Result'),null);assert.equal(saved(api),undefined);
   }finally{api.close();}
 });
 

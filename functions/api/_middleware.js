@@ -1,57 +1,41 @@
-import {verifyMocFinalResultPlan,applyMocFinalResult} from '../../lib/moc-final-result-20261114.mjs';
-import {markRequestedMocFinalParticipants} from '../../lib/moc-final-registration.mjs';
-import {reverseRequestedKbcFinalOrder} from '../../lib/kbc-final-order-20261113.mjs';
-import {verifyDeploymentCorrection} from '../../lib/deployment-correction-20261113.mjs';
-export async function onRequest(context){
-  const {request,env}=context,url=new URL(request.url);
-  // Unknown API routes must be a real JSON 404, never the SPA homepage.
-  if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
-    const KNOWN_API = new Set([
-      '/api/health',
-      '/api/rpc',
-      '/api/operations',
-      '/api/deployment-readiness',
-      '/api/site-copy',
-      '/api/site-icon',
-    ]);
-    if (!KNOWN_API.has(url.pathname)) {
-      return new Response(JSON.stringify({ success: false, error: 'not_found' }), {
-        status: 404,
-        headers: {
-          'Content-Type': 'application/json; charset=utf-8',
-          'Cache-Control': 'no-store',
-          'X-Content-Type-Options': 'nosniff',
-        },
-      });
-    }
+import {isTrustedRequestOrigin} from '../../lib/http-security.mjs';
+
+const ROUTES=new Map([
+  ['/api/health',['GET']],
+  ['/api/rpc',['POST','OPTIONS']],
+  ['/api/operations',['POST']],
+  ['/api/deployment-readiness',['GET']],
+  ['/api/site-copy',['GET']],
+  ['/api/site-icon',['GET']]
+]);
+const PRIVATE_HEADERS={
+  'Cache-Control':'no-store',
+  'X-Content-Type-Options':'nosniff',
+  'X-Frame-Options':'DENY',
+  'Referrer-Policy':'no-referrer',
+  'X-Robots-Tag':'noindex, noarchive'
+};
+function reject(status,error,extra={}){
+  return Response.json({success:false,error},{status,headers:{...PRIVATE_HEADERS,...extra}});
+}
+export async function onRequest({request,next}){
+  const {pathname,origin}=new URL(request.url),methods=ROUTES.get(pathname);
+  if(!methods)return reject(404,'not_found');
+  if(!methods.includes(request.method))return reject(405,'method_not_allowed',{Allow:methods.join(', ')});
+  if(request.method!=='GET'&&!isTrustedRequestOrigin(request))return reject(403,'forbidden_origin');
+  // November's one-time corrections are retired. Only authenticated
+  // management routes may write scores or assignments now.
+  if(request.headers.has('X-KCL-Correction'))return reject(410,'retired_operation');
+  const original=await next(),response=new Response(original.body,original);
+  for(const [name,value] of Object.entries(PRIVATE_HEADERS)){
+    if(name==='Cache-Control'&&pathname==='/api/site-icon'&&response.headers.has(name))continue;
+    response.headers.set(name,value);
   }
-  // A nonce-blinded commitment matches only the exact deployment-authorized plan.
-  // No real participant names, nonce or credentials are published in source.
-  // Ordinary RPC authentication remains unchanged; previews never write live D1.
-  const origin=request.headers.get('Origin');
-  if(url.hostname==='kcl-cloudflare.pages.dev'&&url.pathname==='/api/rpc'&&request.method==='POST'&&(!origin||origin===url.origin)&&request.headers.get('X-KCL-Correction')==='20261113-finals'){
-    let plan;try{plan=(await request.clone().json()).deploymentCorrection;}catch{}
-    if(await verifyDeploymentCorrection(plan)){
-      try{await markRequestedMocFinalParticipants(env.DB,plan.mocFinalNames);}
-      catch{console.error('MOC_FINAL_REGISTRATION_DEFERRED');}
-      try{await reverseRequestedKbcFinalOrder(env.DB,plan.kbcFirstPerformer);}
-      catch{console.error('KBC_FINAL_ORDER_DEFERRED');}
-    }
+  const allowed=response.headers.get('Access-Control-Allow-Origin');
+  if(allowed!==origin&&!(allowed&&allowed===request.headers.get('Origin')&&isTrustedRequestOrigin(request))){
+    response.headers.delete('Access-Control-Allow-Origin');
+    response.headers.delete('Access-Control-Allow-Credentials');
   }
-  if(url.hostname==='kcl-cloudflare.pages.dev'&&url.pathname==='/api/rpc'&&request.method==='POST'&&(!origin||origin===url.origin)&&request.headers.get('X-KCL-Correction')==='20261114-moc-final-result'){
-    let plan;try{plan=(await request.clone().json()).mocFinalResult;}catch{}
-    if(await verifyMocFinalResultPlan(plan)){
-      let applied=false;try{applied=await applyMocFinalResult(env.DB,plan.entries);}catch{console.error('MOC_FINAL_RESULT_DEFERRED');}
-      const original=await context.next(),response=new Response(original.body,original);
-      response.headers.set('X-KCL-MOC-Result',applied?'applied':'deferred');
-      return response;
-    }
-  }
-  const response = await context.next();
-  const nextResponse = new Response(response.body, response);
-  if (nextResponse.headers.get('Access-Control-Allow-Origin') === '*') {
-    nextResponse.headers.delete('Access-Control-Allow-Origin');
-  }
-  return nextResponse;
+  return response;
 }
 

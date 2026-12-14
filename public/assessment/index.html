@@ -15,7 +15,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#f5f5f7">
 <style>
-@import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
+@import url('/assets/kcl-font.css?v=1.3.9');
 
 :root{
   --bg:#000; --panel:#141414; --card:#1f1f1f; --card2:#282828;
@@ -11644,7 +11644,7 @@ function ensureXlsxLib_(cb) {
   if (existing) { existing.addEventListener('load', function(){ cb(!!window.XLSX); }); existing.addEventListener('error', function(){ cb(false); }); return; }
   var s = document.createElement('script');
   s.id = 'xlsx-lib-stage112';
-  s.src = '/assets/vendor/xlsx.full.min.js?v=stage112';
+  s.src = '/assets/vendor/xlsx.full.min.js?v=0.20.3';
   s.onload = function(){ cb(!!window.XLSX); };
   s.onerror = function(){ cb(false); };
   document.head.appendChild(s);

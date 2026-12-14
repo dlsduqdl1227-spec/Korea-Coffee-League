@@ -1,6 +1,6 @@
 /*
   ! Access-Control-Allow-Origin
- X-Content-Type-Options: nosniff
+  X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: no-referrer
   Strict-Transport-Security: max-age=31536000; includeSubDomains
@@ -22,20 +22,20 @@
 
 /admin/*
   Cache-Control: no-store
+  X-Robots-Tag: noindex, noarchive
 
 /account/*
   Cache-Control: no-store
+  X-Robots-Tag: noindex, noarchive
 
 /assessment/*
   Cache-Control: no-store
+  X-Robots-Tag: noindex, noarchive
   ! X-Frame-Options
   X-Frame-Options: SAMEORIGIN
   ! Content-Security-Policy
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src 'self' data: https://cdn.jsdelivr.net; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; upgrade-insecure-requests
 
-/registry/*
-  ! Content-Security-Policy
-Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src 'self' data: https://cdn.jsdelivr.net; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
 /camera/*
   Cache-Control: no-store
 
@@ -44,12 +44,15 @@ Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' h
 
 /registry/*
   Cache-Control: no-store
+  X-Robots-Tag: noindex, noarchive
 
 /security/*
   Cache-Control: no-store
+  X-Robots-Tag: noindex, noarchive
 
 /kcr-class/*
   Cache-Control: no-store
+  X-Robots-Tag: noindex, noarchive
 
 /assets/kcr-class.js
   Cache-Control: no-store
@@ -95,6 +98,9 @@ Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' h
 
 /assets/KCL_Registry_Import_Template.xlsx
   Cache-Control: no-store
+
+/assets/vendor/pretendard-variable-1.3.9.woff2
+  Cache-Control: public, max-age=31536000, immutable
 
 /assets/logos/*
   Cache-Control: public, max-age=31536000, immutable
