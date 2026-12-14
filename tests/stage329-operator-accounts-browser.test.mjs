@@ -69,7 +69,7 @@ test('mobile and desktop email accounts: one signup form, identity-confirmed app
     for(const [i,phone] of phones.entries())await api.rpc('upsertOperatorAccount',{accountType:'JUDGE',name:'심사 계정 '+(i+1),phone,access:'MOB',role:'센서리 심사위원'},api.actor);
     await api.rpc('upsertOperatorAccount',{accountType:'TEAMLEAD',name:'기존 팀장',phone:teamPhone,access:'MOB',role:'대회팀장'},api.actor);
     await api.rpc('updateCompetitionAdminSettings',{code:'MOB',isActive:true,currentRound:'예선'},api.actor);
-    await api.rpc('updateCompetitionAdminSettings',{code:'KCAC',isActive:false,debriefing:false},api.actor);
+    await api.rpc('updateCompetitionAdminSettings',{code:'KTCC',isActive:false,debriefing:false},api.actor);
     await api.rpc('setLoginSecurityCode',{code:'8329',confirmCode:'8329'},api.actor);
     for(const [i,phone] of phones.entries())if(i>0){
       await api.rpc('submitOperatorSignup',{name:'심사 계정 '+(i+1),email:'judge-'+i+'@example.test',phone,password});
@@ -176,15 +176,15 @@ test('mobile and desktop email accounts: one signup form, identity-confirmed app
     await fresh.locator('.home-role-nav a[href="/assessment/?workspace=judge"]').click();
     const chooser=fresh.locator('#pAdmin.active #admin-workspace-competition button');
     await chooser.first().waitFor();
-    assert.deepEqual((await chooser.evaluateAll(items=>items.map(item=>item.dataset.kclCode))).sort(),['IKRC','KBC','KCAC','KCR','KTCC','MOB','MOC']);
+    assert.deepEqual((await chooser.evaluateAll(items=>items.map(item=>item.dataset.kclCode))).sort(),['IKRC','KBC','KCR','KTCC','MOB','MOC']);
     assert.equal(await fresh.locator('#pSelect').isVisible(),false);
-    await fresh.goto(qa.origin+'/assessment/?competition=KCAC&workspace=judge');
-    await fresh.locator('#pAdmin.active [data-kcl-code=KCAC][aria-pressed=true]').waitFor();
-    const closed=fresh.locator('#admin-comp-list [data-workspace-competition=KCAC]:visible');
-    assert.match(await fresh.locator('.ops-current').innerText(),/커피 아트 챔피언십[\s\S]*대회 닫힘/);
+    await fresh.goto(qa.origin+'/assessment/?competition=KTCC&workspace=judge');
+    await fresh.locator('#pAdmin.active [data-kcl-code=KTCC][aria-pressed=true]').waitFor();
+    const closed=fresh.locator('#admin-comp-list [data-workspace-competition=KTCC]:visible');
+    assert.match(await fresh.locator('.ops-current').innerText(),/팀 커핑 챔피언십[\s\S]*대회 닫힘/);
     await closed.getByRole('button',{name:'평가 내역 관리',exact:true}).click();
     await fresh.locator('#pReview.active').waitFor();
-    assert.equal(await fresh.evaluate(()=>_reviewState.code),'KCAC');
+    assert.equal(await fresh.evaluate(()=>_reviewState.code),'KTCC');
     assert.deepEqual(competitionState(),beforeAssessment,'the admin workspace does not change event publication');
     for(const page of [judge,admin,team,fresh]){
       assert.deepEqual(page.qaErrors,[]);

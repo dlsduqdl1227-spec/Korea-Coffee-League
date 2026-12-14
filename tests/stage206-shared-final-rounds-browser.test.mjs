@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import {createBrowserFixture,inspectPage,selectOperationsCompetition} from './helpers/browser-fixture.mjs';
 import {createRpcFixture} from './helpers/rpc-fixture.mjs';
 
-const api=await createRpcFixture();const qa=await createBrowserFixture({apiHandler:api.handle});
+const api=await createRpcFixture();const qa=await createBrowserFixture({includePaused:true,apiHandler:api.handle});
 fs.mkdirSync('tmp/rounds-qa',{recursive:true});
 try{
   for(const width of [360,768,1440]){

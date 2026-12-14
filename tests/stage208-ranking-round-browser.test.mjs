@@ -4,7 +4,7 @@ import {createBrowserFixture,inspectPage,selectOperationsCompetition} from './he
 import {createRpcFixture} from './helpers/rpc-fixture.mjs';
 import {seedRoundRankings,competitionCodes,roundsFor} from './helpers/round-ranking-fixture.mjs';
 
-const api=await createRpcFixture();const qa=await createBrowserFixture({apiHandler:api.handle});
+const api=await createRpcFixture();const qa=await createBrowserFixture({includePaused:true,apiHandler:api.handle});
 fs.mkdirSync('tmp/ranking-round-qa',{recursive:true});
 async function waitRanking(page,code,round){
   await page.waitForFunction(({code,round})=>_ranking?.compCode===code&&_ranking.selectedRound===round&&document.getElementById('rank-summary-sub').textContent.includes('총 '),{code,round});

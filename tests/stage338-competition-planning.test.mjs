@@ -60,10 +60,10 @@ test('all seven events take the official previous-round rank, keep prior scores 
       const rank=(await api.rpc('getRanking',code,api.actor,'예선')).ranking.filter(row=>!row.disqualified);
       const plan=await call(api,'getCompetitionAdvancement',input);
       assert.equal(plan.ready,true,code+': '+plan.message);
-      assert.deepEqual(plan.candidates.map(p=>p.sourceNumber),rank.slice(0,2).map(p=>p.unit).reverse());
+      assert.deepEqual(plan.candidates.map(p=>p.sourceNumber),rank.map(p=>p.unit));
       assert.equal(plan.unrankedCount,1);assert.equal(plan.disqualifiedCount,1);
       assert.ok(plan.candidates.every(p=>p.name&&p.phone===undefined&&p.id===undefined));
-      const apply={...input,revision:plan.revision,confirmed:true};
+      const apply={...input,revision:plan.revision,confirmed:true,selectedKeys:plan.candidates.map(p=>p.key)};
       assert.equal((await call(api,'applyCompetitionAdvancement',apply)).success,false,'unranked participant requires confirmation');
       const result=await call(api,'applyCompetitionAdvancement',{...apply,confirmUnranked:true});
       assert.equal(result.success,true,code+': '+result.message);
@@ -72,7 +72,8 @@ test('all seven events take the official previous-round rank, keep prior scores 
       const column=targetRound==='본선'?'main_cup_no':'final_cup_no';
       const assigned=table(api,'participants').filter(p=>p.competition_code===code&&p[column]);
       assert.deepEqual(assigned.map(p=>p[column]).sort(),code==='KCR'?['201','202']:['1','2']);
-      if(code==='KBC')assert.deepEqual(plan.candidates.map(p=>p.schedule),[{day:'1',date:'2027-04-05'},{day:'2',date:'2027-04-06'}]);
+      if(code==='KBC')assert.deepEqual(assigned.sort((a,b)=>a.main_cup_no-b.main_cup_no).map(p=>JSON.parse(p.extra_json).roundSchedules.본선),
+        [{order:1,day:'1',date:'2027-04-05'},{order:2,day:'2',date:'2027-04-06'}]);
       assert.ok(assigned.every(row=>JSON.parse(row.extra_json).roundSchedules[targetRound].order>0));
       assert.ok(assigned.every(row=>JSON.parse(row.extra_json).roundSchedules.예선.date==='2027-04-02'));
       if(targetRound==='본선')assert.ok(assigned.every(row=>!row.final_cup_no));
@@ -98,13 +99,15 @@ test('cutoff ties, returned evaluations, existing records and concurrent changes
     await setPlan(api,'KCR',{limit:1});
     const input={competitionCode:'KCR',targetRound:'결선'};
     const preview=()=>call(api,'getCompetitionAdvancement',input);
-    assert.match((await preview()).message,/동점/);
+    const tied=await preview();
+    assert.match(tied.message,/동점/);
+    assert.match((await call(api,'applyCompetitionAdvancement',{...input,revision:tied.revision,confirmed:true,selectedKeys:[tied.candidates[0].key]})).message,/동점/);
     api.db.prepare("UPDATE scores SET review_status='반려' WHERE id=?").run(second);
     assert.match((await preview()).message,/반려/);
     api.db.prepare("UPDATE scores SET review_status='검수완료',total_score=20,payload_json=replace(payload_json,'10','20') WHERE id=?").run(second);
     const plan=await preview();assert.equal(plan.ready,true,plan.message);
     const before=table(api,'participants');
-    const apply=()=>call(api,'applyCompetitionAdvancement',{...input,revision:plan.revision,confirmed:true});
+    const apply=()=>call(api,'applyCompetitionAdvancement',{...input,revision:plan.revision,confirmed:true,selectedKeys:[plan.candidates[0].key]});
     racing=true;
     assert.equal((await apply()).stale,true);
     assert.deepEqual(table(api,'participants'),before,'same-length score edit cancels the entire write');
@@ -112,6 +115,33 @@ test('cutoff ties, returned evaluations, existing records and concurrent changes
     addPlanningScore(api,'KCR','201',30,{round:'Final'});
     assert.match((await preview()).message,/이미 시작/);
     assert.deepEqual(table(api,'participants'),before);
+  }finally{api.close();}
+});
+
+test('a checklist works without a saved quota; the server rejects missing, foreign, duplicate and stale selections',async()=>{
+  const api=await createRpcFixture();
+  try{
+    for(const code of ['KCR','MOB'])await planningPlayers(api,code);
+    const input={competitionCode:'KCR',targetRound:'결선'};
+    const view=await call(api,'getCompetitionAdvancement',input);
+    assert.equal(view.limit,0);
+    assert.deepEqual(view.candidates.map(p=>p.sourceNumber),['2','1']);
+    const key=view.candidates[1].key;
+    const apply=selectedKeys=>call(api,'applyCompetitionAdvancement',{...input,confirmed:true,confirmUnranked:true,revision:view.revision,selectedKeys});
+    const before=table(api,'participants');
+    for(const keys of [undefined,[],[key,key],[key,'not-a-candidate'],['3']]){
+      assert.equal((await apply(keys)).success,false);
+    }
+    const other=await call(api,'applyCompetitionAdvancement',{...input,competitionCode:'MOB',confirmed:true,confirmUnranked:true,revision:view.revision,selectedKeys:[key]});
+    assert.equal(other.stale,true);
+    addPlanningScore(api,'KCR','4',35);
+    assert.equal((await apply([key])).stale,true);
+    assert.deepEqual(table(api,'participants'),before);
+    const fresh=await call(api,'getCompetitionAdvancement',input);
+    const selectedKeys=[fresh.candidates.find(c=>c.sourceNumber==='1').key];
+    const result=await call(api,'applyCompetitionAdvancement',{...input,confirmed:true,selectedKeys,revision:fresh.revision});
+    assert.equal(result.success,true,result.message);
+    assert.deepEqual(table(api,'participants').filter(r=>r.final_cup_no).map(r=>[r.competition_code,r.prelim_cup_no,r.final_cup_no]),[['KCR','1','201']]);
   }finally{api.close();}
 });
 
@@ -141,8 +171,9 @@ test('a separate main round qualifies against main scores and not preliminary or
     const input={competitionCode:'MOC',targetRound:'결선'};
     const preview=await call(api,'getCompetitionAdvancement',input);
     assert.equal(preview.sourceRound,'본선');
-    assert.deepEqual(preview.candidates.map(p=>p.sourceNumber),['12','13']);
-    assert.equal((await call(api,'applyCompetitionAdvancement',{...input,revision:preview.revision,confirmed:true})).success,true);
+    assert.deepEqual(preview.candidates.map(p=>p.sourceNumber),['13','12','11']);
+    const selectedKeys=preview.candidates.slice(0,2).map(p=>p.key);
+    assert.equal((await call(api,'applyCompetitionAdvancement',{...input,revision:preview.revision,confirmed:true,selectedKeys})).success,true);
     assert.deepEqual(table(api,'participants').map(p=>[p.competition_code,p.main_cup_no,p.final_cup_no||'']),
       [['MOC','11',''],['KBC','11',''],['MOC','12','1'],['KBC','12',''],['MOC','13','2'],['KBC','13','']]);
   }finally{api.close();}

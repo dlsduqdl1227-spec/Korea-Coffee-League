@@ -2,10 +2,10 @@
 (function(){
   'use strict';
   const steps=[
-    ['planning','일정·진출','경기 날짜와 진출 인원'],
-    ['registry','명단·권한','선수 등록과 심사위원 배정'],
-    ['config','대회 설정','평가 시작 전 오픈 설정'],
-    ['run','평가·결과','점수 입력과 순위 확인']
+    ['planning','일정·진출','날짜와 진출자 선택'],
+    ['registry','명단·권한','선수 등록·심사 배정'],
+    ['config','대회 설정','평가·디브리핑 공개'],
+    ['run','평가·결과','점수 입력·순위 확인']
   ];
   function routes(code){
     const value=encodeURIComponent(code||'');

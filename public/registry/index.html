@@ -77,7 +77,8 @@ input[type="date"]::-webkit-calendar-picker-indicator{cursor:pointer;filter:inve
 <script defer src="/assets/registry-rounds.js?v=282"></script>
 <script src="/assets/kcl-phone.js?v=328"></script>
 <script defer src="/assets/registry-bulk.js?v=328"></script>
-<script defer src="/assets/admin-flow.js?v=345"></script>
+<script src="/assets/competition-catalog.js?v=346"></script>
+<script defer src="/assets/admin-flow.js?v=347"></script>
 <script defer src="/assets/registry-workspace.js?v=345"></script>
 <link rel="stylesheet" href="/assets/kcl-shell.css?v=331">
 <script defer src="/assets/kcl-page-motion.js?v=331"></script>
@@ -86,6 +87,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{cursor:pointer;filter:inve
 <link rel="stylesheet" href="/assets/competition-screen.css?v=328">
 <link rel="stylesheet" href="/assets/admin-flow.css?v=345">
 <script defer src="/assets/ikrc-final-timetable.js?v=282"></script>
+<link rel="stylesheet" href="/assets/kcl-layout.css?v=347">
 </head>
 <body class="registry-workspace">
 <header class="kcl-site-header"><div class="kcl-site-inner">
@@ -348,7 +350,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{cursor:pointer;filter:inve
 <script src="/assets/kcl-api-shim.js?v=stage335"></script>
 <script src="/assets/account-security.js?v=321"></script>
 <link rel="stylesheet" href="/assets/operator-accounts.css?v=329">
-<script src="/assets/operator-login.js?v=339"></script>
+<script src="/assets/operator-login.js?v=347"></script>
 <script>
 var actor=null, configs=[], templates={}, currentRegistryTab='players', operatorRows=[], participantRows=[], selectiveResetScores=[], participantSortMode='number-asc';
 var editingParticipantId=null, editingParticipantOriginal=null, editingOperatorId=null, editingAdminId=null;
@@ -434,7 +436,7 @@ function login(){
   rpc('adminLogin',[adminId,password,secret],function(res){if(!action.finish())return;KCLAccount.completeLogin(res).then(function(result){if(!isAdminActor(result)){msg('loginMsg','전체 관리자 권한이 필요합니다. 대회팀장은 첫 화면의 평가 메뉴에서 로그인해주세요.',true);return;}actor=result;saveAdminActor(result);document.getElementById('loginCard').classList.add('hidden');document.getElementById('main').classList.remove('hidden');loadRegistry();}).catch(function(err){msg('loginMsg',err.message||'로그인에 실패했습니다.',true);});},function(err){if(action.finish())msg('loginMsg',(err&&err.message)||'서버 연결을 확인해주세요.',true);})
 }
 function setParticipantDefaultSortForCode_(code){code=String(code||'').toUpperCase();var select=document.getElementById('participantSortMode');if(!select)return;if(code==='MOC'){select.value='schedule';participantSortMode='schedule';}else if(code==='KCR'){select.value='number-asc';participantSortMode='number-asc';}}
-function loadRegistry(){rpc('getRegistryData',['ALL',actor],function(res){if(!res.success){alert(res.message);return}var sel=document.getElementById('comp'),currentCode=sel.value||String(new URLSearchParams(location.search).get('comp')||'').toUpperCase();configs=res.configs||[];templates=res.templates||{};operatorRows=res.operators||[];sel.replaceChildren();configs.forEach(function(c){sel.add(new Option(c.code+' · '+c.name,c.code));});if(currentCode&&configs.some(function(c){return c.code===currentCode;}))sel.value=currentCode;if(!configs.length){msg('loginMsg','접근 가능한 대회가 없습니다.',true);return;}setParticipantDefaultSortForCode_(sel.value);syncOperatorRoleOptions();fillParticipantTemplate();fillOperatorTemplate();updateManualParticipantFields();updateMobSchedulePresetVisibility_();loadParticipants();renderOperatorTables();updateMainStatus();loadSelectiveResetOptions();})}
+function loadRegistry(){rpc('getRegistryData',['ALL',actor],function(res){if(!res.success){alert(res.message);return}var sel=document.getElementById('comp'),currentCode=sel.value||String(new URLSearchParams(location.search).get('comp')||'').toUpperCase();configs=(res.configs||[]).filter(KCLCompetitions.isListed);templates=res.templates||{};operatorRows=res.operators||[];sel.replaceChildren();configs.forEach(function(c){sel.add(new Option(c.code+' · '+c.name,c.code));});if(currentCode&&configs.some(function(c){return c.code===currentCode;}))sel.value=currentCode;if(!configs.length){msg('loginMsg','접근 가능한 대회가 없습니다.',true);return;}setParticipantDefaultSortForCode_(sel.value);syncOperatorRoleOptions();fillParticipantTemplate();fillOperatorTemplate();updateManualParticipantFields();updateMobSchedulePresetVisibility_();loadParticipants();renderOperatorTables();updateMainStatus();loadSelectiveResetOptions();})}
 function onCompChange(){if(typeof cancelParticipantEdit==='function')cancelParticipantEdit();if(typeof cancelOperatorEdit==='function')cancelOperatorEdit();if(typeof cancelAdminEdit==='function')cancelAdminEdit();setParticipantDefaultSortForCode_(document.getElementById('comp').value);fillParticipantTemplate();fillOperatorTemplate();updateManualParticipantFields();updateMobSchedulePresetVisibility_();loadParticipants();renderOperatorTables();updateMainStatus();loadSelectiveResetOptions();}
 function updateMainStatus(){var el=document.getElementById('mainStatus');if(!el)return;var code=(document.getElementById('comp')&&document.getElementById('comp').value)||'';el.textContent=code?('현재 선택: '+code+' · '+(PARTICIPANT_POLICY_MAP[code]||'')):'';}
 function switchRegistryTab(tab){currentRegistryTab=tab==='admins'?'admins':(tab==='operators'?'operators':'players');['players','operators','admins'].forEach(function(k){var sec=document.getElementById('tab-'+k);var btn=document.getElementById('tabbtn-'+k);if(sec){sec.classList.toggle('active',k===currentRegistryTab);sec.setAttribute('role','tabpanel');sec.setAttribute('aria-labelledby','tabbtn-'+k);}if(btn){btn.classList.toggle('active',k===currentRegistryTab);btn.setAttribute('aria-selected',k===currentRegistryTab?'true':'false');}});if(currentRegistryTab==='players')loadParticipants();else loadOperators();}

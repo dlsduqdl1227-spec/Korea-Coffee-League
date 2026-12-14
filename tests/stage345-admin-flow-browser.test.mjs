@@ -30,6 +30,8 @@ test('one competition follows the admin through all four steps without replacing
     await page.goto(qa.origin+'/admin/?competition=IKRC');
     await page.locator('#adminMain').waitFor();
     assert.equal(await page.locator('#admin-overview-competition').inputValue(),'IKRC');
+    assert.equal(await page.locator('#admin-overview-competition option').count(),6);
+    assert.equal(await page.locator('#admin-overview-competition option[value=KCAC],#site-copy-target option[value=KCAC]').count(),0);
     await layout('home');
     await page.locator('#admin-overview-competition').selectOption('KCR');
     await page.locator('#admin-overview-planning').click();
@@ -63,7 +65,8 @@ test('one competition follows the admin through all four steps without replacing
     await page.locator('#admin-tab-planning').click();
     assert.equal(await date.inputValue(),'2027-04-03');
     await page.locator('#admin-tab-run').click();
-    for(const code of ['KCR','IKRC','KCAC','MOC','MOB','KBC','KTCC']){
+    assert.equal(await page.locator('#admin-workspace-competition [data-kcl-code=KCAC]').count(),0);
+    for(const code of ['KCR','IKRC','MOC','MOB','KBC','KTCC']){
       await choose(code);
       const card=page.locator('#admin-comp-list [data-workspace-competition]:visible');
       assert.equal(await card.getAttribute('data-workspace-competition'),code);

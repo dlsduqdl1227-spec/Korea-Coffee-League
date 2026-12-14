@@ -25,55 +25,62 @@
     const body=make('div',null,'planning-body'),result=make('section',null,'planning-advancement');
     body.append(form,status,result);
     root.append(body);
-    let model=null,busy=false,dirty=false,current=null,readDates=new Map(),readRules=new Map(),target=null,preview=null,apply=null,unranked=null;
+    let model=null,busy=false,dirty=false,current=null,readDates=new Map(),readRules=new Map(),target=null,preview=null;
+    const unit=competitionCode==='KTCC'?'팀':'명';
     const request=(name,input)=>KCLAccount.rpc(name,[{competitionCode,...input},actor()]);
     function tell(message,error=false){status.textContent=message;status.dataset.error=String(error);}
     function controls(){
       for(const child of form.querySelectorAll('input,button'))child.disabled=busy||(!model&&child===save);
       if(target)target.disabled=busy||!model;
       if(preview)preview.disabled=busy||dirty||!model;
-      if(apply)apply.disabled=busy||!current?.ready||!!(unranked&&!unranked.checked);
-      if(unranked)unranked.disabled=busy;
+      if(current)current.disabled=busy||dirty;
     }
     function state(value){busy=value;root.setAttribute('aria-busy',String(value));controls();}
-    function clearPreview(){current=null;unranked=null;apply=null;const old=result.querySelector('.planning-result');if(old)old.remove();}
-    function stale(){clearPreview();dirty=true;controls();tell('수정한 내용을 저장하면 최신 순위로 진출자를 확인할 수 있습니다.');}
+    function allowDiscard(){return !current?.querySelector('.planning-candidates input:checked')||confirm('체크한 진출자 선택을 취소할까요?');}
+    function clearPreview(){
+      current?.remove();current=null;
+      if(!dirty)delete root.dataset.edited;
+      if(preview)preview.textContent='진출자 선택';
+    }
+    function stale(){dirty=true;controls();tell('수정한 내용을 저장하면 최신 순위로 진출자를 확인할 수 있습니다.');}
     function renderPlanning(){
       clearPreview();readDates=new Map();readRules=new Map();
       const dates=fieldset('경기 일정'),rules=fieldset('진출 기준');
-      dates.append(make('p','여러 날 진행할 때만 종료일을 입력하세요. 일정 저장으로 대회가 열리지는 않습니다.','planning-note'));
+      rules.append(make('p','인원을 비워두면 직접 선택합니다.','planning-note'));
+      const limits=make('div',null,'planning-fields');rules.append(limits);
+      dates.append(make('p','여러 날 진행할 때만 종료일을 입력하세요.','planning-note'));
       model.rounds.forEach((round,index)=>{
         const range=make('div',null,'planning-fields'),start=date(),end=date();
         start.value=model.plan.dates[round].start;end.value=model.plan.dates[round].end;
         range.append(label(round+' 시작일',start),label(round+' 종료일 (선택)',end));dates.append(range);
-        if(competitionCode==='KBC'&&round==='본선')dates.append(make('p','두 날짜가 다르면 경연 역순으로 1·2일차에 절반씩 배정합니다. 날짜를 하나만 입력하면 전원 1일차입니다.','planning-note'));
+        if(competitionCode==='KBC'&&round==='본선')dates.append(make('p','본선 날짜가 이틀이면 인원을 반씩 나눕니다.','planning-note'));
         readDates.set(round,{start,end});
         if(!index)return;
         const finalKbc=competitionCode==='KBC'&&round==='결선';
-        const numbers=make('div',null,'planning-fields'),limit=integer(1,finalKbc?6:400),firstNumber=integer(1,99999);
+        const limit=integer(1,finalKbc?6:400);
         const rule=model.plan.advancement[round];
-        limit.value=rule.limit||'';limit.placeholder=finalKbc?'6명':'진출 인원';
-        firstNumber.value=rule.firstNumber;firstNumber.required=true;firstNumber.readOnly=finalKbc;
-        numbers.append(label(round+' 진출 인원',limit),label(round+' 첫 배정 번호',firstNumber));
-        rules.append(make('p',model.rounds[index-1]+' 순위 → '+round,'planning-note'),numbers);
-        readRules.set(round,{limit,firstNumber});
+        limit.value=finalKbc?6:rule.limit||'';limit.placeholder='직접 선택';limit.readOnly=finalKbc;
+        limits.append(label(round+' 진출 '+(unit==='팀'?'팀 수':'인원'),limit));
+        readRules.set(round,limit);
       });
       form.replaceChildren(dates,rules,buttons);
       target=make('select');
       model.rounds.slice(1).forEach((round,index)=>{
         const option=make('option',model.rounds[index]+' → '+round);option.value=round;target.appendChild(option);
       });
-      target.onchange=function(){clearPreview();tell('선택한 회차의 진출 예정 명단을 확인할 수 있습니다.');controls();};
-      preview=btn('순위에서 진출자 확인');preview.onclick=showPreview;
+      target.onchange=function(){
+        if(!allowDiscard()){target.value=current.dataset.target;return;}
+        clearPreview();tell('');controls();
+      };
+      preview=btn('진출자 선택');preview.onclick=showPreview;
       const tools=make('div',null,'planning-preview-controls');
-      tools.append(label('배정할 회차',target),preview);
-      result.replaceChildren(make('h4','진출 명단 배정'),
-        make('p','동점이나 번호 연결 문제는 확인이 필요합니다. 기존 명단과 평가 기록은 덮어쓰지 않습니다.','planning-note'),tools);
+      tools.append(label('진출 단계',target),preview);
+      result.replaceChildren(make('h4','진출자 관리'),tools);
       controls();
     }
     async function load(){
       if(busy)return;
-      if(dirty&&!confirm('저장하지 않은 일정 변경을 취소하고 다시 불러올까요?'))return;
+      if(dirty&&!confirm('저장하지 않은 일정 변경을 취소하고 다시 불러올까요?')||!allowDiscard())return;
       state(true);tell('일정을 불러오고 있습니다.');
       try{
         const res=await request('getCompetitionPlanning',{});
@@ -84,10 +91,10 @@
     }
     form.oninput=()=>{root.dataset.edited='true';stale();};
     form.onsubmit=async event=>{
-      event.preventDefault();if(!model||busy)return;
+      event.preventDefault();if(!model||busy||!allowDiscard())return;
       const plan={dates:{},advancement:{}};
       readDates.forEach(({start,end},round)=>plan.dates[round]={start:start.value,end:end.value});
-      readRules.forEach(({limit,firstNumber},round)=>plan.advancement[round]={limit:Number(limit.value),firstNumber:Number(firstNumber.value)});
+      readRules.forEach((limit,round)=>plan.advancement[round]={...model.plan.advancement[round],limit:Number(limit.value)});
       clearPreview();state(true);tell('선택한 대회의 일정과 기준을 저장합니다.');
       const chosen=target.value;
       try{
@@ -99,45 +106,107 @@
     };
     async function showPreview(){
       if(busy||dirty)return;
-      clearPreview();state(true);tell('공식 순위와 등록 명단을 대조하는 중입니다.');
+      if(!allowDiscard())return;
+      clearPreview();state(true);tell('공식 순위와 등록 명단을 확인합니다.');
       try{
         const res=await request('getCompetitionAdvancement',{targetRound:target.value});
         if(!res.success)throw Error(res.message);
-        current=res;tell(res.message,!res.ready);
-        if(!res.candidates.length)return;
-        const block=make('div',null,'planning-result'),list=make('ol',null,'planning-candidates');
-        list.setAttribute('aria-label','진출 예정 경연 순서');
-        res.candidates.forEach(row=>{
-          const li=make('li'),detail=make('div');
-          const names=[row.name,row.affiliation].filter(Boolean).join(' · ');
-          detail.append(make('strong',names||'참가자 '+row.sourceNumber),
-            make('small',res.sourceRound+' '+row.rank+'위 · '+row.sourceNumber+'번 · '+row.score+'점'));
-          if(row.schedule?.date)detail.append(make('small',row.schedule.day+'일차 · '+row.schedule.date));
-          li.append(make('b',row.number+'번'),detail);list.appendChild(li);
-        });
-        block.append(make('h5',res.targetRound+' 진출 예정'),list);
-        if(res.disqualifiedCount)block.append(make('p','실격 '+res.disqualifiedCount+'명·팀 제외','planning-note'));
-        if(res.unrankedCount){
-          unranked=Object.assign(make('input'),{type:'checkbox'});unranked.onchange=controls;
-          const acknowledgement=label('순위에 없는 '+res.unrankedCount+'명·팀을 확인했습니다. 이번 배정에서 제외합니다.',unranked);
-          acknowledgement.className='planning-ack';block.append(acknowledgement);
-        }
-        if(res.ready){apply=btn(res.candidates.length+'명·팀 배정',true);apply.onclick=commit;block.append(apply);}
-        result.append(block);
-      }catch(error){tell(error.message||'순위를 확인하지 못했습니다. 다시 시도해주세요.',true);}
+        if(!res.candidates?.length){tell(res.message,true);return;}
+        tell('');renderSelection(res);
+        preview.textContent='명단 새로고침';
+      }catch(error){tell(error.message||'명단을 확인하지 못했습니다. 다시 시도해주세요.',true);}
       finally{state(false);}
     }
-    async function commit(){
-      const plan=current;
-      if(busy||!plan?.ready||unranked&&!unranked.checked)return;
-      if(!confirm(plan.sourceRound+' 심사를 마쳤다면 '+plan.targetRound+' 진출자 '+plan.candidates.length+'명·팀을 배정할까요? 이전 경기 점수와 코멘트는 유지됩니다.'))return;
-      const confirmUnranked=!!unranked?.checked;
-      state(true);tell('확인한 진출 명단을 배정하고 있습니다.');
-      try{
-        const res=await request('applyCompetitionAdvancement',{targetRound:plan.targetRound,revision:plan.revision,confirmed:true,confirmUnranked});
-        clearPreview();tell(res.message||'배정 결과를 확인하지 못했습니다.',!res.success);
-      }catch(error){clearPreview();tell(error.message||'연결을 확인한 뒤 명단을 다시 확인해주세요.',true);}
-      finally{state(false);}
+    function renderSelection(data){
+      const block=fieldset(data.sourceRound+' 순위 · '+data.candidates.length+unit);
+      current=block;block.className='planning-result';block.dataset.target=data.targetRound;
+      const group=make('div',null,'planning-picks'),list=make('ol',null,'planning-candidates');
+      list.setAttribute('aria-label',data.sourceRound+' 1위부터 전체 순위');
+      const count=make('strong'),only=btn('선택만 보기'),reset=btn('선택 해제');
+      const search=Object.assign(make('input'),{type:'search',placeholder:data.candidates[0].name?'이름·소속·번호 검색':'참가번호 검색'});
+      search.setAttribute('aria-label',search.placeholder);
+      const empty=make('li','표시할 대상이 없습니다.','planning-note');
+      const apply=btn(data.targetRound+' 진출 확정',true),checks=[];
+      const selected=new Set();
+      let chosenOnly=false;
+      const max=data.limit||400;
+      const items=data.candidates.map(row=>{
+        const li=make('li'),box=Object.assign(make('input'),{type:'checkbox',value:row.key});
+        const title=row.name||'참가번호 '+row.sourceNumber;
+        const pick=make('label'),detail=make('span');
+        const note=make('small',[row.affiliation,row.name?row.sourceNumber+'번':'',row.score+'점'].filter(Boolean).join(' · '));
+        detail.append(make('strong',title),note);
+        if(row.reservedDay===-1)detail.append(make('small','본선 일차 확인 필요'));
+        pick.append(box,make('b',row.rank+'위'),detail);li.append(pick);list.append(li);
+        box.onchange=()=>{if(box.checked)selected.add(row.key);else selected.delete(row.key);update();};
+        return {li,box,row,match:[title,row.affiliation,row.sourceNumber].join(' ').toLowerCase()};
+      });
+      list.append(empty);
+      function update(){
+        if(selected.size)root.dataset.edited='true';else if(!dirty)delete root.dataset.edited;
+        let visible=0;
+        const query=search.value.trim().toLowerCase();
+        for(const {li,box,row,match} of items){
+          box.checked=selected.has(row.key);
+          box.disabled=row.reservedDay===-1||(!box.checked&&selected.size>=max);
+          li.hidden=(chosenOnly&&!box.checked)||!match.includes(query);
+          if(!li.hidden)visible++;
+        }
+        empty.hidden=visible!==0;
+        reset.disabled=!selected.size;
+        only.setAttribute('aria-pressed',String(chosenOnly));
+        only.textContent=chosenOnly?'전체 보기':'선택만 보기';
+        count.textContent=selected.size+(data.limit?' / '+max:'')+unit+' 선택';
+        apply.disabled=!data.ready||!selected.size||!!data.limit&&selected.size!==max||checks.some(c=>!c.checked);
+      }
+      function acknowledge(text){
+        const box=Object.assign(make('input'),{type:'checkbox'});
+        box.onchange=update;checks.push(box);
+        const field=label(text,box);field.className='planning-ack';block.append(field);
+      }
+      function showAll(){chosenOnly=false;search.value='';update();}
+      search.oninput=update;
+      only.onclick=()=>{chosenOnly=!chosenOnly;search.value='';update();};
+      reset.onclick=()=>{selected.clear();showAll();};
+      if(data.ready&&data.limit&&!data.cutoffTie){
+        const top=btn('상위 '+max+unit+' 선택');
+        top.onclick=()=>{
+          selected.clear();
+          items.slice(0,max).forEach(({row})=>{if(row.reservedDay!==-1)selected.add(row.key);});
+          showAll();
+        };
+        group.append(top);
+      }
+      group.append(only,reset);
+      count.setAttribute('aria-live','polite');
+      if(!data.ready||data.cutoffTie)block.append(make('p',data.message,'planning-note'));
+      else if(data.limit)block.append(make('p',data.limit+unit+'을 선택하세요. 교체하려면 먼저 체크를 해제하세요.','planning-note'));
+      if(data.disqualifiedCount)block.append(make('p','실격 '+data.disqualifiedCount+unit+' 제외','planning-note'));
+      if(data.unrankedCount)acknowledge('순위에 없는 '+data.unrankedCount+unit+'을 확인했습니다. 이번 배정에서 제외합니다.');
+      if(data.cutoffTie)acknowledge('진출 기준에 동점이 있어 판정 결과와 대조했습니다.');
+      const footer=make('div',null,'planning-submit');
+      footer.append(count,apply);
+      const feedback=make('p',null,'planning-status');feedback.setAttribute('role','alert');
+      block.append(make('p','선택한 명단은 순위 역순으로 자동 배정됩니다.','planning-note'),search,group,list,footer,feedback);
+      result.append(block);update();
+      apply.onclick=async()=>{
+        if(busy||dirty||!data.ready||apply.disabled||current!==block)return;
+        const picks=data.candidates.filter(row=>selected.has(row.key)).reverse();
+        const names=picks.map((row,i)=>{
+          const day=row.reservedDay||(data.days.length===1||i<Math.ceil(picks.length/2)?1:2);
+          return (data.days.length?day+'일차 · ':'')+(row.name||'참가번호 '+row.sourceNumber);
+        });
+        const summary=names.length<=12?names.join('\n'):names.slice(0,5).join(', ')+' 외 '+(names.length-5)+unit;
+        if(!confirm(competitionCode+' · '+data.sourceRound+' → '+data.targetRound+' '+picks.length+unit+'을 확정할까요?\n\n'+summary+'\n\n이전 경기 점수는 이월되지 않습니다.'))return;
+        state(true);feedback.textContent='진출 명단을 저장합니다.';
+        try{
+          const res=await request('applyCompetitionAdvancement',{targetRound:data.targetRound,revision:data.revision,
+            selectedKeys:[...selected],confirmed:true,confirmUnranked:!!data.unrankedCount,confirmTie:!!data.cutoffTie});
+          if(res.success||res.stale){clearPreview();tell(res.message,!res.success);}
+          else feedback.textContent=res.message||'진출 명단을 저장하지 못했습니다.';
+        }catch{feedback.textContent='연결 상태를 확인하고 명단을 다시 확인해주세요.';}
+        finally{state(false);}
+      };
     }
     reload.onclick=load;
     root.loadCompetitionPlanning=()=>{if(!model&&!busy)load();};

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createRpcFixture} from './helpers/rpc-fixture.mjs';
 import {createBrowserFixture,inspectPage} from './helpers/browser-fixture.mjs';
-const api=await createRpcFixture(),qa=await createBrowserFixture({apiHandler:api.handle});
+const api=await createRpcFixture(),qa=await createBrowserFixture({includePaused:true,apiHandler:api.handle});
 fs.mkdirSync('tmp/stage277-qa',{recursive:true});
 const codes=['KBC','MOC','MOB','KTCC','IKRC','KCAC','KCR'];
 const snapshot=()=>JSON.stringify(['participants','operators','scores','competitions'].map(t=>api.db.prepare('SELECT * FROM '+t).all()));

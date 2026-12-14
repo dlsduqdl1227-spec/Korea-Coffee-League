@@ -33,7 +33,7 @@
    link('비밀번호 찾기','reset');
    mountPoint.append(form,message,links);
    legacy.before(mountPoint);
-   if(options.hint)options.hint.textContent=team?'담당 대회 팀장 계정으로 로그인하세요.':'이메일 아이디와 비밀번호를 입력하세요.';
+   if(options.hint)options.hint.textContent=scope==='admin'?'관리자 전용':team?'담당 대회 팀장 전용':'심사위원·팀장 전용';
    form.onsubmit=async event=>{
      event.preventDefault();
      if(submit.disabled)return;

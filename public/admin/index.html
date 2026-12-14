@@ -17,11 +17,12 @@
 <script defer src="/assets/kcl-page-motion.js?v=331"></script>
 <link rel="stylesheet" href="/assets/operator-accounts.css?v=329">
 <link rel="stylesheet" href="/assets/admin-overview.css?v=345">
-<script defer src="/assets/admin-flow.js?v=345"></script>
+<script defer src="/assets/admin-flow.js?v=347"></script>
 <link rel="stylesheet" href="/assets/judge-screen-preview.css?v=335">
-<script defer src="/assets/competition-catalog.js?v=338"></script>
-<script defer src="/assets/site-appearance-admin.js?v=345"></script>
+<script defer src="/assets/competition-catalog.js?v=346"></script>
+<script defer src="/assets/site-appearance-admin.js?v=346"></script>
 <script defer src="/assets/judge-screen-preview.js?v=345"></script>
+<link rel="stylesheet" href="/assets/kcl-layout.css?v=347">
 </head>
 <body class="admin-home-workspace kcl-shell-page kcl-admin-page">
 <header class="kcl-site-header"><div class="kcl-site-inner">
@@ -56,12 +57,12 @@
         </div>
         <nav class="kcl-admin-cards" aria-label="대회 운영 순서"></nav>
         <nav class="kcl-admin-tools" aria-label="대회 보조 도구">
-          <a id="admin-overview-debrief" class="kcl-inline-link" href="/debriefing/?from=admin&amp;preview=1">선수 디브리핑 미리보기</a>
+          <a id="admin-overview-debrief" class="kcl-inline-link" href="/debriefing/?from=admin&amp;preview=1">디브리핑 미리보기</a>
           <a class="kcl-inline-link" id="admin-overview-kcr-class" href="/kcr-class/?view=questions" hidden>KCR 시험 문제</a>
         </nav>
         <details id="judge-screen-preview" class="kcl-admin-details" hidden>
-          <summary>역할별 심사 화면 미리보기</summary>
-          <p class="kcl-ops-help">시스템 관리자 전용 · 샘플 화면입니다. 실제 명단이나 평가 데이터를 불러오지 않으며, 입력은 저장되지 않습니다.</p>
+          <summary>심사 화면 미리보기</summary>
+          <p class="kcl-ops-help">예시 화면입니다. 입력은 저장되지 않습니다.</p>
           <div class="judge-preview-controls">
             <label>라운드<select id="judge-preview-round"></select></label>
             <label>심사 역할<select id="judge-preview-role"></select></label>
@@ -133,7 +134,7 @@
 </main>
 <script src="/assets/kcl-api-shim.js?v=stage335"></script>
 <script src="/assets/account-security.js?v=321"></script>
-<script src="/assets/operator-login.js?v=339"></script>
+<script src="/assets/operator-login.js?v=347"></script>
 <script>
 function msg(text, type){var el=document.getElementById('msg');el.textContent=text||'';el.className='msg'+(type==='err'?' err':(type==='ok'?' ok':''));}
 function saveActor(actor){try{localStorage.setItem('kclAdminActor', JSON.stringify(actor));if(actor.judgeToken)localStorage.setItem('kclAssessmentSession',JSON.stringify({judgeToken:actor.judgeToken}));}catch(e){}}

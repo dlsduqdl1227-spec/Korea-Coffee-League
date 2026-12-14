@@ -2030,11 +2030,11 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <script src="/assets/kcl-api-shim.js?v=stage335"></script>
 <link rel="stylesheet" href="/assets/judge-screen-preview.css?v=335">
 <script src="/assets/kcl-phone.js?v=328"></script>
-<script src="/assets/competition-catalog.js?v=338"></script>
+<script src="/assets/competition-catalog.js?v=346"></script>
 <script src="/assets/site-copy.js?v=338"></script>
 <script src="/assets/account-security.js?v=321"></script>
 <link rel="stylesheet" href="/assets/operator-accounts.css?v=329">
-<script src="/assets/operator-login.js?v=339"></script>
+<script src="/assets/operator-login.js?v=347"></script>
 <script src="/assets/all-competition-backup.js?v=319"></script>
 <script src="/assets/final-evaluation-workflow.js?v=322"></script>
 <script defer src="/assets/ikrc-score-history.js?v=293"></script>
@@ -2042,7 +2042,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <script defer src="/assets/kcl-ui.js?v=331"></script>
 <link rel="stylesheet" href="/assets/admin-workspace.css?v=277">
 <link rel="stylesheet" href="/assets/admin-appearance.css?v=327">
-<script defer src="/assets/admin-flow.js?v=345"></script>
+<script defer src="/assets/admin-flow.js?v=347"></script>
 <script defer src="/assets/operations-workspace.js?v=345"></script>
 <link rel="stylesheet" href="/assets/kcr-viewport.css?v=228">
 <script defer src="/assets/kcr-viewport.js?v=228"></script>
@@ -2054,8 +2054,8 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <link rel="stylesheet" href="/assets/multi-cup-navigation.css?v=253">
 <link rel="stylesheet" href="/assets/operational-health.css?v=278">
 <link rel="stylesheet" href="/assets/evaluation-attribute-layout.css?v=20261214">
-<link rel="stylesheet" href="/assets/competition-planning.css?v=338">
-<script src="/assets/competition-planning.js?v=345"></script>
+<link rel="stylesheet" href="/assets/competition-planning.css?v=346">
+<script src="/assets/competition-planning.js?v=346"></script>
 <script src="/assets/evaluation-navigation.js?v=328"></script>
 <link rel="stylesheet" href="/assets/mobile-score-flow.css?v=335">
 <script src="/assets/mobile-score-flow.js?v=337"></script>
@@ -2071,8 +2071,9 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <link rel="stylesheet" href="/assets/competition-portal.css?v=20261214-2">
 <link rel="stylesheet" href="/assets/ikrc-final-timetable.css?v=282">
 <link rel="stylesheet" href="/assets/competition-screen.css?v=328">
-<link rel="stylesheet" href="/assets/admin-flow.css?v=345">
+<link rel="stylesheet" href="/assets/admin-flow.css?v=346">
 <script defer src="/assets/ikrc-final-timetable.js?v=282"></script>
+<link rel="stylesheet" href="/assets/kcl-layout.css?v=347">
 </head>
 <body>
 
@@ -2131,7 +2132,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <div id="pLogin" class="panel kcl-entry-panel active">
   <h2 id="judge-entry-title">대회 평가 로그인</h2>
   <p id="judge-entry-help" style="text-align:center;color:var(--muted);margin-bottom:24px;font-size:13px;line-height:1.6">
-    심사위원·팀장 전용입니다. 로그인하면 배정된 대회만 표시됩니다.
+    심사위원·팀장 전용
   </p>
   <form id="judge-legacy-login" onsubmit="event.preventDefault();doLogin()" hidden>
     <div class="kcl-login-field"><label class="kcl-field-label" for="inp-name">이름</label><input type="text" id="inp-name" placeholder="등록된 이름" autocomplete="name"></div>
@@ -6032,7 +6033,7 @@ function debriefPublicationLabel_(cfg) {
 function debriefPublicationControlHtml_(cfg,prefix) {
   var code=String(cfg.code||'').toUpperCase(),phases=debriefPublicationPhasesForConfig_(cfg);
   var prelim=phases.length===1&&phases[0]==='예선';
-  return '<label class="round-mode-control"><span>공개할 디브리핑 단계</span><select id="'+prefix+'-debrief-phase-'+code+'" aria-label="'+code+' 공개할 디브리핑 단계"><option value="본결선"'+(!prelim?' selected':'')+'>본·결선만 공개</option><option value="예선"'+(prelim?' selected':'')+'>예선만 공개</option></select><small>선수에게는 선택한 단계만 표시됩니다. 다른 단계의 기록은 삭제되지 않습니다.</small></label>';
+  return '<label class="round-mode-control"><span>공개 단계</span><select id="'+prefix+'-debrief-phase-'+code+'" aria-label="'+code+' 공개할 디브리핑 단계"><option value="본결선"'+(!prelim?' selected':'')+'>본·결선만 공개</option><option value="예선"'+(prelim?' selected':'')+'>예선만 공개</option></select><small>다른 단계의 기록은 유지됩니다.</small></label>';
 }
 function readDebriefPublicationPhases_(cfg,prefix) {
   var select=document.getElementById(prefix+'-debrief-phase-'+String(cfg.code||'').toUpperCase());
@@ -6548,7 +6549,7 @@ function loadAdminPanel(authorityRefreshed,savedCode) {
       return;
     }
     // Keep other forms and their config objects together while an edit is in progress.
-    var fresh=res.configs||[],prior=_adminConsole.configs||[];
+    var fresh=(res.configs||[]).filter(KCLCompetitions.isListed),prior=_adminConsole.configs||[];
     var single=savedCode&&fresh.length===prior.length&&fresh.every(c=>prior.some(p=>p.code===c.code));
     _configs=single?prior.map(c=>c.code===savedCode?fresh.find(item=>item.code===savedCode):c):fresh;
     _adminConsole = { configs:_configs };
@@ -6630,7 +6631,7 @@ function loadTeamPanel() {
       _configs = res.configs || [];
       wrap.innerHTML = '';
       var activeConfigs = filterConfigsByAccessAll_(_configs).filter(function(cfg){
-        return isTeamLeaderForCode_(cfg.code)&&(!scoped||cfg.code===requestedCode);
+        return KCLCompetitions.isListed(cfg)&&isTeamLeaderForCode_(cfg.code)&&(!scoped||cfg.code===requestedCode);
       });
       if (activeConfigs.length === 0) {
         wrap.innerHTML = '<p style="color:var(--muted);text-align:center;padding:20px;font-size:14px">담당 대회가 없습니다.<br>운영탭의 담당대회 열을 확인해주세요.</p>';
@@ -6664,7 +6665,6 @@ function loadTeamPanel() {
               '<div class="admin-comp-round">현재 라운드: ' + escHtml(competitionRoundLabel_(c.code, c.currentRound, c.optionSettings)) + '</div>' +
               '<div style="margin-top:6px">' + compTeamBadgeHtml(c.code) + '<span class="role-mode-badge">' + (c.isActive ? '대회 오픈' : '대회 닫힘') + '</span><span class="role-mode-badge">' + (c.debriefing ? debriefPublicationLabel_(c)+' 공개' : '디브리핑 비공개') + '</span></div>' +
             '</div></div>' +
-            '<div class="review-edit-help" style="margin:10px 0">담당 팀장은 이 대회의 진행 라운드와 공개 상태를 직접 저장할 수 있습니다.</div>' +
             '<div class="admin-form-grid" style="margin-bottom:10px">' +
               competitionRoundControlHtml_('team-cfg', c.code, c.currentRound || '', c.optionSettings) +
               debriefPublicationControlHtml_(c,'team-cfg') +
@@ -6766,7 +6766,7 @@ function loadSelectPanel() {
 function renderCompList() {
   var wrap = document.getElementById('comp-list');
   wrap.innerHTML = '';
-  var active = filterConfigsByAccess(_configs);
+  var active = filterConfigsByAccess(_configs).filter(KCLCompetitions.isListed);
   var requestedCode = requestedCompetitionCode_();
   var scoped=requestedAssessmentWorkspace_()==='judge'&&!!(window.KCLCompetitions&&KCLCompetitions.get(requestedCode));
   if(scoped)active=active.filter(function(c){return String(c.code).toUpperCase()===requestedCode;});
@@ -20869,7 +20869,7 @@ if(window.KCLRolePreviewFrame){
       var legacy=judgeLegacyLogin.closest('.kcl-legacy-login')||judgeLegacyLogin;
       legacy.hidden=true;
       document.getElementById('judge-entry-title').textContent='관리자 로그인';
-      document.getElementById('judge-entry-help').textContent='관리자 이메일 아이디와 비밀번호를 입력하세요.';
+      document.getElementById('judge-entry-help').textContent='관리자 전용';
       var link=document.createElement('a');link.href='/admin/';link.className='kcl-inline-link';link.textContent='운영센터로 이동';legacy.after(link);
     });
   }else KCLOperatorLogin.mount(judgeLegacyLogin,{

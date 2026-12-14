@@ -61,6 +61,11 @@ export async function createBrowserFixture(options = {}) {
     }
     const mime = {'.html':'text/html; charset=utf-8','.js':'application/javascript','.css':'text/css','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.svg':'image/svg+xml','.webmanifest':'application/manifest+json','.xlsx':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'};
     res.writeHead(200, {'content-type':mime[path.extname(file)] || 'application/octet-stream',...staticHeaders(pathname)});
+    // Exercise the archived competition's real forms in all-event regression suites.
+    // Normal fixtures, including the live menu checks, use the unmodified catalog.
+    if(options.includePaused && pathname==='/assets/competition-catalog.js'){
+      res.end(fs.readFileSync(file,'utf8').replaceAll('paused:true','paused:false'));return;
+    }
     res.end(fs.readFileSync(file));
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));

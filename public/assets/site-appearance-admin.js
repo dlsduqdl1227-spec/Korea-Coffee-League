@@ -3,14 +3,14 @@
   const by=id=>document.getElementById(id),panel=by('admin-site-appearance');
   if(!panel||!window.KCLCompetitions)return;
   const ops=by('admin-overview-competition'),scope=by('site-copy-target');
-  for(const competition of KCLCompetitions.all){
+  for(const competition of KCLCompetitions.all.filter(KCLCompetitions.isListed)){
     const label=competition.code+' · '+competition.label;
     ops.add(new Option(label,competition.code));
     scope.add(new Option(label,competition.code));
   }
   const setCompetition=KCLAdminFlow.mount(document.querySelector('#adminMain .kcl-admin-cards'),'overview');
   const requested=KCLCompetitions.get(new URLSearchParams(location.search).get('competition'));
-  if(requested)ops.value=requested.code;
+  if(requested&&KCLCompetitions.isListed(requested))ops.value=requested.code;
   ops.parentElement.hidden=false;
   function updateDestinations(){
     const code=ops.value;

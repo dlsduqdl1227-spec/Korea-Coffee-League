@@ -164,8 +164,8 @@ try{
  assert.equal(await ops.locator('#admin-kcr-class-link').isVisible(),false);
  await ops.locator('#admin-workspace-competition [data-kcl-code=KCR]').click();
  assert.equal(await ops.locator('#admin-kcr-class-link').isVisible(),true);
- await ops.locator('#admin-workspace-competition [data-kcl-code=KCAC]').click();
- assert.equal(await ops.locator('#admin-comp-list [data-workspace-competition=KCAC]').isVisible(),true);
+ assert.equal(await ops.locator('#admin-workspace-competition [data-kcl-code=KCAC]').count(),0);
+ assert.equal(await registry.locator('#comp option[value=KCAC]').count(),0);
  await ops.locator('#admin-workspace-competition [data-kcl-code=MOB]').click();
  assert.equal(await ops.locator('#admin-kcr-class-link').isVisible(),false);
  assert.deepEqual(await ops.locator('#admin-comp-list [data-workspace-competition]:visible').evaluateAll(ns=>ns.map(n=>n.dataset.workspaceCompetition)),['MOB']);

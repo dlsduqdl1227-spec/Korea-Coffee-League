@@ -653,7 +653,7 @@ html,body{min-height:100%!important;overflow-y:auto!important;overscroll-behavio
 <script src="/assets/debrief-summary.js?v=314"></script>
 <script src="/assets/kcl-api-shim.js?v=stage335"></script>
 <script src="/assets/kcl-phone.js?v=328"></script>
-<script src="/assets/competition-catalog.js?v=338"></script>
+<script src="/assets/competition-catalog.js?v=346"></script>
 <link rel="stylesheet" href="/assets/kcl-ui.css?v=213">
 <script defer src="/assets/kcl-ui.js?v=331"></script>
 <link rel="stylesheet" href="/assets/touch-controls.css?v=252">
@@ -664,6 +664,7 @@ html,body{min-height:100%!important;overflow-y:auto!important;overscroll-behavio
 <link rel="stylesheet" href="/assets/competition-portal.css?v=338">
 <link rel="stylesheet" href="/assets/debrief-layout.css?v=306">
 <link rel="stylesheet" href="/assets/competition-screen.css?v=328">
+<link rel="stylesheet" href="/assets/kcl-layout.css?v=347">
 </head>
 <body>
 
@@ -677,7 +678,7 @@ html,body{min-height:100%!important;overflow-y:auto!important;overscroll-behavio
   <a id="debrief-entry-context" class="kcl-entry-context" href="/" hidden></a>
   <h2>선수 디브리핑</h2>
   <div id="debrief-logo" class="hero-logo-wrap"></div>
-  <p class="subtitle">운영 계정 없이 이름과 연락처를 확인하고, 문자 인증 후 결과를 봅니다.</p>
+  <p class="subtitle">휴대폰 인증 후 결과를 확인하세요.</p>
   <div id="debrief-comp-field" hidden>
     <label class="section-label" for="sel-comp">대회 선택</label>
     <select id="sel-comp">
@@ -699,7 +700,7 @@ html,body{min-height:100%!important;overflow-y:auto!important;overscroll-behavio
   </div>
   <div id="admin-preview-box" class="admin-preview-box">
     <div class="admin-preview-title">전체 대회 디브리핑 미리보기</div>
-    <div class="admin-preview-help">선수 공개 화면과 동일한 서버 결과를 연락처 인증 없이 확인합니다. 원본 데이터는 변경되지 않습니다.</div>
+    <div class="admin-preview-help">선수에게 보이는 화면입니다. 기록은 변경되지 않습니다.</div>
     <div class="section-label">미리볼 선수·팀</div>
     <select id="admin-preview-unit" disabled><option value="">대회를 먼저 선택해주세요</option></select>
     <button class="btn" id="admin-preview-open" type="button" onclick="openAdminDebriefPreview_()" disabled>선수 화면 미리보기</button>
@@ -918,10 +919,10 @@ function setAdminPreviewMode_(active) {
   var subtitle = document.querySelector('#pStep1 .subtitle');
   if (publicFields) publicFields.style.display = active ? 'none' : '';
   if (previewBox) previewBox.classList.toggle('active', !!active);
-  if (subtitle) subtitle.textContent = active ? (isFullAdminActor_(_adminPreviewActor) ? '전체 대회 디브리핑 미리보기' : '담당 대회 디브리핑 미리보기') : '운영 계정 없이 이름과 연락처를 확인하고, 문자 인증 후 결과를 봅니다.';
+  if (subtitle) subtitle.textContent = active ? (isFullAdminActor_(_adminPreviewActor) ? '전체 대회 디브리핑 미리보기' : '담당 대회 디브리핑 미리보기') : '휴대폰 인증 후 결과를 확인하세요.';
 }
 function populateDebriefCompetitions_(configs, includeClosed) {
-  _configs = (configs || []).filter(function(config){return !includeClosed||!_adminPreviewAllowedCodes||_adminPreviewAllowedCodes.indexOf(config.code)>=0;});
+  _configs = (configs || []).filter(KCLCompetitions.isListed).filter(function(config){return !includeClosed||!_adminPreviewAllowedCodes||_adminPreviewAllowedCodes.indexOf(config.code)>=0;});
   var scoped=includeClosed?null:publicDebriefCompetition_();
   if(scoped)_configs=_configs.filter(function(config){return config.code===scoped.code;});
   var sel = document.getElementById('sel-comp');

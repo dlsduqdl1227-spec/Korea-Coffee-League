@@ -43,6 +43,7 @@
   }
   #pAdmin :is(.ops-header,.ops-group-title,.workspace-common-settings) :is(a,button):hover{text-decoration:underline}
   #pAdmin .ops-context h2{margin:14px 0 12px;font-size:clamp(23px,3vw,28px);line-height:1.3;text-align:left;letter-spacing:-.04em}
+  .kcl-competition-switch:has(>button:nth-child(6):last-child){grid-template-columns:repeat(6,minmax(0,1fr))}
   #admin-workspace-competition button{border-width:1px;min-height:44px;padding:8px 2px;font:inherit}
   #admin-workspace-competition button[aria-pressed=true]{background:var(--kcl-shell-action);border-color:transparent}
   #admin-workspace-competition button[aria-pressed=true] :is(strong,small){color:white}
@@ -111,6 +112,7 @@
   #pAdmin .competition-planning label{font-size:14px}
   #pAdmin .planning-actions button{font-size:15px}
   @media(max-width:760px){
+    .kcl-competition-switch:has(>button:nth-child(6):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}
     .registry-workspace #registry-context:not(:has(.registry-extra[open])){grid-template-columns:minmax(0,1fr) auto;align-items:end}
     .registry-workspace #registry-context .registry-extra[open] .workspace-utilities{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
     #pAdmin.panel.active>.admin-console-inner{width:calc(100% - 24px)}

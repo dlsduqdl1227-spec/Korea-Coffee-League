@@ -18,10 +18,29 @@
 .planning-actions button,.planning-preview-controls button,.planning-result button{width:auto;margin:0;min-height:44px;overflow-wrap:anywhere}
 .planning-advancement{border-top:1px solid var(--border);padding-top:14px;margin-top:10px}
 .planning-preview-controls button{width:100%}
-.planning-result{border:1px solid var(--border);border-radius:10px;padding:10px;margin-top:12px}
-.planning-candidates{list-style:none;padding:0;margin:8px 0;max-height:340px;overflow:auto}
-.planning-candidates li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center;padding:8px;border-bottom:1px solid var(--border);overflow-wrap:anywhere}
+.competition-planning fieldset.planning-result{min-inline-size:0;margin:12px 0 0}
+.planning-candidates{list-style:none;padding:0;margin:8px 0;border-radius:12px;border:1px solid var(--kcl-shell-line,var(--border))}
+.planning-candidates li{scroll-margin-block:130px 82px}
+.planning-candidates li+li{border-top:1px solid var(--kcl-shell-line,var(--border))}
+.planning-candidates li[hidden]{display:none!important}
+.planning-candidates label{display:grid;grid-template-columns:24px auto minmax(0,1fr);gap:10px;align-items:center;min-height:58px;margin:0;padding:9px 12px;overflow-wrap:anywhere;cursor:pointer;font-size:16px}
+.planning-candidates b{font-size:14px;min-width:3ch;text-align:center;font-variant-numeric:tabular-nums}
+.planning-candidates label:has(:checked){background:var(--kcl-shell-tint,#ededf2);color:var(--kcl-shell-ink,#202024)}
+.planning-candidates input[type=checkbox],.planning-ack input[type=checkbox]{width:22px;height:22px;min-height:22px;margin:0;accent-color:var(--kcl-shell-action,#202024);cursor:pointer}
+.planning-picks,.planning-submit{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}
+.planning-picks button{flex:1 1 auto;font-size:14px;padding:8px;line-height:1.4}
+.planning-picks button[aria-pressed=true]{background:var(--kcl-shell-action,#202024);color:#fff}
+.planning-submit{justify-content:space-between;font-size:16px}
+.planning-submit,.planning-picks{background:var(--kcl-shell-paper,#fff);padding:6px 0}
+@media(min-height:580px){
+  .planning-submit,.planning-picks{position:sticky;z-index:2}
+  .planning-submit{bottom:0;padding-bottom:max(6px,env(safe-area-inset-bottom));border-top:1px solid var(--kcl-shell-line,var(--border))}
+  #pAdmin .planning-picks{top:58px}
+}
+.planning-submit button{font-size:16px;padding-inline:14px}
+.planning-result [role=alert]:empty{display:none}
+.planning-result [role=alert]{font-weight:650}
 .planning-candidates small{display:block}
 .competition-planning .planning-ack{display:flex;flex-direction:row-reverse;justify-content:flex-end;align-items:center;gap:8px;margin:12px 0}
-.planning-ack input{width:20px;height:20px;flex:0 0 20px;margin:0}
+.planning-ack input{flex:0 0 22px}
 @media(max-width:420px){.planning-preview-controls{grid-template-columns:1fr}.planning-actions button{flex:1 1 auto}}

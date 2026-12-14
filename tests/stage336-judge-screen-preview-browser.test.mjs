@@ -4,7 +4,7 @@ import {createRpcFixture} from './helpers/rpc-fixture.mjs';
 import {createBrowserFixture} from './helpers/browser-fixture.mjs';
 
 test('system administrator can compare isolated sensory, technical and head previews without sending scores',async()=>{
-  const api=await createRpcFixture(),qa=await createBrowserFixture({apiHandler:api.handle,pagesHeaders:true});
+  const api=await createRpcFixture(),qa=await createBrowserFixture({includePaused:true,apiHandler:api.handle,pagesHeaders:true});
   try{
     const outside={name:'합성 일반 관리자',phone:'01090003366'};
     await api.rpc('upsertOperatorAccount',{...outside,accountType:'ADMIN',role:'관리자',access:'ALL'},api.actor);
