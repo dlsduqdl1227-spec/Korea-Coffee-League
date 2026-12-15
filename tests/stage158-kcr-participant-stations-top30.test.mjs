@@ -70,7 +70,8 @@ assert.ok(normalized.every(item => item.numberMode === "participant"));
 
 const rowHtml = functionSource(assessment, "ikrcStationConfigRowHtml_");
 assert.match(rowHtml, /code === 'KCR' \? ''/);
-assert.match(rowHtml, /참가자 시작번호/);
+assert.match(rowHtml, /시작 번호/);
+assert.match(rowHtml, /끝 번호/);
 assert.match(rowHtml, /useForCalibration/);
 assert.match(rowHtml, /useForCompetition/);
 assert.match(functionSource(assessment, "ikrcRenumberStationConfigRows_"), /'스테이션 ' \+ \(index \+ 1\)/);

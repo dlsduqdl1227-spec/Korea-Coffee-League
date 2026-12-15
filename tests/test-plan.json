@@ -164,6 +164,8 @@
     "tests/stage333-site-appearance.test.mjs",
     "tests/stage337-http-security.test.mjs",
     "tests/stage338-competition-planning.test.mjs",
+    "tests/stage349-evaluation-schedule.test.mjs",
+    "tests/stage350-ikrc-individual-cups.test.mjs",
     "tests/stage352-operator-recovery.test.mjs",
     "tests/stage354-station-editor-scope.test.mjs"
   ],
@@ -320,6 +322,8 @@
     "tests/stage329-operator-accounts.test.mjs",
     "tests/stage333-site-appearance.test.mjs",
     "tests/stage337-http-security.test.mjs",
-    "tests/stage338-competition-planning.test.mjs"
+    "tests/stage338-competition-planning.test.mjs",
+    "tests/stage349-evaluation-schedule.test.mjs",
+    "tests/stage350-ikrc-individual-cups.test.mjs"
   ]
 }

@@ -89,3 +89,78 @@ test('planning tab stores dates and safely assigns the confirmed shortlist at mo
     assert.deepEqual(team.qaErrors,[]);assert.deepEqual(team.qaMissing,[]);
   }finally{await qa.close();api.close();}
 });
+
+test('saving today in the schedule opens MOB without a second setting or a separate preliminary date',async()=>{
+  const api=await createRpcFixture(),qa=await createBrowserFixture({apiHandler:api.handle,pagesHeaders:true});
+  try{
+    await api.rpc('updateCompetitionAdminSettings',{code:'MOB',currentRound:'결선',isActive:false},api.actor);
+    const page=await qa.page(320,820,{hasTouch:true,reducedMotion:'reduce'});
+    await page.addInitScript(token=>localStorage.setItem('kclAssessmentSession',JSON.stringify({judgeToken:token})),api.actor.judgeToken);
+    await page.goto(qa.origin+'/assessment/?workspace=judge');
+    await selectOperationsCompetition(page,'MOB','config');
+    const settings=page.locator('#admin-config-card-MOB');
+    assert.equal(await settings.getByLabel('대회 오픈',{exact:true}).count(),0);
+    await settings.getByRole('button',{name:'일정·진출',exact:true}).click();
+    const card=page.locator('#admin-section-planning [data-planning-code=MOB]');
+    const date=card.getByLabel('예선 시작일',{exact:true});await date.waitFor();
+    assert.equal(await card.getByText('예선 평가일',{exact:true}).count(),0);
+    const today=new Date(Date.now()+9*60*60*1000).toISOString().slice(0,10);
+    await date.fill(today);
+    assert.equal(await card.getByLabel('일정에 맞춰 평가 자동 오픈',{exact:true}).isChecked(),true);
+    assert.equal(await card.getByLabel('평가 구분',{exact:true}).isVisible(),false);
+    const save=card.getByRole('button',{name:'일정·진출 기준 저장',exact:true});await save.click();
+    await card.getByText('예선 평가 중',{exact:true}).waitFor();
+    await page.waitForFunction(()=>_adminConsole.configs.find(c=>c.code==='MOB')?.currentRound==='예선'&&_adminConsole.configs.find(c=>c.code==='MOB')?.isActive);
+    for(const width of [320,768,1440]){
+      await page.setViewportSize({width,height:820});
+      const layout=await inspectPage(page);assert.equal(layout.pageOverflow,false);assert.deepEqual(layout.overflow,[]);
+    }
+    assert.deepEqual(page.qaErrors,[]);assert.deepEqual(page.qaMissing,[]);
+  }finally{await qa.close();api.close();}
+});
+
+test('scheduled KBC opens the main day by date without a numbered day selector',async()=>{
+  const api=await createRpcFixture(),qa=await createBrowserFixture({apiHandler:api.handle});
+  try{
+    const today=new Date(Date.now()+9*3600000).toISOString().slice(0,10);
+    const tomorrow=new Date(Date.now()+33*3600000).toISOString().slice(0,10);
+    for(const [i,date] of [today,tomorrow].entries())await api.rpc('upsertParticipant',{
+      competitionCode:'KBC',name:'본선 날짜 QA '+i,phone:'0103380360'+i,mainCupNo:String(i+1),extra:{roundSchedules:{본선:{date}}}
+    },api.actor);
+    const plan=await api.rpc('getCompetitionPlanning',{competitionCode:'KBC'},api.actor);
+    plan.plan.opening={mode:'schedule'};plan.plan.dates.본선={start:today,end:tomorrow};
+    await api.rpc('saveCompetitionPlanning',plan,api.actor);
+    const page=await qa.page(390);
+    await page.goto(qa.origin+'/assessment/');await page.evaluate(actor=>{_judge=actor;loadAdminPanel();},api.actor);
+    await selectOperationsCompetition(page,'KBC');
+    await page.locator('#admin-comp-list [data-workspace-competition=KBC] [data-act=eval]').click();
+    await page.getByText('본선 · '+today,{exact:true}).waitFor();
+    assert.equal(await page.locator('#kbc-main-day-wrap').isVisible(),false);
+    await page.waitForFunction(()=>document.querySelectorAll('#kbc-participant-select option').length===2);
+    assert.match(await page.locator('#kbc-participant-select').innerText(),/본선 날짜 QA 0/);
+    assert.doesNotMatch(await page.locator('#kbc-participant-select').innerText(),/본선 날짜 QA 1/);
+    assert.deepEqual(page.qaErrors,[]);
+  }finally{await qa.close();api.close();}
+});
+
+test('IKRC station editor accepts the same individual cup mode as KCR',async()=>{
+  const api=await createRpcFixture(),qa=await createBrowserFixture({apiHandler:api.handle});
+  try{
+    await api.rpc('updateCompetitionAdminSettings',{code:'IKRC',currentRound:'예선',isActive:true},api.actor);
+    const page=await qa.page(390);
+    await page.goto(qa.origin+'/assessment/');await page.evaluate(actor=>{_judge=actor;loadAdminPanel();},api.actor);
+    await selectOperationsCompetition(page,'IKRC','stations');
+    const panel=page.locator('#admin-station-editor-IKRC');
+    const first=panel.locator('[data-ikrc-station-row]').first();await first.locator('summary').click();
+    await first.locator('[data-field=cupSelection]').selectOption('individual');
+    await first.locator('[data-field=cupNumbers]').fill('A-17, 2, A-94');
+    assert.equal(await first.locator('[data-field=start]').isVisible(),false);
+    assert.match(await first.locator('[data-station-summary]').innerText(),/A-17, A-2, A-94/);
+    const saved=page.waitForResponse(r=>r.request().postDataJSON()?.action==='saveIkrcStationSettings');
+    await panel.locator('[data-save-ikrc-stations]').click();
+    assert.equal((await (await saved).json()).success,true);
+    const cups=await api.rpc('getStationCupParticipants','IKRC','예선',api.actor);
+    assert.deepEqual(cups.stations[0].cups.map(entry=>entry.unit),['A-17','A-2','A-94']);
+    assert.deepEqual(page.qaErrors,[]);
+  }finally{await qa.close();api.close();}
+});

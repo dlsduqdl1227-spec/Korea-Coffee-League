@@ -125,6 +125,7 @@
   }
   .ops-publication button:disabled{opacity:.6;cursor:wait}
   #pTeam .team-steps{grid-template-columns:repeat(3,minmax(0,1fr));margin:12px 0}
+  #pTeam .team-steps-compact{grid-template-columns:repeat(2,minmax(0,1fr))}
   #pTeam .round-mode-control>label,#pTeam .ops-publication label{color:var(--kcl-shell-ink,#252423)}
   #pTeam [data-team-step]{min-height:44px}
   #pTeam [data-team-step][aria-pressed=true]{font-weight:750;background:var(--kcl-shell-ink,#252423);color:var(--kcl-shell-page,#fff)}

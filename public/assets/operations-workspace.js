@@ -57,10 +57,11 @@
    card.querySelector('.ops-save span').textContent='저장 전 변경사항';
  });
  window.KCLOperations={refresh};
- window.addEventListener('kcl:mob-day-saved',event=>{
-   for(const cfg of [...(_configs||[]),...(_adminConsole?.configs||[])]){
-     if(cfg.code==='MOB')cfg.optionSettings=Object.assign({},cfg.optionSettings,{mobParticipantDate:event.detail.date});
-   }
+ window.addEventListener('kcl:evaluation-schedule-saved',event=>{
+   const {competitionCode,team,message}=event.detail;
+   if(team){toast(message);loadTeamPanel();return;}
+   _adminPreferredSection='planning';
+   loadAdminPanel(false,competitionCode);
  });
  // Team tools keep their existing nodes, IDs and event handlers. The quick
  // actions stay first; editing a competition's settings is an explicit step.
@@ -70,14 +71,17 @@
   const settings=card.querySelector('.kcl-team-settings');
   const schedule=card.querySelector('[data-planning-code]');
   const nav=document.createElement('nav');nav.className='ops-steps team-steps';nav.setAttribute('aria-label','담당 대회 운영 순서');
+  if(!settings)nav.classList.add('team-steps-compact');
   const sections={planning:[schedule],config:[settings],run:[card.querySelector('.ops-team-run')]};
   function select(key){
+   if(key==='config'&&!settings)key='planning';
    teamStep=key;
    Object.entries(sections).forEach(([step,nodes])=>nodes.filter(Boolean).forEach(node=>{node.hidden=step!==key;}));
    nav.querySelectorAll('button').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.teamStep===key)));
    if(key==='planning')schedule?.loadCompetitionPlanning();
   }
   [['planning','일정·진출'],['config','대회 설정'],['run','평가·결과']].forEach(([key,label])=>{
+   if(key==='config'&&!settings)return;
    const button=document.createElement('button');button.type='button';button.dataset.teamStep=key;button.textContent=label;
    button.onclick=()=>select(key);nav.append(button);
   });

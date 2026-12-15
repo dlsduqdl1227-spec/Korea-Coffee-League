@@ -25,11 +25,12 @@
     body.append(form,status,result);
     root.append(body);
     let model=null,busy=false,dirty=false,current=null,readDates=new Map(),readRules=new Map(),target=null,preview=null;
+    let automatic,manual,manualRound,manualDay,manualOpen,openingTouched=false;
     const unit=competitionCode==='KTCC'?'팀':'명';
     const request=(name,input)=>KCLAccount.rpc(name,[{competitionCode,...input},actor()]);
     function tell(message,error=false){status.textContent=message;status.dataset.error=String(error);}
     function controls(){
-      for(const child of form.querySelectorAll('input,button'))child.disabled=busy||(!model&&child===save);
+      for(const child of form.querySelectorAll('input,button,select'))child.disabled=busy||(!model&&child===save);
       if(target)target.disabled=busy||!model;
       if(preview)preview.disabled=busy||dirty||!model;
       if(current)current.disabled=busy||dirty;
@@ -43,16 +44,19 @@
     }
     function stale(){dirty=true;controls();tell('수정한 내용을 저장하면 최신 순위로 진출자를 확인할 수 있습니다.');}
     function renderPlanning(){
-      clearPreview();readDates=new Map();readRules=new Map();
-      const dates=fieldset('경기 일정'),rules=fieldset('진출 기준');
+      clearPreview();readDates=new Map();readRules=new Map();openingTouched=false;
+      const dates=fieldset('일정 · 평가 오픈'),rules=fieldset('진출 기준');
       rules.append(make('p','인원을 비워두면 직접 선택합니다.','planning-note'));
       const limits=make('div',null,'planning-fields');rules.append(limits);
-      dates.append(make('p','여러 날 진행할 때만 종료일을 입력하세요.','planning-note'));
+      dates.append(make('p','저장한 기간에 평가가 열립니다. 하루만 진행하면 시작일만 입력하세요. 한국 시간 기준입니다.','planning-note'));
       model.rounds.forEach((round,index)=>{
         const range=make('div',null,'planning-fields'),start=date(),end=date();
         start.value=model.plan.dates[round].start;end.value=model.plan.dates[round].end;
+        for(const field of [start,end])field.addEventListener('input',()=>{
+          if(model.evaluation?.mode!=='schedule'&&!openingTouched&&field.value){automatic.checked=true;updateOpeningControls();}
+        });
         range.append(label(round+' 시작일',start),label(round+' 종료일 (선택)',end));dates.append(range);
-        if(competitionCode==='KBC'&&round==='본선')dates.append(make('p','본선 날짜가 이틀이면 인원을 반씩 나눕니다.','planning-note'));
+        if(competitionCode==='KBC'&&round==='본선')dates.append(make('p','본선은 날짜별로 배정된 선수를 표시합니다.','planning-note'));
         readDates.set(round,{start,end});
         if(!index)return;
         const finalKbc=competitionCode==='KBC'&&round==='결선';
@@ -62,6 +66,28 @@
         limits.append(label(round+' 진출 '+(unit==='팀'?'팀 수':'인원'),limit));
         readRules.set(round,limit);
       });
+      const evaluation=model.evaluation||{mode:'legacy',round:model.rounds[0],open:false};
+      const stateLabel=evaluation.round+(evaluation.eventDate?' · '+evaluation.eventDate:'');
+      const openingStatus=evaluation.open?stateLabel+' 평가 중':evaluation.next?`평가 닫힘 · 다음 ${evaluation.next.round} ${evaluation.next.date}`:'평가 닫힘';
+      dates.append(make('p',openingStatus,'planning-note planning-opening-status'));
+      automatic=Object.assign(make('input'),{type:'checkbox',checked:evaluation.mode==='schedule'});
+      const autoLabel=label('일정에 맞춰 평가 자동 오픈',automatic);autoLabel.className='planning-ack';dates.append(autoLabel);
+      manual=make('div',null,'planning-fields');
+      manualRound=make('select');model.rounds.forEach(round=>manualRound.add(new Option(round,round)));
+      manualRound.setAttribute('aria-label','평가 구분');
+      manualRound.value=evaluation.round||model.rounds[0];
+      manualOpen=Object.assign(make('input'),{type:'checkbox',checked:evaluation.open});
+      const openLabel=label('평가 열기',manualOpen);openLabel.className='planning-ack';
+      manual.append(label('평가 구분',manualRound));
+      if(competitionCode==='KBC'){
+        manualDay=date();manualDay.value=evaluation.eventDate||model.plan.dates.본선?.start||'';
+        manual.append(label('본선 평가 날짜',manualDay));
+      }
+      manual.append(openLabel);dates.append(manual);
+      automatic.oninput=()=>{openingTouched=true;updateOpeningControls();};
+      manualRound.oninput=()=>{openingTouched=true;updateOpeningControls();};
+      manualOpen.oninput=()=>{openingTouched=true;};
+      if(manualDay)manualDay.oninput=()=>{openingTouched=true;};
       form.replaceChildren(dates,rules,buttons);
       target=make('select');
       model.rounds.slice(1).forEach((round,index)=>{
@@ -75,29 +101,11 @@
       const tools=make('div',null,'planning-preview-controls');
       tools.append(label('진출 단계',target),preview);
       result.replaceChildren(make('h4','진출자 관리'),tools);
-      let dayPanel=body.querySelector('.planning-display-day');
-      if(competitionCode==='MOB'){
-        if(!dayPanel){
-          dayPanel=fieldset('MOB 예선 평가일');dayPanel.className='planning-display-day';
-          const input=date(),button=btn('평가일 저장');
-          dayPanel.append(make('p','지정한 날짜의 예선 선수만 평가 화면에 표시합니다. 비워두면 날짜로 제한하지 않습니다.','planning-note'),
-            label('예선 평가일',input),button);
-          button.onclick=async()=>{
-            button.disabled=true;input.disabled=true;
-            try{
-              const res=await KCLAccount.rpc('updateCompetitionAdminSettings',[{code:competitionCode,optionSettings:{mobParticipantDate:input.value}},actor()]);
-              if(!res.success)throw Error(res.message);
-              model.mobParticipantDate=input.value;
-              window.dispatchEvent(new CustomEvent('kcl:mob-day-saved',{detail:{date:input.value}}));
-              tell('MOB 예선 평가일을 저장했습니다.');
-            }catch(error){tell(error.message||'평가일을 저장하지 못했습니다.',true);}
-            finally{button.disabled=false;input.disabled=false;}
-          };
-          result.before(dayPanel);
-        }
-        if(!dayPanel.querySelector('input').value)dayPanel.querySelector('input').value=model.mobParticipantDate||'';
-      }
-      controls();
+      updateOpeningControls();controls();
+    }
+    function updateOpeningControls(){
+      manual.hidden=automatic.checked;
+      if(manualDay)manualDay.closest('label').hidden=manualRound.value!=='본선';
     }
     async function load(){
       if(busy)return;
@@ -119,12 +127,18 @@
       const plan={dates:{},advancement:{}};
       readDates.forEach(({start,end},round)=>plan.dates[round]={start:start.value,end:end.value});
       readRules.forEach((limit,round)=>plan.advancement[round]={...model.plan.advancement[round],limit:Number(limit.value)});
+      if(automatic.checked)plan.opening={mode:'schedule'};
+      else if(openingTouched||model.plan.opening)plan.opening={mode:'manual',round:manualRound.value,open:manualOpen.checked,...(manualDay&&manualRound.value==='본선'?{eventDate:manualDay.value}:{})};
       clearPreview();state(true);tell('선택한 대회의 일정과 기준을 저장합니다.');
       const chosen=target.value;
       try{
         const res=await request('saveCompetitionPlanning',{plan,revision:model.revision});
         if(!res.success)throw Error(res.message);
+        const previous=model.evaluation;
         model=res;dirty=false;delete root.dataset.edited;renderPlanning();target.value=chosen;tell(res.message);
+        if(['round','open','eventDate','mode'].some(key=>previous?.[key]!==res.evaluation?.[key])){
+          window.dispatchEvent(new CustomEvent('kcl:evaluation-schedule-saved',{detail:{competitionCode,team,message:res.message}}));
+        }
       }catch(error){tell(error.message||'저장하지 못했습니다. 입력은 그대로 유지됩니다.',true);}
       finally{state(false);}
     };
@@ -160,7 +174,7 @@
         const pick=make('label'),detail=make('span');
         const note=make('small',[row.affiliation,row.name?row.sourceNumber+'번':'',row.score+'점'].filter(Boolean).join(' · '));
         detail.append(make('strong',title),note);
-        if(row.reservedDay===-1)detail.append(make('small','본선 일차 확인 필요'));
+        if(row.reservedDay===-1)detail.append(make('small','본선 배정 날짜 확인 필요'));
         pick.append(box,make('b',row.rank+'위'),detail);li.append(pick);list.append(li);
         box.onchange=()=>{if(box.checked)selected.add(row.key);else selected.delete(row.key);update();};
         return {li,box,row,match:[title,row.affiliation,row.sourceNumber].join(' ').toLowerCase()};
@@ -217,8 +231,8 @@
         if(busy||dirty||!data.ready||apply.disabled||current!==block)return;
         const picks=data.candidates.filter(row=>selected.has(row.key)).reverse();
         const names=picks.map((row,i)=>{
-          const day=row.reservedDay||(data.days.length===1||i<Math.ceil(picks.length/2)?1:2);
-          return (data.days.length?day+'일차 · ':'')+(row.name||'참가번호 '+row.sourceNumber);
+          const day=row.reservedDay||Math.floor(i*Math.min(picks.length,data.days.length)/picks.length)+1;
+          return (data.days[day-1]?data.days[day-1]+' · ':'')+(row.name||'참가번호 '+row.sourceNumber);
         });
         const summary=names.length<=12?names.join('\n'):names.slice(0,5).join(', ')+' 외 '+(names.length-5)+unit;
         if(!confirm(competitionCode+' · '+data.sourceRound+' → '+data.targetRound+' '+picks.length+unit+'을 확정할까요?\n\n'+summary+'\n\n이전 경기 점수는 이월되지 않습니다.'))return;

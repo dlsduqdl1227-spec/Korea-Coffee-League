@@ -16,7 +16,7 @@ for(const width of [360,768,1440]){
   await selectOperationsCompetition(page,'KCR','stations');
   const panel=page.locator('#admin-station-editor-KCR [data-kcr-station-manager]');
   await panel.locator('[data-kcr-edit-round]').selectOption('결선');
-  assert.equal(await page.locator('#admin-cfg-round-KCR').inputValue(),'예선','editing round is not live round');
+  assert.equal((await api.rpc('getConfig')).configs.find(c=>c.code==='KCR').currentRound,'예선','editing round is not live round');
   const list=panel.locator('.ikrc-station-config-list');
   for(let i=0;i<2;i++){
    const last=list.locator('[data-ikrc-station-row]').last();

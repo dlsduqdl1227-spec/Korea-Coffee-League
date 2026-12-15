@@ -7,6 +7,8 @@
  controls.innerHTML='<div class="registry-phase-tabs" role="tablist" aria-label="선수 명단 구분">'+[['prelim','예선'],['finals','본·결선'],['all','전체 선수']].map(function(item){return '<button type="button" role="tab" data-roster-phase="'+item[0]+'">'+item[1]+' <span></span></button>';}).join('')+'</div><div class="registry-round-tabs" role="tablist" aria-label="본선·결선 회차"><button type="button" role="tab" data-roster-round="본선">본선 <span></span></button><button type="button" role="tab" data-roster-round="결선">결선 <span></span></button></div><p id="registry-roster-view-note" class="hint"></p>';
  document.getElementById('kbc-roster-tools').before(controls);
  var panel=document.getElementById('tab-players');panel.setAttribute('aria-describedby','registry-roster-view-note');
+ var dateSelect=document.getElementById('kbc-roster-date');
+ dateSelect.onchange=function(){choose('finals','본선',dateSelect.value||'main');};
  function has(value){return String(value==null?'':value).trim()!=='';}
  function separateMain(code){return ['MOC','KBC'].includes(code);}
  function code(){return selectedCompetitionCode_();}
@@ -20,7 +22,7 @@
   if(!queryUsed&&selected==='KBC'){queryUsed=true;if(new URLSearchParams(location.search).get('kbcView')==='final'){phase='finals';finalRound='결선';}}
   syncKbc();
  }
- function viewLabel(){return phase==='all'?'전체 선수':phase==='prelim'?'예선':finalRound==='본선'&&code()==='KBC'&&day!=='main'?'본선 '+day+'일차':finalRound;}
+ function viewLabel(){return phase==='all'?'전체 선수':phase==='prelim'?'예선':finalRound==='본선'&&code()==='KBC'&&day!=='main'?'본선 · '+(day.length===10?day:'기존 배정 '+day):finalRound;}
  function clearSelection(){document.dispatchEvent(new CustomEvent('registry:roster-view-changed'));}
  function choose(nextPhase,nextRound,nextDay){
   if(kbcFinalSaving_){alert('결선 배정 저장 중입니다. 저장이 끝난 뒤 명단을 바꿔주세요.');return;}
@@ -31,7 +33,7 @@
  controls.addEventListener('keydown',function(event){if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)||event.target.getAttribute('role')!=='tab')return;var buttons=Array.from(event.target.parentElement.querySelectorAll('[role=tab]')),i=buttons.indexOf(event.target);event.preventDefault();i=event.key==='Home'?0:event.key==='End'?buttons.length-1:(i+(event.key==='ArrowRight'?1:buttons.length-1))%buttons.length;buttons[i].click();buttons[i].focus();});
  window.registryRosterRound_=round;
  window.registryRosterPrepare_=prepare;
- window.registryRosterFilter_=function(selected,rows){prepare(selected);var r=round();return (rows||[]).filter(function(row){if(!r)return true;if(!assigned(row,r))return false;return !(selected==='KBC'&&r==='본선'&&day!=='main')||String(schedule(row,r).day||'').replace(/일차$/,'')===day;});};
+ window.registryRosterFilter_=function(selected,rows){prepare(selected);var r=round();return (rows||[]).filter(function(row){if(!r)return true;if(!assigned(row,r))return false;return !(selected==='KBC'&&r==='본선'&&day!=='main')||(day.length===10?schedule(row,r).date===day:String(schedule(row,r).day||'').replace(/일차$/,'')===day);});};
  window.registryRosterRows_=function(selected,rows){
   var list=registryRosterFilter_(selected,rows),r=round();if(!r||r==='예선')return list;
   return list.slice().sort(function(a,b){var x=schedule(a,r),y=schedule(b,r),cmp=0;
@@ -55,7 +57,12 @@
   var sub=controls.querySelector('.registry-round-tabs');sub.hidden=phase!=='finals'||!separateMain(selected);
   sub.querySelectorAll('button').forEach(function(button){var active=button.dataset.rosterRound===finalRound;button.setAttribute('aria-selected',String(active));button.tabIndex=active?0:-1;button.querySelector('span').textContent=all.filter(function(row){return assigned(row,button.dataset.rosterRound);}).length;});
   document.getElementById('registry-roster-view-note').textContent=phase==='all'?'배정 여부와 관계없이 모든 선수를 표시합니다.':viewLabel()+'에 배정된 선수만 표시합니다.';
-  var kbc=document.getElementById('kbc-roster-tools');kbc.classList.toggle('hidden',selected!=='KBC'||phase!=='finals');kbc.querySelector('[role=tablist]').hidden=r!=='본선';kbc.querySelector('details').hidden=r!=='본선';
+  var kbc=document.getElementById('kbc-roster-tools');kbc.classList.toggle('hidden',selected!=='KBC'||phase!=='finals');kbc.querySelector('details').hidden=r!=='본선';
+  var dates=selected==='KBC'&&r==='본선'?[...new Set(all.filter(row=>assigned(row,'본선')).map(row=>schedule(row,'본선').date).filter(Boolean))].sort():[];
+  var legacy=selected==='KBC'&&r==='본선'&&!dates.length&&all.some(row=>assigned(row,'본선')&&schedule(row,'본선').day);
+  kbc.querySelector('[role=tablist]').hidden=!legacy;
+  document.getElementById('kbc-roster-date-wrap').hidden=!dates.length;
+  if(dates.length){dateSelect.replaceChildren(new Option('전체 날짜','main'),...dates.map(date=>new Option(date,date)));dateSelect.value=dates.includes(day)?day:'main';}
   document.getElementById('kbc-roster-final').hidden=true;
   [['1','day1'],['2','day2'],['main','all']].forEach(function(pair){var b=document.getElementById('kbc-roster-'+pair[1]);b.setAttribute('aria-selected',String(day===pair[0]));});
   var quick=document.getElementById('participant-bulk-prelim-tools');quick.classList.toggle('hidden',r!=='예선');if(quick.parentElement.classList.contains('registry-quick-tools'))quick.parentElement.hidden=r!=='예선'||selected==='KCR';

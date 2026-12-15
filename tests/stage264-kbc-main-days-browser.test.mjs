@@ -9,9 +9,7 @@ try{
  await seedKbcMain(api);
  const page=await qa.page(390,950);await page.goto(qa.origin+'/assessment/');
  await page.evaluate(a=>{_judge=a;loadAdminPanel();},api.actor);
- await page.locator('#admin-cfg-round-KBC').waitFor({state:'attached'});
- assert.deepEqual(await page.locator('#admin-cfg-round-KBC option').allTextContents(),['예선','본선','결선']);
- assert.equal(await page.locator('#admin-cfg-round-KBC-group').count(),0);
+ await page.locator('#admin-config-card-KBC [data-open-planning]').waitFor({state:'attached'});
  await page.evaluate(a=>{hideOverlay();_judge=a;_selComp={code:'KBC',name:'KBC',currentRound:'본선',isActive:true};startKbc();},api.actor);
  await page.waitForFunction(()=>document.querySelectorAll('#kbc-participant-select option').length===5);
  assert.equal(await page.locator('#kbc-main-day-wrap').isVisible(),true);
@@ -28,8 +26,8 @@ try{
  assert.deepEqual(await page.locator('#ranking-round-select option').allTextContents(),['예선','본선','결선']);
  assert.equal(await page.locator('#ranking-stage-wrap').isVisible(),false);
  assert.equal(await page.locator('#ranking-list .rank-row').count(),8);
- assert.match(await page.locator('#ranking-list').innerText(),/본선 1일차/);
- assert.match(await page.locator('#ranking-list').innerText(),/본선 2일차/);
+ assert.match(await page.locator('#ranking-list').innerText(),/본선 \(8개\)/);
+ assert.doesNotMatch(await page.locator('#ranking-list').innerText(),/본선 [12]일차/);
  await page.getByRole('button',{name:'진출 예상 명단 새로고침',exact:true}).click();
  await page.waitForFunction(()=>document.querySelectorAll('#kbc-finalist-plan li').length===6);
  const scores=JSON.stringify(api.db.prepare('SELECT * FROM scores ORDER BY id').all());
@@ -50,12 +48,12 @@ try{
  await page.locator('#comp option[value=KBC]').waitFor({state:'attached'});await page.locator('#comp').selectOption('KBC');
  await page.locator('#partTable [data-edit-part]').first().waitFor();
  await page.locator('#partTable [data-edit-part]').first().click();
- assert.equal(await page.locator('#mMainDay').inputValue(),'1');
- await page.locator('#mMainDay').selectOption('2');
+ assert.equal(await page.locator('#mMainDay').isVisible(),false);
+ await page.locator('#mMainDate').fill('2026-11-14');
  const saved=page.waitForResponse(r=>r.url().includes('/api/rpc')&&r.request().postDataJSON()?.action==='upsertParticipant');
  await page.locator('#participantSaveBtn').click();
  assert.equal((await(await saved).json()).success,true);
- assert.equal(JSON.parse(api.db.prepare('SELECT extra_json FROM participants WHERE main_cup_no=?').get('1').extra_json).roundSchedules.본선.day,'2');
+ assert.equal(JSON.parse(api.db.prepare('SELECT extra_json FROM participants WHERE main_cup_no=?').get('1').extra_json).roundSchedules.본선.date,'2026-11-14');
  assert.equal(JSON.stringify(api.db.prepare('SELECT * FROM scores ORDER BY id').all()),scores);
  assert.equal((await inspectPage(page)).pageOverflow,false);assert.deepEqual(page.qaErrors,[]);
  console.log('Stage264 mobile admin rounds, day filters, combined ranking, six-person final assignment, independent finals and registry edits passed.');

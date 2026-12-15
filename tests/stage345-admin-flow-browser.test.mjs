@@ -61,15 +61,19 @@ test('one competition follows the admin through all four steps without replacing
     await page.locator('#admin-tab-config').click();
     await page.locator('#admin-cfg-name-MOB').fill('검토 중인 대회명');
     await choose('KCR');
-    const setting=page.locator('#admin-cfg-active-KCR');
+    await page.locator('#admin-config-card-KCR [data-open-planning]').click();
+    const plan=page.locator('#admin-section-planning [data-planning-code=KCR]');
+    const setting=plan.getByLabel('평가 열기',{exact:true});
+    await setting.waitFor();
     const original=await setting.isChecked();
     await setting.click();
-    await page.locator('[data-save=KCR]').click();
+    await plan.getByRole('button',{name:'일정·진출 기준 저장',exact:true}).click();
     await page.waitForFunction(v=>!!_adminConsole.configs.find(c=>c.code==='KCR').isActive!==v,original);
     await choose('MOB');
+    await page.locator('#admin-tab-config').click();
     assert.equal(await page.locator('#admin-cfg-name-MOB').inputValue(),'검토 중인 대회명');
     await page.locator('#admin-tab-planning').click();
-    assert.equal(await date.inputValue(),'2027-04-03');
+    assert.equal(await page.locator('#admin-section-planning [data-planning-code=MOB]').getByLabel('예선 시작일',{exact:true}).inputValue(),'2027-04-03');
     await page.locator('#admin-tab-run').click();
     assert.equal(await page.locator('#admin-workspace-competition [data-kcl-code=KCAC]').count(),0);
     for(const code of ['KCR','IKRC','MOC','MOB','KBC','KTCC']){

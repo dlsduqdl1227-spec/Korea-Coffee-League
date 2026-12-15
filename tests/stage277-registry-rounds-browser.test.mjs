@@ -25,7 +25,7 @@ try{
   await page.waitForFunction(()=>document.querySelectorAll('#partTable input:checked').length===0);
   if(['MOC','KBC'].includes(code)){
    assert.equal(await rows().count(),2);assert.deepEqual(await page.locator('#partTable td.cell-number').allTextContents(),['10','20']);
-   if(code==='KBC'){await page.locator('#kbc-roster-day1').click();assert.equal(await rows().count(),1);assert.match(await page.locator('#partTable').innerText(),/선수 2/);await page.locator('#kbc-roster-day2').click();assert.match(await page.locator('#partTable').innerText(),/선수 3/);}
+   if(code==='KBC'){await page.locator('#kbc-roster-date').selectOption('2026-11-12');assert.equal(await rows().count(),2);assert.match(await page.locator('#partTable').innerText(),/선수 2/);assert.match(await page.locator('#partTable').innerText(),/선수 3/);assert.equal(await page.locator('#kbc-roster-day1').isVisible(),false);}
    await page.locator('[data-roster-round="결선"]').click();
   }else assert.equal(await page.locator('.registry-round-tabs').isVisible(),false);
   assert.equal(await rows().count(),2);assert.deepEqual(await page.locator('#partTable td.cell-number').allTextContents(),['3','90']);

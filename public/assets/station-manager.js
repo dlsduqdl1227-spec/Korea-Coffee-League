@@ -8,6 +8,16 @@
     if(new Set(numbers).size!==numbers.length)return {ok:false,message:'중복된 컵번호를 제거해주세요.'};
     return {ok:true,numbers:numbers};
   };
+  window.parseIkrcStationCupNumbers_=function(text,stationPrefix){
+    const prefix=String(stationPrefix||'').toUpperCase()+'-';
+    const parts=String(text||'').toUpperCase().trim().split(/[\s,，]+/).filter(Boolean);
+    const numbers=parts.map(value=>value.startsWith(prefix)?value.slice(prefix.length):value);
+    if(!numbers.length||numbers.length>50||numbers.some(value=>!/^\d+$/.test(value)||Number(value)<1||Number(value)>99))
+      return {ok:false,message:'스테이션 코드가 일치하는 1~99 사이 번호를 1~50개 입력해주세요.'};
+    const normalized=numbers.map(value=>String(Number(value)));
+    if(new Set(normalized).size!==numbers.length)return {ok:false,message:'중복된 컵번호를 제거해주세요.'};
+    return {ok:true,numbers:normalized};
+  };
   function config(){return (_configs||[]).filter(function(c){return c.code==='KCR';})[0];}
   document.addEventListener('change',function(event){
     if(!event.target.matches('[data-kcr-edit-round]'))return;
@@ -102,11 +112,11 @@
       var cal=row.querySelector('[data-field=useForCalibration]'),official=row.querySelector('[data-field=useForCompetition]');
       purpose=cal&&cal.checked?(official&&official.checked?'both':'calibration'):'competition';
     }
-    var individual=code==='KCR'&&value(row,'cupSelection')==='individual';
+    var individual=value(row,'cupSelection')==='individual';
     row.querySelectorAll('.kcr-station-range-field').forEach(function(el){el.hidden=individual;});
     var field=row.querySelector('.kcr-cup-numbers');if(field)field.hidden=!individual;
-    var selected=individual?parseKcrStationCupNumbers_(value(row,'cupNumbers')):null;
-    var parts=[individual?(selected.ok?selected.numbers.join(', '):'컵번호 입력 필요'):prefix+first+' ~ '+prefix+last];
+    var selected=individual?(code==='IKRC'?parseIkrcStationCupNumbers_(value(row,'cupNumbers'),value(row,'prefix')):parseKcrStationCupNumbers_(value(row,'cupNumbers'))):null;
+    var parts=[individual?(selected.ok?selected.numbers.map(number=>prefix+number).join(', '):'컵번호 입력 필요'):prefix+first+' ~ '+prefix+last];
     var count=Number(last)-Number(first)+1;
     if(individual)count=selected.ok?selected.numbers.length:0;
     if(count>0)parts.push(count+'명');
@@ -141,7 +151,8 @@
       var input=row.querySelector('[data-field="cupNumbers"]');
       if(!input.value.trim()){
         var first=Number(value(row,'start')),last=Number(value(row,'end'));
-        if(first>0&&last>=first&&last-first<20)input.value=Array.from({length:last-first+1},function(_,i){return first+i;}).join(', ');
+        const max=row.dataset.competitionCode==='IKRC'?50:20;
+        if(first>0&&last>=first&&last-first<max)input.value=Array.from({length:last-first+1},function(_,i){return first+i;}).join(', ');
       }
     }
     summary(row);

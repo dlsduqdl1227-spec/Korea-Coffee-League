@@ -10,48 +10,37 @@ try{
     const page=await qa.page(width);
     await page.goto(qa.origin+'/assessment/');
     await page.evaluate(actor=>{_judge=actor;loadAdminPanel();},api.actor);
-    await selectOperationsCompetition(page,'KBC','config');
-    assert.deepEqual(await page.locator('#admin-cfg-round-KBC option').allTextContents(),['예선','본선','결선']);
-    await page.locator('#admin-cfg-round-KBC').selectOption('결선');
-    const kbcSaved=page.waitForResponse(r=>r.url().includes('/api/rpc')&&r.request().postDataJSON()?.action==='updateCompetitionAdminSettings');
-    await page.locator('#admin-config-card-KBC [data-save]').click();
-    assert.equal((await(await kbcSaved).json()).success,true);
-    await page.waitForFunction(()=>document.getElementById('admin-cfg-round-KBC')?.value==='결선');
-    for(const code of ['MOC']){
-      await selectOperationsCompetition(page,code,'config');
-      const id='#admin-cfg-round-'+code;
-      assert.deepEqual(await page.locator(id+' option').allTextContents(),['예선','본선','결선']);
-      await page.locator(id).selectOption('본선');
-      assert.equal(await page.locator(id).inputValue(),'본선');
-      await page.locator(id).selectOption('결선');
-      const response=page.waitForResponse(r=>r.url().includes('/api/rpc')&&r.request().postDataJSON()?.action==='updateCompetitionAdminSettings');
-      const refreshed=page.waitForResponse(r=>r.url().includes('/api/rpc')&&r.request().postDataJSON()?.action==='getAdminConsoleData');
-      await page.locator('#admin-config-card-'+code+' [data-save]').click();
+    for(const code of ['KBC','MOC','MOB','KCAC','IKRC','KCR','KTCC']){
+      await selectOperationsCompetition(page,code,'planning');
+      const card=page.locator('#admin-section-planning [data-planning-code='+code+']');
+      const round=card.getByLabel('평가 구분',{exact:true});
+      await round.waitFor();
+      assert.deepEqual(await round.locator('option').allTextContents(),['KBC','MOC'].includes(code)?['예선','본선','결선']:['예선','결선']);
+      if(!['KBC','MOC'].includes(code))continue;
+      await round.selectOption('결선');
+      const response=page.waitForResponse(r=>r.url().includes('/api/rpc')&&r.request().postDataJSON()?.action==='saveCompetitionPlanning');
+      await card.getByRole('button',{name:'일정·진출 기준 저장',exact:true}).click();
       assert.equal((await (await response).json()).success,true);
-      await (await refreshed).finished();
-      await page.waitForFunction(({code})=>document.getElementById('admin-cfg-round-'+code)?.value==='결선',{code});
-      assert.equal(api.db.prepare('SELECT current_round FROM competitions WHERE code=?').get(code).current_round,'결선');
+      await page.waitForFunction(code=>_adminConsole.configs.find(c=>c.code===code)?.currentRound==='결선',code);
     }
-    for(const code of ['MOB','KCAC','IKRC','KCR','KTCC']){
-      assert.equal(await page.locator('#admin-cfg-round-'+code+'-group').count(),0);
-      assert.deepEqual(await page.locator('#admin-cfg-round-'+code+' option').allTextContents(),['예선','결선']);
-    }
-    await selectOperationsCompetition(page,'KBC','config');
+    await selectOperationsCompetition(page,'KBC','planning');
     await page.screenshot({path:'tmp/rounds-qa/admin-'+width+'.png'});
     assert.equal((await inspectPage(page)).pageOverflow,false);
     // Reuse the real API with a team-lead-shaped UI actor; auth remains local-only.
     await page.evaluate(actor=>{_judge={judgeToken:actor.judgeToken,name:'QA 팀장',phone:actor.phone,type:'TEAMLEAD',accountType:'TEAMLEAD',role:'대회팀장',access:'KBC,MOC',accountTypeMap:{KBC:'TEAMLEAD',MOC:'TEAMLEAD'},roleMap:{KBC:'대회팀장',MOC:'대회팀장'}};loadTeamPanel();},api.actor);
-    await page.locator('[data-team-competition=KBC] [data-team-step=config]').click();
-    await page.locator('#team-cfg-round-KBC').waitFor();
-    assert.equal(await page.locator('#team-cfg-round-KBC-day-wrap').isVisible(),false);
-    assert.equal(await page.locator('#team-cfg-round-KBC').inputValue(),'결선');
-    await page.locator('#team-cfg-round-KBC').selectOption('본선');
-    await page.locator('#team-cfg-round-KBC-stage').selectOption('본선:1');
-    const saved=page.waitForResponse(r=>r.url().includes('/api/rpc')&&r.request().postDataJSON()?.action==='updateCompetitionAdminSettings');
-    await page.locator('.admin-comp-card').filter({has:page.locator('#team-cfg-round-KBC')}).locator('[data-act=save-cfg]').click();
+    await page.locator('[data-team-competition=KBC] [data-team-step=planning]').click();
+    const team=page.locator('[data-team-competition=KBC] .competition-planning');
+    const stage=team.getByLabel('평가 구분',{exact:true});
+    await stage.waitFor();
+    assert.equal(await team.getByLabel('본선 평가 날짜',{exact:true}).isVisible(),false);
+    assert.equal(await stage.inputValue(),'결선');
+    await stage.selectOption('본선');
+    await team.getByLabel('본선 평가 날짜',{exact:true}).fill('2027-01-04');
+    const saved=page.waitForResponse(r=>r.url().includes('/api/rpc')&&r.request().postDataJSON()?.action==='saveCompetitionPlanning');
+    await team.getByRole('button',{name:'일정·진출 기준 저장',exact:true}).click();
     assert.equal((await (await saved).json()).success,true);
-    await page.waitForFunction(()=>document.getElementById('team-cfg-round-KBC')?.value==='본선');
-    assert.equal(api.db.prepare('SELECT current_round FROM competitions WHERE code=?').get('KBC').current_round,'본선');
+    await team.getByLabel('본선 평가 날짜',{exact:true}).waitFor();
+    assert.equal((await api.rpc('getConfig')).configs.find(c=>c.code==='KBC').currentRound,'본선');
     await page.screenshot({path:'tmp/rounds-qa/team-'+width+'.png'});
     assert.equal((await inspectPage(page)).pageOverflow,false);
     // Same scoring form in both stages; only storage/draft identities differ.

@@ -54,13 +54,14 @@ try{
  await run.locator('.ops-station-editor').waitFor();
  await run.locator('[data-station-close]').click();
  assert.equal(await run.locator('.ops-station-editor').isVisible(),false);
- await page.locator('#pTeam [data-team-competition]:visible [data-team-step=config]').click();
- assert.equal(await page.locator('#pTeam [data-act=save-cfg]:visible').count(),1);
+ await page.locator('[data-team-competition=KCR] [data-team-step=planning]').click();
+ assert.equal(await page.locator('[data-team-competition=KCR] [data-team-step=config]').count(),0);
+ await page.locator('[data-team-competition=KCR]').getByLabel('예선 시작일',{exact:true}).waitFor();
  await page.locator('#team-workspace-competition [data-kcl-code=KBC]').click();
  assert.deepEqual(await visibleCards(),['KBC']);
  assert.equal(await page.locator('#kcr-team-class-link').isVisible(),false);
- assert.ok(await page.locator('[data-team-competition=KBC] .kcl-team-settings').isVisible());
- assert.equal(await page.locator('#pTeam [data-act=save-cfg]:visible').count(),1);
+ assert.equal(await page.locator('[data-team-competition=KBC] [data-team-step=config]').count(),0);
+ await page.locator('[data-team-competition=KBC]').getByLabel('본선 시작일',{exact:true}).waitFor();
  for(const width of [360,768,1440]){
   await page.setViewportSize({width,height:850});
   assert.equal((await inspectPage(page)).pageOverflow,false);

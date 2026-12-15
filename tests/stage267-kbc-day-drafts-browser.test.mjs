@@ -13,8 +13,7 @@ try {
   const page=await qa.page(390,950);
   await page.goto(qa.origin+'/assessment/');
   await page.evaluate(a=>{_judge=a;loadAdminPanel();},api.actor);
-  await page.locator('#admin-cfg-round-KBC-stage').waitFor({state:'attached'});
-  assert.deepEqual(await page.locator('#admin-cfg-round-KBC option').allTextContents(),['예선','본선','결선']);
+  await page.locator('#admin-config-card-KBC [data-open-planning]').waitFor({state:'attached'});
   await page.evaluate(a=>{hideOverlay();_judge=a;_selComp={code:'KBC',name:'KBC',currentRound:'본선',optionSettings:{kbcMainDay:'1'},isActive:true};startKbc();},api.actor);
   await page.waitForFunction(()=>participantListForCode_('KBC').length===20);
   assert.deepEqual(await page.locator('#kbc-main-day option').allTextContents(),['본선 1일차','본선 2일차']);
@@ -52,7 +51,7 @@ try {
   assert.deepEqual(page.qaErrors,[]);
   await page.goto(qa.origin+'/registry/?view=schedule');
   await page.evaluate(a=>{actor=a;document.getElementById('loginCard').classList.add('hidden');document.getElementById('main').classList.remove('hidden');loadRegistry();},api.actor);
-  await page.locator('[data-roster-phase=finals]').click();await page.locator('#kbc-roster-day1').click();
+  await page.locator('[data-roster-phase=finals]').click();await page.locator('#kbc-roster-date').selectOption('2026-11-12');
   await page.waitForFunction(()=>document.querySelectorAll('#partTable [data-edit-part]').length===10);
   assert.match(await page.locator('#partTable').innerText(),/김다정/);
   assert.equal(await page.locator('#participant-bulk-prelim-tools').isVisible(),false);
@@ -61,7 +60,7 @@ try {
   assert.equal(await page.locator('#mNo').inputValue(),'100','round-specific table numbers must not overwrite original participant IDs');
   assert.equal(await page.locator('#mMainPrep').inputValue(),'11:00~11:15');
   await page.locator('#participantCancelBtn').click();
-  await page.locator('#kbc-roster-day2').click();
+  await page.locator('#kbc-roster-date').selectOption('2026-11-13');
   assert.equal(await page.locator('#partTable [data-edit-part]').count(),10);
   assert.match(await page.locator('#partTable').innerText(),/최준호/);
   await page.locator('[data-roster-phase=prelim]').click();
@@ -71,7 +70,7 @@ try {
   await page.locator('[data-roster-phase=finals]').click();await page.locator('[data-roster-round="결선"]').click();
   await page.waitForFunction(()=>document.querySelectorAll('#kbc-final-choices input').length===20);
   assert.equal(await page.locator('#partTable [data-edit-part]').count(),0);
-  await page.locator('[data-roster-round="본선"]').click();await page.locator('#kbc-roster-day1').click();
+  await page.locator('[data-roster-round="본선"]').click();await page.locator('#kbc-roster-date').selectOption('2026-11-12');
   await page.screenshot({path:'tmp/stage267-qa/kbc-roster-mobile.png'});
   assert.equal((await inspectPage(page)).pageOverflow,false);assert.deepEqual(page.qaErrors,[]);
   await page.setViewportSize({width:1440,height:1000});

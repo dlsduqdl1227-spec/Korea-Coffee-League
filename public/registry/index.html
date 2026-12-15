@@ -57,6 +57,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{cursor:pointer;filter:inve
 @media(max-width:560px){.schedule-form-grid{grid-template-columns:1fr}.schedule-row{display:block}.schedule-row>*+*{margin-top:7px}.schedule-row-actions{margin-top:10px}.schedule-row-actions .btn{width:auto}.schedule-assignment-tools .btn{width:100%}.participant-list-controls{width:100%;justify-content:flex-start}.participant-sort-select{flex:1 1 170px}.participant-list-controls .btn{flex:0 0 auto}}
 
 #kbc-roster-tools [role="tablist"]{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}
+#kbc-roster-tools [hidden]{display:none!important}
 #kbc-roster-tools [role="tab"]{width:100%;min-height:44px;margin:0;white-space:normal}
 #kbc-roster-tools [role="tab"][aria-selected="true"]{background:#fff;color:#111;border-color:#fff}
 #participant-bulk-prelim-tools.hidden{display:none!important}
@@ -74,7 +75,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{cursor:pointer;filter:inve
 <script defer src="/assets/kcl-ui.js?v=331"></script>
 <link rel="stylesheet" href="/assets/touch-controls.css?v=252">
 <link rel="stylesheet" href="/assets/registry-bulk.css?v=271">
-<script defer src="/assets/registry-rounds.js?v=352"></script>
+<script defer src="/assets/registry-rounds.js?v=353"></script>
 <script src="/assets/kcl-phone.js?v=328"></script>
 <script defer src="/assets/registry-bulk.js?v=352"></script>
 <script src="/assets/competition-catalog.js?v=346"></script>
@@ -216,7 +217,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{cursor:pointer;filter:inve
           <summary>결선 배정 (선택)</summary>
           <div class="schedule-grid">
             <label class="form-field"><span class="field-label">본선 번호</span><input id="mMainNo" placeholder="진출 선수만 입력"></label>
-            <label class="form-field"><span class="field-label">본선 일차</span><select id="mMainDay"><option value="">미지정</option><option value="1">본선 1일차</option><option value="2">본선 2일차</option></select></label>
+            <input id="mMainDay" type="hidden">
             <label class="form-field date-field"><span class="field-label">본선 일정</span><input id="mMainDate" type="date" onclick="openDatePicker_(this)"></label>
             <label class="form-field"><span class="field-label">본선 무대</span><input id="mMainStation" placeholder="A / B"></label>
             <label class="form-field"><span class="field-label">본선 준비시간</span><input id="mMainPrep" placeholder="11:00~11:15"></label>
@@ -261,6 +262,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{cursor:pointer;filter:inve
           </div>
         </div>
         <section id="kbc-roster-tools" class="hidden" aria-label="KBC 진출 선수">
+          <label id="kbc-roster-date-wrap" class="form-field" hidden><span class="field-label">본선 날짜</span><select id="kbc-roster-date" aria-label="본선 날짜"></select></label>
           <div class="btnrow" role="tablist" aria-label="KBC 선수 구분">
             <button type="button" class="btn secondary small" role="tab" id="kbc-roster-day1" onclick="setKbcRosterView_('1')">본선 1일차</button>
             <button type="button" class="btn secondary small" role="tab" id="kbc-roster-day2" onclick="setKbcRosterView_('2')">본선 2일차</button>
@@ -850,7 +852,6 @@ function updateManualParticipantFields(){var code=((document.getElementById('com
   var sort=document.getElementById('participantSortMode');sort.querySelector('[value="schedule"]').hidden=isKcr;
   if(isKcr&&sort.value==='schedule'){sort.value='number-asc';participantSortMode='number-asc';}
   var help=document.getElementById('manualFieldHelp'); if(help)help.textContent='';
-  setFieldVisible_('mMainDay',code==='KBC');
   ['mMainStation','mMainPrep','mMainPerformance'].forEach(function(id){setFieldVisible_(id,code==='KBC');});
   setFieldVisible_('mFinalPrep',code==='KBC'||code==='IKRC',null,code==='IKRC'?'로스팅 준비시간':'결선 준비시간');
   setFieldVisible_('mFinalPerformance',code==='KBC'||code==='IKRC',null,code==='IKRC'?'로스팅 시연시간':'결선 시연시간');
@@ -1038,7 +1039,8 @@ function kbcParticipantRoundText_(r){
   function label(round,schedule,number){return round+' · '+number+'번'+(schedule.date?' · '+schedule.date:'')+(schedule.station?' · '+schedule.station:'')+(schedule.preparationTime?' · 준비 '+schedule.preparationTime:'')+(schedule.performanceTime?' · 시연 '+schedule.performanceTime:'');}
   if(kbcRosterView_==='1'||kbcRosterView_==='2')return label('본선 '+kbcRosterView_+'일차 · '+(r.kbcDisplayOrder||main.dayOrder||'-')+'번째',main,r.mainCupNo);
   if(kbcRosterView_==='final')return label('결선',final,r.finalCupNo);
-  return [participantPrelimDate_(r)?'예선 '+participantPrelimDate_(r):'',r.mainCupNo?label('본선 '+(main.day?main.day+'일차':'일차 미지정'),main,r.mainCupNo):'',r.finalCupNo?label('결선',final,r.finalCupNo):''].filter(Boolean).join(' / ');
+  if(kbcRosterView_==='main'||/^\d{4}-\d{2}-\d{2}$/.test(kbcRosterView_))return label('본선',main,r.mainCupNo);
+  return [participantPrelimDate_(r)?'예선 '+participantPrelimDate_(r):'',r.mainCupNo?label('본선',main,r.mainCupNo):'',r.finalCupNo?label('결선',final,r.finalCupNo):''].filter(Boolean).join(' / ');
 }
 function bindParticipantActionButtons(table){if(!table)return;
   Array.prototype.forEach.call(table.querySelectorAll('[data-edit-part]'),function(btn){btn.onclick=function(){editParticipant(Number(this.getAttribute('data-edit-part')));};});

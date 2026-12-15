@@ -5,7 +5,7 @@ import {auditOperatorAccess,changeOperatorIpBlock,operatorIpBlocked,readOperator
 import {OPERATOR_ACCOUNT_ONLY,OPERATOR_ACCOUNT_TABLE,OPERATOR_ACCOUNT_ACTIONS,accountSessionRecord,linkedOperatorAccount,operatorAccountOnly,runOperatorAccountAction} from '../../lib/operator-accounts.mjs';
 import {siteCopyScope,siteIconSettings,readSiteCopy,changeSiteIcon,changeSiteCopy} from '../../lib/site-appearance.mjs';
 import {isTrustedRequestOrigin,readBoundedJson} from '../../lib/http-security.mjs';
-import {COMPETITION_PLANNING_ACTIONS,runCompetitionPlanningAction} from '../../lib/competition-planning.mjs';
+import {COMPETITION_PLANNING_ACTIONS,runCompetitionPlanningAction,evaluationAt,evaluationPlanColumn} from '../../lib/competition-planning.mjs';
 
 const COMPETITION_CODES = ['KBC', 'KTCC', 'MOC', 'MOB', 'KCR', 'IKRC', 'KCAC'];
 const COMPETITION_NAMES = {
@@ -649,7 +649,7 @@ function resolveRpcHandler_(action,args,env,request){
     });
   };
   if(COMPETITION_PLANNING_ACTIONS.includes(action))return ()=>runCompetitionPlanningAction(action,args,{
-    db:env.DB,now:nowIso,hash:sha256Hex_,registryKey:REGISTRY_REVISION_SETTING_KEY,compareTie:compareTie_,
+    db:env.DB,now:nowIso,today:koreaDateKey_,hash:sha256Hex_,registryKey:REGISTRY_REVISION_SETTING_KEY,compareTie:compareTie_,
     rounds:code=>Object.hasOwn(COMPETITION_ROUNDS,code)?COMPETITION_ROUNDS[code]:null,
     authorize:(actor,code)=>requireManageActorForCode_(env,actor,code,'관리자 또는 담당 대회 팀장만 일정과 진출을 관리할 수 있습니다.'),
     canIdentify:(actor,code,round)=>!participantRoundPolicy_(code,round).identityHidden||actorCanSeeParticipantIdentity_(actor,code),
@@ -836,12 +836,23 @@ const REGISTRY_SECURITY_ACTIONS_=new Map([
   ...['clearOperators','clearParticipants','clearScores','deleteSelectedParticipantData','deleteSelectedScoreData'].map(key=>[key,'REGISTRY_RESET'])
 ]);
 
+function effectiveCompetition_(row,today){
+  if(!row)return row;
+  const evaluation=evaluationAt(row.evaluation_plan,row.code,today);
+  if(!evaluation)return row;
+  return {...row,stored_round:row.current_round,current_round:evaluation.round||row.current_round,is_active:evaluation.open?1:0,evaluation};
+}
+async function readEvaluationCompetition_(env,code){
+  const row=await env.DB.prepare(`SELECT competitions.*, ${evaluationPlanColumn} FROM competitions WHERE code=?`).bind(code).first();
+  return effectiveCompetition_(row,row?.evaluation_plan?koreaDateKey_():'');
+}
 async function getConfig(env, actorArg) {
   if(safeStr(actorArg?.judgeToken).startsWith('paper-entry-')){const actor=await getActor(env,{judgeToken:actorArg.judgeToken});if(!actor?._paperEntry)return {success:false,message:'수기 입력 권한을 다시 확인해주세요.'};const cfg=await env.DB.prepare('SELECT * FROM competitions WHERE code=?').bind(actor._paperEntry.code).first();return {success:true,configs:[rowToConfig(paperEntryConfig_(cfg,actor))]};}
-  const rows = await env.DB.prepare(`SELECT competitions.*,
+  const rows = await env.DB.prepare(`SELECT competitions.*, ${evaluationPlanColumn},
     CASE WHEN code='IKRC' THEN EXISTS(SELECT 1 FROM system_settings WHERE setting_key=?) ELSE 0 END AS ikrc_final_roster_restricted
     FROM competitions ORDER BY id`).bind(IKRC_FINAL_JUDGE_ROSTER_KEY).all();
-  return { success: true, configs: (rows.results || []).map(rowToConfig) };
+  const today=koreaDateKey_();
+  return { success: true, configs: (rows.results || []).map(row=>rowToConfig(effectiveCompetition_(row,today))) };
 }
 const PAPER_ENTRY_KIND='FINAL_PAPER_ENTRY'; // Keep existing tickets valid across the all-round expansion.
 function paperEntryOperatorFingerprint_(row){return JSON.stringify(['id','account_type','name','phone','access','team_group','role','effective_date'].map(key=>row[key]??null));}
@@ -868,8 +879,9 @@ function paperParticipantStation_(cfg,code,round,unit){
 }
 async function paperParticipantOptions_(env,request,actor){
   const code=safeStr(request.competitionCode),round=safeStr(request.round),day=code==='KBC'&&round==='본선'?kbcMainDay_(request.day):'';
-  if(!COMPETITION_ROUNDS[code]?.includes(round)||(code==='KBC'&&round==='본선'&&!day))return {error:{success:false,message:'평가 라운드와 본선 일차를 확인해주세요.'}};
-  const cfg=await env.DB.prepare('SELECT * FROM competitions WHERE code=?').bind(code).first();
+  const eventDate=code==='KBC'&&round==='본선'?normalizeEffectiveDate_(request.eventDate):'';
+  if(!COMPETITION_ROUNDS[code]?.includes(round)||(code==='KBC'&&round==='본선'&&!day&&!eventDate))return {error:{success:false,message:'평가 라운드와 본선 날짜를 확인해주세요.'}};
+  const cfg=await readEvaluationCompetition_(env,code);
   let rows=(await env.DB.prepare('SELECT * FROM participants WHERE competition_code=? ORDER BY id').bind(code).all()).results||[];
   if(code==='KCAC')rows=dedupeKcacParticipantRows_(rows,round);
   rows=sortRoundParticipants_(sortParticipantRowsForCompetition_(rows,code),code,round).filter(row=>paperParticipantUnit_(row,code,round)&&!(code==='KCR'&&round==='예선'&&kcrPrelimPending_(row)));
@@ -877,13 +889,13 @@ async function paperParticipantOptions_(env,request,actor){
   const policy=participantRoundPolicy_(code,round),hideIdentity=policy.identityHidden&&!actorCanSeeParticipantIdentity_(actor,code),targets=[];
   let excluded=0;
   for(const row of rows){
-    if(day&&participantScheduleForRound_(row,round).day!==day)continue;
+    if(eventDate?kbcAssignedEvaluationDate_(row,cfg)!==eventDate:day&&participantScheduleForRound_(row,round).day!==day)continue;
     const unit=paperParticipantUnit_(row,code,round),station=paperParticipantStation_(cfg,code,round,unit);
     if(counts.get(paperUnitKey_(unit))!==1||(['KCR','IKRC'].includes(code)&&!station)){excluded++;continue;}
     const name=hideIdentity?'':safeStr(code==='KTCC'?row.team_name||row.name:row.name);
     const affiliation=hideIdentity?'':safeStr(code==='KTCC'?ktccMemberSummaryFromRow_(row,parseJson(row.extra_json,{})):row.affiliation);
     const display=code==='KTCC'&&round!=='예선'?[name,affiliation?'팀원 '+affiliation:''].filter(Boolean).join(' · '):[(policy.numberLabel||'참가자번호')+' '+unit,name,affiliation,station?.label].filter(Boolean).join(' · ')+(hideIdentity?' · 블라인드':'');
-    const key=await sha256Hex_(JSON.stringify([code,round,day,paperParticipantFingerprint_(row),unit,station]));
+    const key=await sha256Hex_(JSON.stringify([code,round,eventDate||day,paperParticipantFingerprint_(row),unit,station]));
     targets.push({key,unit,name,affiliation,display,identityHidden:!!hideIdentity,stationId:station?.id||'',station,row});
   }
   return {targets,cfg,day,excluded};
@@ -906,17 +918,23 @@ function paperEntryConfig_(cfg,actor){
   if(context.participant?.station){
     const field=context.code==='KCR'?'kcrStations':'ikrcStations',original=options[field]||{},station={...context.participant.station};
     const number=Number(context.code==='IKRC'?context.participant.unit.split('-').at(-1):context.participant.unit);
-    station.start=number;station.end=number;if(context.code==='KCR')station.cupNumbers=[context.participant.unit];
+    station.start=number;station.end=number;station.cupNumbers=[String(number)];
     options[field]={...original,stations:[station],byRound:{...(original.byRound||{}),[context.round]:[station]}};
     if(context.code==='KCR')options.kcrProcesses={...(options.kcrProcesses||{}),[safeStr(station.process).toLowerCase()]:true};
   }
-  return {...cfg,current_round:context.round,is_active:1,option_settings:JSON.stringify(options)};
+  return {...cfg,current_round:context.round,is_active:1,evaluation:null,paper_event_date:context.eventDate||'',option_settings:JSON.stringify(options)};
 }
 async function getPaperEntryRoster_(env,request,actorArg){
   const checked=strictCompetitionCode_(request&&request.competitionCode,'수기 입력');if(checked.error)return checked.error;
   const code=checked.code,manager=await paperEntryManager_(env,actorArg,code);if(manager.error)return manager.error;
   const rows=(await env.DB.prepare('SELECT * FROM operators ORDER BY name,id').all()).results||[];
-  return {success:true,competitionCode:code,rounds:COMPETITION_ROUNDS[code],judges:rows.filter(row=>paperEntryTargetAllowed_(row,code)).map(row=>({id:Number(row.id),name:safeStr(row.name),role:safeStr(row.role),team:safeStr(row.team_group),date:safeStr(row.effective_date)}))};
+  let mainDates=[];
+  if(code==='KBC'){
+    const cfg=await readEvaluationCompetition_(env,code);
+    const registered=(await env.DB.prepare("SELECT * FROM participants WHERE competition_code='KBC' AND COALESCE(main_cup_no,'')<>''").all()).results||[];
+    mainDates=[...new Set(registered.map(row=>kbcAssignedEvaluationDate_(row,cfg)).filter(Boolean))].sort();
+  }
+  return {success:true,competitionCode:code,rounds:COMPETITION_ROUNDS[code],mainDates,judges:rows.filter(row=>paperEntryTargetAllowed_(row,code)).map(row=>({id:Number(row.id),name:safeStr(row.name),role:safeStr(row.role),team:safeStr(row.team_group),date:safeStr(row.effective_date)}))};
 }
 async function createPaperEntrySessions_(env,request,actorArg){
   const checked=strictCompetitionCode_(request&&request.competitionCode,'수기 입력');if(checked.error)return checked.error;
@@ -937,7 +955,8 @@ async function createPaperEntrySessions_(env,request,actorArg){
   for(const target of targets){
     const token='paper-entry-'+uuid(),context={code,round,day:code==='KBC'&&round==='본선'?kbcMainDay_(request.day):'',replaceExisting:true,managerToken:manager.token,targetId:Number(target.id),targetFingerprint:paperEntryOperatorFingerprint_(target),managerName:safeStr(manager.actor.name),managerIdentity:operatorIdentityKey_(manager.actor.name,manager.actor.phone),createdAt:created};
     if(participant){context.participant=participant;context.ktccStage=code==='KTCC'&&round==='결선'?request.ktccStage:'';}
-    const draftParts=[code,round,context.day,context.targetId,context.managerIdentity];if(participant)draftParts.push([participant.row.id,participant.unit,context.ktccStage]);
+    if(code==='KBC'&&round==='본선'&&participant)context.eventDate=normalizeEffectiveDate_(request.eventDate);
+    const draftParts=[code,round,context.eventDate||context.day,context.targetId,context.managerIdentity];if(participant)draftParts.push([participant.row.id,participant.unit,context.ktccStage]);
     context.draftScope=await sha256Hex_(JSON.stringify(draftParts));
     statements.push(env.DB.prepare('INSERT INTO sessions(token,kind,payload_json,expires_at,created_at) VALUES(?,?,?,?,?)').bind(token,PAPER_ENTRY_KIND,JSON.stringify(context),expires,created));
     entries.push({token,operatorId:Number(target.id),name:safeStr(target.name),role:safeStr(target.role)});
@@ -1206,6 +1225,8 @@ function rowToConfig(r) {
     debriefingPhases: debriefPublicationPhases_(r),
     smsPrefix: r.sms_prefix || r.code,
     optionSettings: parseJson(r.option_settings, {}),
+    ...(r.evaluation ? {evaluationMode:r.evaluation.mode} : {}),
+    ...(r.paper_event_date||r.evaluation?.eventDate ? {evaluationDate:r.paper_event_date||r.evaluation.eventDate} : {}),
     ...(r.ikrc_final_roster_restricted ? {ikrcFinalRosterRestricted:true} : {})
   };
 }
@@ -2122,7 +2143,7 @@ async function ikrcFinalJudgeAccessError_(env, actor, round, category) {
 async function checkIkrcFinalJudgeAccess(env, actorArg) {
   const auth = await requireActorForCode_(env, {judgeToken:safeStr(actorArg?.judgeToken)}, 'IKRC', 'IKRC 평가 로그인이 만료되었습니다. 다시 로그인해주세요.');
   if (!auth.ok) return auth.res;
-  const cfg = paperEntryConfig_(await env.DB.prepare("SELECT current_round FROM competitions WHERE code='IKRC'").first(),auth.actor);
+  const cfg = paperEntryConfig_(await readEvaluationCompetition_(env,'IKRC'),auth.actor);
   if (!cfg || normalizeRoundForCompetition_('IKRC', cfg.current_round) !== '결선') {
     return {success:false, message:'IKRC 운영 라운드가 변경되었습니다. 평가 화면을 다시 열어주세요.'};
   }
@@ -3317,11 +3338,16 @@ function participantScheduleSortMeta_(row) {
 function mobActiveParticipantDateFromConfig_(cfg) {
   // 현장 예선의 표시일(예: 8/7)을 결선 선수 필터로 재사용하지 않습니다.
   const round = normalizeRoundForCompetition_('MOB', cfg && (cfg.current_round || cfg.currentRound) || '예선');
-  if (round !== '예선') return '';
+  if (round !== '예선'||cfg?.evaluation) return '';
   const options = cfg && cfg.optionSettings && typeof cfg.optionSettings === 'object'
     ? cfg.optionSettings
     : parseJson(cfg && cfg.option_settings, {});
   return normalizeEffectiveDate_(options && (options.mobParticipantDate || options.mobActiveParticipantDate));
+}
+function mobEvaluationParticipantDate_(cfg,rows){
+  if(cfg?.evaluation?.mode!=='schedule')return mobActiveParticipantDateFromConfig_(cfg);
+  if(cfg.current_round!=='예선'||!cfg.evaluation.open)return '';
+  return rows.some(row=>participantScheduleForRound_(row,'예선').date)?cfg.evaluation.date:'';
 }
 function mobActiveParticipantUnitsFromRows_(cfg, participantRows, requestedDate = '') {
   const activeDate = normalizeEffectiveDate_(requestedDate) || mobActiveParticipantDateFromConfig_(cfg);
@@ -4252,6 +4278,12 @@ function participantScheduleForRound_(row, round) {
     team:safeStr(extra['심사조'] || extra.judgeTeam || extra.teamGroup || extra['평가조'])
   };
 }
+function kbcAssignedEvaluationDate_(row,cfg){
+  const schedule=participantScheduleForRound_(row,'본선');
+  if(schedule.date)return schedule.date;
+  const dates=parseJson(cfg?.evaluation_plan,{}).dates?.본선;
+  return schedule.day==='1'?safeStr(dates?.start):schedule.day==='2'?safeStr(dates?.end):'';
+}
 function participantRoundOrder_(row, code, round) {
   const extra=parseJson(row && row.extra_json, {});
   const order=Number(extra.roundSchedules && extra.roundSchedules[round] && extra.roundSchedules[round].order);
@@ -4314,7 +4346,7 @@ async function getParticipantAssignments(env, competitionCode, actorArg) {
   const code = safeStr(competitionCode).toUpperCase();
   const actor = await getActor(env, actorArg);
   if (!hasAccess(actor, code)) return { success: false, message: '이 대회 참가자 목록 조회 권한이 없습니다.' };
-  const cfg = paperEntryConfig_(await env.DB.prepare('SELECT current_round, option_settings FROM competitions WHERE code=?').bind(code).first(),actor);
+  const cfg = paperEntryConfig_(await readEvaluationCompetition_(env,code),actor);
   const currentRound = normalizeRoundForCompetition_(code, cfg && cfg.current_round || '예선');
   const rows = await env.DB.prepare('SELECT * FROM participants WHERE competition_code=? ORDER BY id').bind(code).all();
   const policy = participantRoundPolicy_(code, currentRound);
@@ -4326,6 +4358,8 @@ async function getParticipantAssignments(env, competitionCode, actorArg) {
   if (currentRound !== '예선') {
     sourceRows = sortRoundParticipants_(sourceRows.filter(row => safeStr(participantRoundNumber_(row, code, currentRound))),code,currentRound);
   }
+  const kbcEventDate=code==='KBC'&&currentRound==='본선'?(actor?._paperEntry?.eventDate||cfg?.evaluation?.eventDate||''):'';
+  if(kbcEventDate)sourceRows=sourceRows.filter(row=>kbcAssignedEvaluationDate_(row,cfg)===kbcEventDate);
   if (code === 'KCAC') sourceRows = dedupeKcacParticipantRows_(sourceRows, currentRound);
   if (code === 'KCAC' && currentRound !== '예선') sourceRows = sortRoundParticipants_(sourceRows,code,currentRound);
   const completedOfficialUnits = new Map();
@@ -4351,7 +4385,7 @@ async function getParticipantAssignments(env, competitionCode, actorArg) {
   const hasCurrentMobSchedule = currentRound === '예선' || sourceRows.some(row => !!participantScheduleForRound_(row, currentRound).date);
   const mobDatedPermission = !mobManager && hasCurrentMobSchedule && mobPermissionRows.some(row => !!normalizeEffectiveDate_(row && (row.effectiveDate || row.effective_date)));
   const mobPermissionDate = normalizeEffectiveDate_(actor && actor.permissionDate) || koreaDateKey_();
-  const mobActiveParticipantDate = code === 'MOB' ? mobActiveParticipantDateFromConfig_(cfg) : '';
+  const mobActiveParticipantDate = code === 'MOB' ? mobEvaluationParticipantDate_(cfg,sourceRows) : '';
   const mobParticipantScopeDate = mobActiveParticipantDate || (mobDatedPermission ? mobPermissionDate : '');
   const mobActorTeam = actorTeamForCompetition_(actor,'MOB');
   let scopedRows = code !== 'MOB' || mobManager ? sourceRows : sourceRows.filter(r => {
@@ -4366,11 +4400,11 @@ async function getParticipantAssignments(env, competitionCode, actorArg) {
   const assignments = scopedRows.map(r => {
     const extra = parseJson(r.extra_json, {});
     const schedule = participantScheduleForRound_(r, currentRound);
-    const competitionDate = schedule.date;
+    const competitionDate = kbcEventDate||schedule.date;
     const operatingDay = schedule.day;
     const scheduleTeam = schedule.team;
     const scheduleLabel = code==='KBC' && currentRound==='본선'
-      ? ['본선 '+(operatingDay?operatingDay+'일차':'일차 미지정'),competitionDate].filter(Boolean).join(' · ')
+      ? kbcEventDate||['본선 '+(operatingDay?operatingDay+'일차':'일차 미지정'),competitionDate].filter(Boolean).join(' · ')
       : code==='KBC' && currentRound==='결선' ? ['결선 1일차',competitionDate].filter(Boolean).join(' · ') : competitionDate || operatingDay;
     const number = actor?._paperEntry?.participant?.unit || participantRoundNumber_(r, code, currentRound);
     const rawName = code === 'KTCC' ? (r.team_name || r.name || '') : (r.name || '');
@@ -4463,7 +4497,7 @@ async function getStationCupParticipants(env, codeArg, roundArg, actorArg) {
   });
   return {success:true, competitionCode:code, currentRound:round, stations:stations.map(station => {
     const cups = [];
-    const numbers = code === 'KCR' ? kcrStationUnitsServer_(station) : Array.from({length:station.end-station.start+1},(_,i)=>station.start+i);
+    const numbers = code === 'KCR' ? kcrStationUnitsServer_(station) : ikrcStationNumbersServer_(station);
     for (const n of numbers) {
       const unit = code === 'IKRC' ? `${station.prefix}-${n}` : String(n);
       const participants = byUnit.get(normalize(unit)) || [];
@@ -4490,10 +4524,13 @@ function ikrcBlindUnitFromRow_(row, round, allowed) {
   const legacy = safeStr(row && row[legacyField]).toUpperCase().replace(/\s+/g, '');
   return legacy && (!allowed || allowed.has(legacy)) ? legacy : '';
 }
+function ikrcStationNumbersServer_(station){
+  return Array.isArray(station.cupNumbers)?station.cupNumbers:Array.from({length:station.end-station.start+1},(_,index)=>String(station.start+index));
+}
 function ikrcUnitsForStationsServer_(stations) {
   const rows = [];
   (stations || []).forEach(station => {
-    for (let no=Number(station.start); no<=Number(station.end); no++) {
+    for (const no of ikrcStationNumbersServer_(station)) {
       rows.push({ stationId:station.id, stationLabel:station.label, prefix:station.prefix, unit:`${station.prefix}-${no}` });
     }
   });
@@ -4502,7 +4539,7 @@ function ikrcUnitsForStationsServer_(stations) {
 async function getIkrcBlindAssignments(env, actorArg) {
   const auth = await requireManageActorForCode_(env, actorArg, 'IKRC', 'IKRC 블라인드 배정은 관리자 또는 IKRC 대회팀장만 확인할 수 있습니다.');
   if (!auth.ok) return auth.res;
-  const cfg = await env.DB.prepare('SELECT * FROM competitions WHERE code=?').bind('IKRC').first();
+  const cfg = await readEvaluationCompetition_(env,'IKRC');
   if (!cfg) return { success:false, message:'IKRC 대회 설정을 찾을 수 없습니다.' };
   const round = normalizeRoundForCompetition_('IKRC', cfg.current_round || '예선');
   const field = ikrcAssignmentFieldForRound_(round);
@@ -4539,7 +4576,7 @@ async function getIkrcBlindAssignments(env, actorArg) {
 async function saveIkrcStationSettings(env, payload, actorArg) {
   const auth = await requireManageActorForCode_(env, actorArg, 'IKRC', 'IKRC 스테이션 설정 저장은 관리자 또는 IKRC 대회팀장만 가능합니다.');
   if (!auth.ok) return auth.res;
-  const cfg = await env.DB.prepare('SELECT * FROM competitions WHERE code=?').bind('IKRC').first();
+  const cfg = await readEvaluationCompetition_(env,'IKRC');
   if (!cfg) return { success:false, message:'IKRC 대회 설정을 찾을 수 없습니다.' };
   const activeRound = normalizeRoundForCompetition_('IKRC', cfg.current_round || '예선');
   const editRound = safeStr(payload?.editRound);
@@ -4582,8 +4619,8 @@ async function saveIkrcStationSettings(env, payload, actorArg) {
 
   const nextOptions=stationChanged?Object.assign({},currentOptions,{ikrcStations:checked.settings}):currentOptions;
   if (stationChanged) {
-    const saved=await env.DB.prepare('UPDATE competitions SET option_settings=?, updated_at=? WHERE code=? AND option_settings IS ? AND current_round IS ?')
-      .bind(JSON.stringify(nextOptions), nowIso(), 'IKRC',cfg.option_settings,cfg.current_round).run();
+    const saved=await env.DB.prepare("UPDATE competitions SET option_settings=?, updated_at=? WHERE code=? AND option_settings IS ? AND current_round IS ? AND (SELECT setting_value FROM system_settings WHERE setting_key='competition_planning_v1:IKRC') IS ?")
+      .bind(JSON.stringify(nextOptions), nowIso(), 'IKRC',cfg.option_settings,cfg.stored_round??cfg.current_round,cfg.evaluation_plan??null).run();
     if(saved.meta?.changes!==1)return {success:false,message:'운영 설정이 변경되었습니다. 운영 정보를 다시 불러와주세요.'};
     // 스테이션 범위가 달라지면 이전 범위의 최종확정 기록은 더 이상 유효하지 않다.
     if(round===activeRound)await env.DB.prepare("DELETE FROM sessions WHERE kind='IKRC_STATION_FINALIZATION'").run();
@@ -4605,7 +4642,7 @@ async function saveIkrcStationSettings(env, payload, actorArg) {
 async function saveIkrcBlindAssignments(env, payload, actorArg) {
   const auth = await requireManageActorForCode_(env, actorArg, 'IKRC', 'IKRC 블라인드 배정 저장은 관리자 또는 IKRC 대회팀장만 가능합니다.');
   if (!auth.ok) return auth.res;
-  const cfg = await env.DB.prepare('SELECT * FROM competitions WHERE code=?').bind('IKRC').first();
+  const cfg = await readEvaluationCompetition_(env,'IKRC');
   if (!cfg) return { success:false, message:'IKRC 대회 설정을 찾을 수 없습니다.' };
   const round = normalizeRoundForCompetition_('IKRC', cfg.current_round || '예선');
   const requestedRound = normalizeRoundForCompetition_('IKRC', payload && payload.currentRound || round);
@@ -5760,13 +5797,24 @@ function normalizeIkrcStationListServer_(source, strict=false, competitionCode='
     usedIds.add(id);
     const label = safeStr(item.label).slice(0, 40) || `스테이션 ${index + 1}`;
     let prefix = safeStr(item.prefix).toUpperCase().replace(/[^0-9A-Z가-힣]/g, '').slice(0, 8) || fallback;
+    let cupNumbers=null;
+    if(code==='IKRC'&&Array.isArray(item.cupNumbers)){
+      cupNumbers=item.cupNumbers.map(raw=>{
+        const text=safeStr(raw).toUpperCase(),num=text.startsWith(prefix+'-')?text.slice(prefix.length+1):text;
+        return /^\d+$/.test(num)&&Number(num)>=1&&Number(num)<=maxRangeNumber?String(Number(num)):'';
+      });
+      if(!cupNumbers.length||cupNumbers.length>maxPerStation||cupNumbers.includes('')||new Set(cupNumbers).size!==cupNumbers.length){
+        if(strict)return {ok:false,message:`${label}: 중복 없이 1~${maxRangeNumber} 사이의 번호를 ${maxPerStation}개 이내로 지정해주세요.`,list:[]};
+        cupNumbers=null;
+      }
+    }
     let start = Math.floor(Number(item.start));
     let end = Math.floor(Number(item.end));
     if (!Number.isFinite(start) || start < 1 || start > maxRangeNumber) start = 1;
     if (!Number.isFinite(end) || end < 1 || end > maxRangeNumber) end = 10;
     if (strict && used.has(prefix)) return { ok:false, message:`${code} 스테이션 코드는 서로 달라야 합니다: ${prefix}`, list:[] };
-    if (strict && end < start) return { ok:false, message:`스테이션 ${index + 1}의 끝 번호는 시작 번호보다 작을 수 없습니다.`, list:[] };
-    if (strict && end - start + 1 > maxPerStation) return { ok:false, message:`${code} 스테이션 ${index + 1}은 최대 ${maxPerStation}개 ${code === 'KCR' ? '컵' : '샘플'}까지 지정할 수 있습니다.`, list:[] };
+    if (strict && !cupNumbers && end < start) return { ok:false, message:`스테이션 ${index + 1}의 끝 번호는 시작 번호보다 작을 수 없습니다.`, list:[] };
+    if (strict && !cupNumbers && end - start + 1 > maxPerStation) return { ok:false, message:`${code} 스테이션 ${index + 1}은 최대 ${maxPerStation}개 ${code === 'KCR' ? '컵' : '샘플'}까지 지정할 수 있습니다.`, list:[] };
     if (used.has(prefix)) {
       prefix = fallback;
       let suffix = 2;
@@ -5774,6 +5822,7 @@ function normalizeIkrcStationListServer_(source, strict=false, competitionCode='
     }
     if (end < start) end = start;
     if (end - start + 1 > maxPerStation) end = start + maxPerStation - 1;
+    if(cupNumbers){start=Math.min(...cupNumbers.map(Number));end=Math.max(...cupNumbers.map(Number));}
     used.add(prefix);
     const stationPurposeEnabled = code === 'IKRC' || code === 'KCR';
     const useForCalibration = stationPurposeEnabled ? purposeFlag(item.useForCalibration, true) : true;
@@ -5782,7 +5831,7 @@ function normalizeIkrcStationListServer_(source, strict=false, competitionCode='
       return { ok:false, message:`${label}은 켈리브레이션용 또는 대회용 중 하나 이상을 선택해야 합니다.`, list:[] };
     }
     list.push(stationPurposeEnabled
-      ? { id, label:code === 'KCR' ? `스테이션 ${index + 1}` : label, prefix, start, end, useForCalibration, useForCompetition, ...(code === 'KCR' ? {numberMode:'participant'} : {}) }
+      ? { id, label:code === 'KCR' ? `스테이션 ${index + 1}` : label, prefix, start, end, useForCalibration, useForCompetition, ...(code === 'KCR' ? {numberMode:'participant'} : {}), ...(cupNumbers?{cupNumbers}:{}) }
       : { id, label, prefix, start, end });
   }
   return { ok:true, list };
@@ -5831,7 +5880,7 @@ function ikrcStationSettingsServer_(cfg, roundOverride) {
   return normalized.ok ? normalized.list : normalizeIkrcStationListServer_([{prefix:'A',start:1,end:10},{prefix:'B',start:1,end:10}], false).list;
 }
 function ikrcStationFingerprintServer_(stations) {
-  return (stations || []).map(station => [station.id, station.label, station.prefix, station.start, station.end, station.useForCalibration !== false ? 1 : 0, station.useForCompetition !== false ? 1 : 0].join(':')).join('|');
+  return (stations || []).map(station => [station.id, station.label, station.prefix, station.start, station.end, station.useForCalibration !== false ? 1 : 0, station.useForCompetition !== false ? 1 : 0, (station.cupNumbers||[]).join(',')].join(':')).join('|');
 }
 function ikrcStationsForPurposeServer_(cfg, roundOverride, purpose='competition') {
   const calibration = safeStr(purpose).toLowerCase() === 'calibration';
@@ -5873,7 +5922,7 @@ function ikrcUnitBelongsToStationServer_(unit, station) {
   const match = normalized.match(/^(.+?)-(\d+)$/);
   if (!match || match[1] !== prefix) return false;
   const number = Number(match[2]);
-  return Number.isFinite(number) && number >= Number(station.start) && number <= Number(station.end);
+  return Array.isArray(station.cupNumbers)?station.cupNumbers.includes(String(number)):Number.isFinite(number) && number >= Number(station.start) && number <= Number(station.end);
 }
 function ikrcPayloadStationEvidenceTokensServer_(payload, fallbackUnit='') {
   payload = payload && typeof payload === 'object' ? payload : {};
@@ -6158,9 +6207,9 @@ function validateIkrcStationSubmission_(payload, cfg) {
   const stationId = safeStr(payload && payload.stationId).toLowerCase();
   const station = settings.find(item => safeStr(item.id).toLowerCase() === stationId);
   if (!station) return { ok:false, message:`현재 ${purpose === 'calibration' ? '켈리브레이션' : '대회평가'}용으로 열린 IKRC 스테이션을 다시 선택해주세요.` };
-  const expectedUnits = Array.from({ length:station.end - station.start + 1 }, (_, idx) => `${station.prefix}-${station.start + idx}`);
+  const expectedUnits = ikrcStationNumbersServer_(station).map(number=>`${station.prefix}-${number}`);
   if (rows.length !== expectedUnits.length) {
-    return { ok:false, message:`${station.label} 평가는 ${expectedUnits[0]}부터 ${expectedUnits[expectedUnits.length - 1]}까지 ${expectedUnits.length}개 샘플이 모두 있어야 저장됩니다.` };
+    return { ok:false, message:`${station.label} 평가는 ${expectedUnits.length}개 샘플(${expectedUnits.join(', ')})이 모두 있어야 저장됩니다.` };
   }
   const actualUnits = rows.map(row => {
     const inferred = inferScorePayload(Object.assign({}, payload, { rows:[row] }));
@@ -6269,11 +6318,12 @@ async function submitScores(env, payload, signature, request = null) {
   if (initial.code === 'KCR' && rows.length > 20) {
     return { success:false, message:'KCR은 기록 안전을 위해 한 번에 최대 20개 컵까지 제출할 수 있습니다. 범위를 나누어 진행해주세요.' };
   }
-  const cfg = paperEntryConfig_(await env.DB.prepare('SELECT current_round, option_settings, is_active FROM competitions WHERE code=?').bind(initial.code).first(),auth.actor);
-  if (cfg && Number(cfg.is_active) === 0 && requestedEvaluationCategory === 'competition' && !hasManageAccess(auth.actor, initial.code)) {
+  const cfg = paperEntryConfig_(await readEvaluationCompetition_(env,initial.code),auth.actor);
+  if (cfg && Number(cfg.is_active) === 0 && requestedEvaluationCategory === 'competition' && !paperContext && (cfg.evaluation||!hasManageAccess(auth.actor, initial.code))) {
     return { success:false, message:'현재 대회가 닫혀 있어 새 평가를 제출할 수 없습니다. 입력 내용은 유지됩니다. 운영팀장에게 대회 오픈 상태를 확인해주세요.' };
   }
   const requestedRound = safeStr(initial.round);
+  if(!requestedRound&&cfg?.evaluation&&!paperContext&&requestedEvaluationCategory==='competition')return {success:false,message:'평가 라운드를 확인할 수 없습니다. 입력은 유지되며 평가 화면을 다시 열어주세요.'};
   if (requestedRound && cfg && normalizeRoundForCompetition_(initial.code, requestedRound) !== normalizeRoundForCompetition_(initial.code, cfg.current_round)) {
     return { success:false, message:'평가를 시작한 라운드와 현재 운영 라운드가 다릅니다. 입력 내용은 유지됩니다. 운영팀장에게 라운드를 확인한 뒤 다시 제출해주세요.' };
   }
@@ -6282,14 +6332,27 @@ async function submitScores(env, payload, signature, request = null) {
     : safeStr(initial.round || (cfg && cfg.current_round) || '예선');
   if (initial.code === 'KCR') basePayload.round = submitRound;
   if(initial.code==='KTCC'&&submitRound!=='예선')for(let i=0;i<rows.length;i++){const error=await ktccOpponentError_(env,basePayload,i);if(error)return {success:false,message:error};}
+  if(initial.code==='KBC'&&submitRound==='결선'&&cfg?.evaluation&&!paperContext){
+    const finalist=Number(basePayload.participantId)>0&&await env.DB.prepare("SELECT id FROM participants WHERE competition_code='KBC' AND id=? AND final_cup_no=?").bind(Number(basePayload.participantId),initial.unit).first();
+    if(!finalist)return {success:false,message:'결선 진출 명단에 배정된 선수만 평가할 수 있습니다. 입력한 점수와 코멘트는 유지됩니다.'};
+  }
   if (initial.code === 'KBC' && submitRound === '본선') {
     const registered = (await env.DB.prepare("SELECT * FROM participants WHERE competition_code='KBC' AND COALESCE(main_cup_no,'')<>''").all()).results || [];
-    if (registered.length && (safeStr(basePayload.operatingDay) || kbcMainDay_(parseJson(cfg && cfg.option_settings, {}).kbcMainDay) || registered.some(p=>participantScheduleForRound_(p,'본선').day))) {
+    const eventDate=paperContext?.eventDate||(!paperContext?cfg?.evaluation?.eventDate:'');
+    if(eventDate){
+      if(!paperContext&&normalizeEffectiveDate_(basePayload.evaluationDate)!==eventDate)return {success:false,message:'운영 중인 본선 날짜가 바뀌었습니다. 입력 내용은 유지됩니다.'};
+      for(let index=0;index<rows.length;index++){
+        const item=extractExtraSingleRow_(basePayload,'KBC',index),unit=participantEvaluationCompletionUnitKey_('KBC',itemNumber_(item)||(index===0?initial.unit:''));
+        const matches=registered.filter(p=>participantEvaluationCompletionUnitKey_('KBC',p.main_cup_no)===unit);
+        if(matches.length!==1||kbcAssignedEvaluationDate_(matches[0],cfg)!==eventDate)return {success:false,message:'선택한 본선 날짜에 배정된 선수만 제출할 수 있습니다. 점수와 코멘트는 유지됩니다.'};
+      }
+      basePayload.evaluationDate=eventDate;
+    }else if (registered.length && (safeStr(basePayload.operatingDay) || kbcMainDay_(parseJson(cfg && cfg.option_settings, {}).kbcMainDay) || registered.some(p=>participantScheduleForRound_(p,'본선').day))) {
       const configuredDay = kbcMainDay_(parseJson(cfg && cfg.option_settings, {}).kbcMainDay);
       const declaredDay = kbcMainDay_(basePayload.operatingDay);
       const selectedDay = declaredDay || configuredDay;
       if (!selectedDay) return {success:false,message:'본선 일차를 선택해주세요. 입력 내용은 유지됩니다.'};
-      if (!hasManageAccess(auth.actor, 'KBC') && configuredDay && selectedDay !== configuredDay) return {success:false,message:'현재 운영 중인 본선 일차가 변경되었습니다. 입력 내용은 유지되며 운영팀장에게 확인해주세요.'};
+      if (!paperContext && (cfg?.evaluation||!hasManageAccess(auth.actor, 'KBC')) && configuredDay && selectedDay !== configuredDay) return {success:false,message:'현재 운영 중인 본선 일차가 변경되었습니다. 입력 내용은 유지되며 운영팀장에게 확인해주세요.'};
       for (let index=0; index<rows.length; index++) {
         const item = extractExtraSingleRow_(basePayload, 'KBC', index);
         const unit = participantEvaluationCompletionUnitKey_('KBC', itemNumber_(item) || (index===0 ? initial.unit : ''));
@@ -6314,15 +6377,15 @@ async function submitScores(env, payload, signature, request = null) {
       rows[0].extraFields={...(rows[0].extraFields||{}),'결선 심사방식':'4인 합산 160점','창작주제':'동물'};
     }
   }
-  if (initial.code === 'MOB' && !hasManageAccess(auth.actor, 'MOB')) {
-    const mobParticipantDate = mobActiveParticipantDateFromConfig_(cfg);
+  if (initial.code === 'MOB' && !paperContext && !hasManageAccess(auth.actor, 'MOB')) {
+    const automatic=cfg?.evaluation?.mode==='schedule'&&submitRound==='예선';
+    const participantRows=automatic?(await env.DB.prepare('SELECT * FROM participants WHERE competition_code=? ORDER BY id').bind('MOB').all()).results||[]:null;
+    const mobParticipantDate = mobEvaluationParticipantDate_(cfg,participantRows||[]);
     if (mobParticipantDate) {
-      const participantRows = await env.DB.prepare('SELECT * FROM participants WHERE competition_code=? ORDER BY id').bind('MOB').all();
-      const validParticipant = (participantRows.results || []).some(row => {
+      const candidates=participantRows||(await env.DB.prepare('SELECT * FROM participants WHERE competition_code=? ORDER BY id').bind('MOB').all()).results||[];
+      const validParticipant = candidates.some(row => {
         if (safeStr(participantRoundNumber_(row, 'MOB', submitRound)) !== safeStr(initial.unit)) return false;
-        const extra = parseJson(row.extra_json, {});
-        const rowDate = normalizeEffectiveDate_(extra['대회일'] || extra.competitionDate || extra.competition_date || extra['예선일'] || extra['날짜']);
-        return rowDate === mobParticipantDate;
+        return participantScheduleForRound_(row,'예선').date === mobParticipantDate;
       });
       if (!validParticipant) {
         return { success:false, message:`현재 MOB 평가 참가자 표시일은 ${mobParticipantDate}입니다. 평가 화면을 새로고침하고 오늘 참가자를 다시 선택해주세요.` };
@@ -6733,7 +6796,8 @@ async function getReviewList(env, competitionCode, actorArg) {
   const code = safeStr(competitionCode).toUpperCase();
   const auth = await requireActorForCode_(env, actorArg, code, '검수 조회 권한이 없습니다. 다시 로그인해주세요.');
   if (!auth.ok) return auth.res;
-  const cfg = await env.DB.prepare('SELECT * FROM competitions WHERE code=?').bind(code).first();
+  const cfg = await readEvaluationCompetition_(env,code);
+  const historicalRound=cfg?.stored_round??cfg?.current_round;
   const scopedParticipantRowsRaw = code === 'MOB'
     ? await env.DB.prepare('SELECT * FROM participants WHERE competition_code=? ORDER BY id ASC').bind(code).all()
     : null;
@@ -6742,7 +6806,7 @@ async function getReviewList(env, competitionCode, actorArg) {
     ? (normalizeEffectiveDate_(actorArg && actorArg.mobReviewDate) || mobActiveParticipantDateFromConfig_(cfg))
     : '';
   const rowsRaw = await env.DB.prepare('SELECT * FROM scores WHERE competition_code=? ORDER BY id DESC').bind(code).all();
-  if (code === 'IKRC') rowsRaw.results = ikrcApplyFinalPanel_(rowsRaw.results || [], await loadIkrcFinalPanel_(env), cfg && cfg.current_round);
+  if (code === 'IKRC') rowsRaw.results = ikrcApplyFinalPanel_(rowsRaw.results || [], await loadIkrcFinalPanel_(env), historicalRound);
   const rawAll = scopeMobScoreRowsToActiveDate_(code, cfg, scopedParticipantRows, rowsRaw.results || [], mobReviewDate);
   const manager = reviewManageAllowed_(auth.actor, code, actorArg);
   const closedStations = code === 'KCR' ? kcrClosedPrelimStations_(cfg) : [];
@@ -6781,15 +6845,15 @@ async function getReviewList(env, competitionCode, actorArg) {
     conversionRows = [target];
   }
   let list = conversionRows.flatMap(r => preparedRows
-    ? [rowToReviewItem(r,code,compactReview && !finalOfficialEvaluation_(r) ? [] : headers,cfg && cfg.current_round,0,preparedRows.get(r.id))]
-    : rowToReviewItems_(r, code, headers, cfg && cfg.current_round));
+    ? [rowToReviewItem(r,code,compactReview && !finalOfficialEvaluation_(r) ? [] : headers,historicalRound,0,preparedRows.get(r.id))]
+    : rowToReviewItems_(r, code, headers, historicalRound));
   if(code==='KTCC')await applyKtccHiddenMissions_(env,list);
   if (closedIds.size) list = list.filter(item => hasManageAccess(auth.actor, code) || !closedIds.has(Number(item.scoreRowId)))
     .map(item => closedIds.has(Number(item.scoreRowId)) ? {...item,stationClosed:true} : item);
   if ((manager || (code === 'KCR' && hasAdmin(auth.actor))) && list.length) {
     const pRows = scopedParticipantRowsRaw || await env.DB.prepare('SELECT * FROM participants WHERE competition_code=? ORDER BY id ASC').bind(code).all();
     const pIdx = indexParticipantIdentities_(pRows.results || [], code);
-    list = list.map(item => enrichReviewItemWithParticipant_(item, lookupParticipantIdentity_(pIdx, item.round || item['라운드'] || (cfg && cfg.current_round), itemNumber_(item) || item.unit), code));
+    list = list.map(item => enrichReviewItemWithParticipant_(item, lookupParticipantIdentity_(pIdx, item.round || item['라운드'] || historicalRound, itemNumber_(item) || item.unit), code));
   }
   // 명시적인 켈리브레이션 데이터는 공식 검수에서 분리한다. KCR 결과 확인 화면에서만 읽기 전용으로 노출한다.
   if (calibrationOnly) list = list.filter(item => isCalibrationMode_(item['모드'] || item.mode));
@@ -6801,7 +6865,7 @@ async function getReviewList(env, competitionCode, actorArg) {
     supersededCount = latest.supersededCount;
     if (!compactReview) {
       const comparisons = detailRequested ? latestIkrcReviewItems_(kcrReviewPeerRowsForItem_(kcrPeerRows,list[0])
-        .flatMap(row => rowToReviewItems_(row,code,[],cfg && cfg.current_round))).list : list;
+        .flatMap(row => rowToReviewItems_(row,code,[],historicalRound))).list : list;
       const comparisonIndex = indexKcrComparisonItems_(comparisons);
       list = list.map(item => {
         item._stddev = kcrCalibrationReviewComparison_(item, comparisonIndex.get(kcrComparisonBucketKey_(item)) || []);
@@ -6817,7 +6881,7 @@ async function getReviewList(env, competitionCode, actorArg) {
     const peerRows = detailRequested || compactReview
       ? [...new Map(comparisonTargets.flatMap(item=>kcrReviewPeerRowsForItem_(kcrPeerRows,item)).map(row=>[row.id,row])).values()]
       : kcrPeerRows;
-    const peers = peerRows.flatMap(row => convertedPeers.has(Number(row.id)) ? [convertedPeers.get(Number(row.id))] : rowToReviewItems_(row, code, [], cfg && cfg.current_round));
+    const peers = peerRows.flatMap(row => convertedPeers.has(Number(row.id)) ? [convertedPeers.get(Number(row.id))] : rowToReviewItems_(row, code, [], historicalRound));
     const comparisonIndex = indexKcrComparisonItems_(peers);
     list = list.map(item => compactReview && !finalOfficialEvaluation_(item) ? item : ({...item, _stddev:kcrStationReviewComparison_(item, comparisonIndex.get(kcrComparisonBucketKey_(item)) || [], false)}));
   }
@@ -6838,7 +6902,7 @@ async function getReviewList(env, competitionCode, actorArg) {
     if (canCompareOfficialScores && list.length) {
       const allHeaders = mergeHeaders(code, rawAll);
       const allOfficialItems = ikrcApplyOfficialSelections_(rawAll
-        .flatMap(r => rowToReviewItems_(r, code, allHeaders, cfg && cfg.current_round))
+        .flatMap(r => rowToReviewItems_(r, code, allHeaders, historicalRound))
         .filter(item => !isCalibrationMode_(item.mode || item['모드'])), officialSelections)
         .filter(item => shouldCountItemInRanking_('IKRC', item));
       list = list.map(item => {
@@ -7361,7 +7425,7 @@ async function mobCalibrationRows_(env, requestedTeam, roleText, actorArg) {
   }
   const category = mobRoleCategoryServer_(roleText || actorRole);
   if (!category) return { error: { success:false, message:'센서리/테크니컬 헤드 역할을 확인할 수 없습니다. 운영계정 역할명을 확인해주세요.' } };
-  const cfg = await env.DB.prepare('SELECT current_round FROM competitions WHERE code=?').bind('MOB').first();
+  const cfg = await readEvaluationCompetition_(env,'MOB');
   const currentRound = safeStr(cfg && cfg.current_round);
   const rawRows = await env.DB.prepare('SELECT * FROM scores WHERE competition_code=? ORDER BY id ASC').bind('MOB').all();
   const headers = mergeHeaders('MOB', rawRows.results || []);
@@ -7498,7 +7562,7 @@ async function getIkrcCalibrationScopeOptions(env, actorArg) {
   const actorRole = safeStr(roleMap.IKRC || (auth.actor && (auth.actor.role || auth.actor.judgeRole || auth.actor.operatorRole)));
   const canManageAll = hasManageAccess(auth.actor, 'IKRC');
   if (!isHeadRole_(actorRole) && !canManageAll) return { success:false, message:'심사 켈리브레이션 확인 권한이 없습니다.' };
-  const cfg = await env.DB.prepare('SELECT current_round, option_settings FROM competitions WHERE code=?').bind('IKRC').first();
+  const cfg = await readEvaluationCompetition_(env,'IKRC');
   const currentRound = safeStr(cfg && cfg.current_round);
   const stations = ikrcStationsForPurposeServer_(cfg, currentRound, 'calibration');
   const rawRows = await env.DB.prepare('SELECT * FROM scores WHERE competition_code=? ORDER BY id ASC').bind('IKRC').all();
@@ -7508,7 +7572,7 @@ async function getIkrcCalibrationScopeOptions(env, actorArg) {
     currentRound,
     canViewOverall:false,
     canManageAll,
-    stations:allowed.map(station => ({ id:station.id, label:station.label, prefix:station.prefix, start:station.start, end:station.end }))
+    stations:allowed.map(station => ({ id:station.id, label:station.label, prefix:station.prefix, start:station.start, end:station.end, ...(Array.isArray(station.cupNumbers)?{cupNumbers:station.cupNumbers}:{}) }))
   };
 }
 function ikrcSeedMatchToken_(matchNo) { return 'IKRC_SEED_MATCH:' + encodeURIComponent(safeStr(matchNo)); }
@@ -7559,7 +7623,7 @@ async function ikrcCalibrationRows_(env, requestedScope, actorArg) {
   const canManageAll = hasManageAccess(auth.actor, 'IKRC');
   if (!isHeadRole_(actorRole) && !canManageAll) return { error: { success:false, message:'심사 켈리브레이션 확인 권한이 없습니다.' } };
   const checkerKey = ikrcCalibrationCheckerKey_(auth.actor);
-  const cfg = await env.DB.prepare('SELECT current_round, option_settings FROM competitions WHERE code=?').bind('IKRC').first();
+  const cfg = await readEvaluationCompetition_(env,'IKRC');
   const currentRound = safeStr(cfg && cfg.current_round);
   const stations = ikrcStationsForPurposeServer_(cfg, currentRound, 'calibration');
   const rawRows = await env.DB.prepare('SELECT * FROM scores WHERE competition_code=? ORDER BY id ASC').bind('IKRC').all();
@@ -7681,7 +7745,7 @@ async function ikrcOfficialCalibrationRows_(env, requestedScope, actorArg) {
   if (!isHeadRole_(actorRole) && !canManageAll) {
     return { error:{ success:false, message:'대회평가 결과 확인 권한이 없습니다.' } };
   }
-  const cfg = await env.DB.prepare('SELECT current_round, option_settings FROM competitions WHERE code=?').bind('IKRC').first();
+  const cfg = await readEvaluationCompetition_(env,'IKRC');
   const currentRound = safeStr(cfg && cfg.current_round);
   const stations = ikrcStationsForPurposeServer_(cfg, currentRound, 'competition');
   const rawRows = await env.DB.prepare('SELECT * FROM scores WHERE competition_code=? ORDER BY id ASC').bind('IKRC').all();
@@ -7717,7 +7781,7 @@ async function getIkrcOfficialCalibrationScopeOptions(env, actorArg) {
     currentRound:data.currentRound,
     canViewOverall:false,
     canManageAll:!!data.canManageAll,
-    stations:data.allowedStations.map(station => ({ id:station.id, label:station.label, prefix:station.prefix, start:station.start, end:station.end }))
+    stations:data.allowedStations.map(station => ({ id:station.id, label:station.label, prefix:station.prefix, start:station.start, end:station.end, ...(Array.isArray(station.cupNumbers)?{cupNumbers:station.cupNumbers}:{}) }))
   };
 }
 async function getIkrcOfficialCalibrationCupNumbers(env, requestedScope, actorArg) {
@@ -8805,7 +8869,8 @@ async function applyMocManualFinalRanking_(env,ranking,participants,selectedRoun
 
 async function buildRankingData_(env, competitionCode, selectedRound='', summaryOnly=false, ktccStage='', forAdvancement=false) {
   const code = safeStr(competitionCode).toUpperCase();
-  const cfg = await env.DB.prepare('SELECT * FROM competitions WHERE code=?').bind(code).first();
+  const cfg = await readEvaluationCompetition_(env,code);
+  const historicalRound=cfg?.stored_round??cfg?.current_round;
   const participantRowsRaw = await env.DB.prepare('SELECT * FROM participants WHERE competition_code=? ORDER BY id ASC').bind(code).all();
   const participantRows = participantRowsRaw.results || [];
   const rowsRaw = await env.DB.prepare('SELECT * FROM scores WHERE competition_code=? ORDER BY id ASC').bind(code).all();
@@ -8814,7 +8879,7 @@ async function buildRankingData_(env, competitionCode, selectedRound='', summary
   const ikrcFinalPanel = code === 'IKRC' ? await loadIkrcFinalPanel_(env) : null;
   const raw = code === 'MOB'
     ? (rowsRaw.results || []).filter(row => !isCalibrationMode_(row && row.mode))
-    : (code === 'IKRC' ? ikrcApplyFinalPanel_(rowsRaw.results || [], ikrcFinalPanel, cfg && cfg.current_round) : (rowsRaw.results || []));
+    : (code === 'IKRC' ? ikrcApplyFinalPanel_(rowsRaw.results || [], ikrcFinalPanel, historicalRound) : (rowsRaw.results || []));
   // Ranking summaries do not use report-column arrays. Keep the full header
   // union for identity redaction, but parse each KCR payload/extra only once.
   // This map exists only during this request; edits are never cached across calls.
@@ -8843,8 +8908,8 @@ async function buildRankingData_(env, competitionCode, selectedRound='', summary
     ? raw.filter(row => !safeStr(row.round) || roundName_(row.round, '') === selectedRound)
     : raw;
   let converted = rankingRows.flatMap(r => (preparedKcrRows
-    ? [rowToReviewItem(r, code, [], cfg && cfg.current_round, 0, preparedKcrRows.get(r.id))]
-    : rowToReviewItems_(r, code, headers, cfg && cfg.current_round)).map(item => {
+    ? [rowToReviewItem(r, code, [], historicalRound, 0, preparedKcrRows.get(r.id))]
+    : rowToReviewItems_(r, code, headers, historicalRound)).map(item => {
     const round = roundName_(item.round || item['라운드'] || (cfg && cfg.current_round));
     const identity = lookupParticipantIdentity_(participantIdx, round, itemNumber_(item) || item.unit);
     item = enrichReviewItemWithParticipant_(item, identity, code);
