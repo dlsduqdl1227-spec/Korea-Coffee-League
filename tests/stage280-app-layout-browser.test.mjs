@@ -32,8 +32,8 @@ try{
  assert.equal((await menu.innerText()).replace(/[→\s]+/g,''),labels.join('').replace(/\s+/g,''),'the entry menu needs no explanatory copy');
  for(const label of labels)assert.equal(await menu.getByRole('link',{name:label,exact:true}).count(),1);
  const brand=welcome.locator('.home-welcome-brand img');
- assert.equal(await brand.getAttribute('src'),'/assets/logos/kcl.svg');
- assert.equal(await brand.evaluate(img=>img.complete&&img.naturalWidth>0),true,'the existing KCL logo renders next to the title');
+ assert.equal(await brand.getAttribute('src'),'/assets/logos/kcl-horizontal.svg');
+ assert.equal(await brand.evaluate(img=>img.complete&&img.naturalWidth/img.naturalHeight>10),true,'the homepage uses the horizontal KCL lockup');
  assert.equal(await home.locator('.home-coffee-art').count(),0);
  const guide=home.getByRole('region',{name:'대회 안내',exact:true}),sandbox={window:{}};
  runInNewContext(fs.readFileSync('public/assets/competition-catalog.js','utf8'),sandbox);
@@ -78,8 +78,9 @@ try{
  for(const width of [768,1440]){
   await home.setViewportSize({width,height:900});
   const hero=await welcome.boundingBox(),heading=await home.locator('#home-title').boundingBox();
-  const logo=await brand.boundingBox(),nav=await home.locator('.home-role-nav').boundingBox();
-  assert.ok(hero.height>nav.height&&hero.y+hero.height<nav.y&&heading.x<logo.x,'the home panel gives the title and logo visual priority');
+  const logo=await home.locator('.home-welcome-brand').boundingBox(),nav=await home.locator('.home-role-nav').boundingBox();
+  assert.ok(logo.y+logo.height<=heading.y&&hero.y+hero.height<nav.y,'horizontal branding sits above the title and menu');
+  assert.ok(Math.abs(logo.x-heading.x)<1&&Math.abs(logo.width-heading.width)<1,'the logo and headline share the same horizontal bounds');
   const tops=await home.locator('.home-role-nav a:visible').evaluateAll(cards=>cards.map(card=>card.getBoundingClientRect().top));
   assert.equal(tops[0],tops[1],'judge and player entrances sit together on desktop');
   assert.ok(tops[2]>tops[0],'admin entrance stays secondary');
@@ -112,6 +113,7 @@ try{
   assert.ok(list.bottom<=height,'all three entrances are visible at '+width+'×'+height);
   const logo=await phone.locator('.home-welcome-brand').boundingBox(),heading=await phone.locator('#home-title').boundingBox();
   assert.ok(logo.y+logo.height<=heading.y&&heading.y+heading.height<=list.rows[0].top,'mobile branding sits above the menu');
+  assert.ok(Math.abs(logo.x-heading.x)<1&&Math.abs(logo.width-heading.width)<1,'logo and title align on a '+width+'px phone');
   const compactGuide=await phone.locator('.home-guide-item').evaluateAll(rows=>rows.map(row=>{
    const r=row.getBoundingClientRect();
    return {top:r.top,bottom:r.bottom,namesFit:[...row.querySelectorAll('h3,p')].every(name=>name.scrollWidth<=name.clientWidth+1)};
