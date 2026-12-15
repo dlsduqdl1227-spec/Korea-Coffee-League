@@ -23,7 +23,7 @@ async function check(page,label,root='body'){
 try{
  const home=await qa.page();await home.goto(qa.origin+'/');
  await home.waitForFunction(()=>!document.documentElement.classList.contains('kcl-home-intro'));
- const title='Evaluation System',labels=['대회 평가','선수 디브리핑','운영센터'];
+ const title='Assessment System',labels=['대회 평가','선수 디브리핑','운영센터'];
  const welcome=home.locator('.home-welcome');
  assert.deepEqual(await home.getByRole('heading',{level:1}).allTextContents(),[title]);
  assert.equal(await home.title(),'코리아커피리그 평가 시스템');
