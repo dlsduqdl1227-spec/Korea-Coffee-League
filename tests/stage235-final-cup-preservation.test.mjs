@@ -67,7 +67,10 @@ try{
  assert.equal(await comment.inputValue(),'첫 번째 수정 기록');await tabs.nth(1).click();assert.equal(await comment.inputValue(),'두 번째 수정 기록');
  const saved=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/rpc'&&r.request().postDataJSON()?.action==='resubmitFinalEvaluations');
  await page.locator('#review-edit-save-only').click();assert.equal((await(await saved).json()).success,true);
- await page.waitForFunction(()=>activePanelId_()==='pReview'&&document.getElementById('review-list').innerText.includes('반려된 평가가 없습니다'));
+ await page.waitForFunction(()=>activePanelId_()==='pReview'&&!document.getElementById('review-list-refresh').disabled&&
+  document.querySelector('#review-list .review-edit-btn')?.textContent==='내용 확인');
+ assert.equal(await page.locator('#review-list .review-item').count(),1,'the completed submission remains in the judge’s history');
+ assert.equal(await page.locator('#review-list .final-return-reason').count(),0,'the submitted result is no longer pending');
  const final=api.db.prepare('SELECT * FROM scores WHERE id=?').get(original.id),p=JSON.parse(final.payload_json);
  assert.equal(final.total_score,original.total_score,'comment-only correction preserves exact total');
  assert.equal(p.rows[firstIndex].extraFields.종합코멘트,'첫 번째 수정 기록');assert.equal(p.rows[1-firstIndex].extraFields.종합코멘트,'두 번째 수정 기록');
