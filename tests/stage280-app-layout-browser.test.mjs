@@ -23,16 +23,18 @@ async function check(page,label,root='body'){
 try{
  const home=await qa.page();await home.goto(qa.origin+'/');
  await home.waitForFunction(()=>!document.documentElement.classList.contains('kcl-home-intro'));
- const title='코리아커피리그 평가 시스템',labels=['대회 평가','선수 디브리핑','운영센터'];
+ const title='Evaluation System',labels=['대회 평가','선수 디브리핑','운영센터'];
  const welcome=home.locator('.home-welcome');
  assert.deepEqual(await home.getByRole('heading',{level:1}).allTextContents(),[title]);
- assert.equal(await home.title(),title);
+ assert.equal(await home.title(),'코리아커피리그 평가 시스템');
+ assert.equal(await home.getByRole('heading',{level:1}).getAttribute('lang'),'en');
  assert.equal(await welcome.innerText(),title);
  const menu=home.getByRole('navigation',{name:'홈 메뉴'});
  assert.equal((await menu.innerText()).replace(/[→\s]+/g,''),labels.join('').replace(/\s+/g,''),'the entry menu needs no explanatory copy');
  for(const label of labels)assert.equal(await menu.getByRole('link',{name:label,exact:true}).count(),1);
  const brand=welcome.locator('.home-welcome-brand img');
  assert.equal(await brand.getAttribute('src'),'/assets/logos/kcl-horizontal.svg');
+ assert.equal(await brand.getAttribute('alt'),'Korea Coffee League');
  assert.equal(await brand.evaluate(img=>img.complete&&img.naturalWidth/img.naturalHeight>10),true,'the homepage uses the horizontal KCL lockup');
  assert.equal(await home.locator('.home-coffee-art').count(),0);
  const guide=home.getByRole('region',{name:'대회 안내',exact:true}),sandbox={window:{}};

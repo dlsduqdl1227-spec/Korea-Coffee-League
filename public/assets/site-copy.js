@@ -11,10 +11,14 @@
   const title=document.getElementById('home-title');
   if(!title)return;
   const defaultTitle=title.textContent;
+  const defaultLang=title.lang;
   function refresh(){
     read('home').then(copy=>{
       if(!copy)return;
-      title.textContent=typeof copy.title==='string'&&copy.title?copy.title:defaultTitle;
+      const text=typeof copy.title==='string'&&copy.title?copy.title:defaultTitle;
+      title.textContent=text;
+      if(text===defaultTitle&&defaultLang)title.lang=defaultLang;
+      else title.removeAttribute('lang');
     }); // The built-in menu remains usable if this optional read fails.
   }
   refresh();
