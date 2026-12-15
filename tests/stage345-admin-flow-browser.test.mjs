@@ -17,7 +17,8 @@ test('one competition follows the admin through all four steps without replacing
       for(const width of [320,390,768,1440]){
         await page.setViewportSize({width,height:880});
         const nav=page.locator('nav[aria-label="대회 운영 순서"]:visible');
-        assert.deepEqual(await nav.locator('strong').allTextContents(),steps);
+        await nav.getByText('평가·결과',{exact:true}).waitFor({state:'visible'});
+        assert.deepEqual(await nav.locator('strong').allTextContents(),steps,id+' navigation at '+width);
         if(id!=='home'){
           const box=await nav.boundingBox();
           if(id==='schedule')positions.set(width,box);
