@@ -31,7 +31,7 @@
   current.replaceChildren();
   if(cfg){
     const name=document.createElement('strong'),status=document.createElement('span');
-    name.textContent=cfg.name||KCLCompetitions.get(selected)?.label||selected;
+    name.textContent=KCLCompetitions.get(selected)?.label||cfg.name||selected;
     status.textContent=[competitionRoundLabel_(selected,cfg.currentRound,cfg.optionSettings),
       cfg.isActive?'대회 오픈':'대회 닫힘',cfg.debriefing?'디브리핑 '+debriefPublicationLabel_(cfg)+' 공개':'디브리핑 비공개'].join(' · ');
     current.append(name,status);

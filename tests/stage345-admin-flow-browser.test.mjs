@@ -23,10 +23,13 @@ test('three shared admin steps keep competition information and schedule drafts 
         if(id!=='home'){
           const box=await nav.boundingBox();
           if(id==='settings')positions.set(width,box);
+          if(id==='settings'||id==='registry'){
+            const placement=await nav.evaluate(el=>({gap:el.getBoundingClientRect().top-el.previousElementSibling.getBoundingClientRect().bottom,sticky:getComputedStyle(el).position==='sticky'}));
+            assert.ok(placement.sticky&&placement.gap>=-1&&placement.gap<=24,id+' places the sticky steps directly under the competition heading at '+width);
+          }
           if(id==='registry'){
             const previous=positions.get(width);
             assert.ok(['x','width','height'].every(key=>Math.abs(previous[key]-box[key])<=1),id+' retains step bar alignment at '+width);
-            assert.ok(Math.abs(previous.y-box.y)<=12,id+' retains a consistent vertical position at '+width);
           }
         }
         const state=await inspectPage(page);
