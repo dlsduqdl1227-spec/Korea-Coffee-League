@@ -116,7 +116,7 @@ assert.match(judgingMenu, /isMobHeadEntry/);
 assert.match(judgingMenu, /MOB 헤드 켈리브레이션 입력/);
 assert.match(judgingMenu, /!isMobHeadEntry/);
 assert.match(judgingMenu, /내 평가 검수/);
-assert.match(judgingMenu, /반려된 평가 수정/);
+assert.match(judgingMenu, /내 평가 검수/);
 assert.match(assessment, /id="btn-review"[^>]*onclick="goReview\(\)"/);
 assert.match(functionSource(assessment, "adminRenderRunCards_"), /센서리 헤드 켈리브레이션 입력/);
 assert.match(functionSource(assessment, "adminRenderRunCards_"), /테크니컬 헤드 켈리브레이션 입력/);

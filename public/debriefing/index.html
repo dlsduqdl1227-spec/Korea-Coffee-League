@@ -651,7 +651,7 @@ html,body{min-height:100%!important;overflow-y:auto!important;overscroll-behavio
 </style>
 <script src="/assets/kcr-sensory-tags.js?v=stage264"></script>
 <script src="/assets/debrief-summary.js?v=314"></script>
-<script src="/assets/kcl-api-shim.js?v=stage335"></script>
+<script src="/assets/kcl-api-shim.js?v=stage351"></script>
 <script src="/assets/kcl-phone.js?v=328"></script>
 <script src="/assets/competition-catalog.js?v=346"></script>
 <link rel="stylesheet" href="/assets/kcl-ui.css?v=213">
@@ -1032,7 +1032,7 @@ function loadAdminDebriefPreviewOptions_() {
     select.disabled = true; button.disabled = true; status.textContent = '';
     return;
   }
-  select.innerHTML = '<option value="">' + (code === 'IKRC' ? '공식 제출 평가 목록을 불러오는 중...' : '검수 완료 평가 목록을 불러오는 중...') + '</option>';
+  select.innerHTML = '<option value="">공식 평가 목록을 불러오는 중...</option>';
   select.disabled = true; button.disabled = true; status.textContent = '';
   gasRun_('getAdminDebriefPreviewOptions', [code, adminPreviewActorPayload_()], function(res){
     if(!current())return;
@@ -1654,7 +1654,7 @@ function buildReportIntro(res, scores) {
   box.className = 'report-intro';
   var countText = code === 'IKRC' ? (' · ' + ikrcPanelDisplaySummary_(scores).text) : (' 공개 항목 ' + count + '건');
   if(code==='KTCC'&&rounds.indexOf('결선')>=0)countText='';
-  var introTitle = code === 'IKRC' ? '공식 제출 평가 결과' : (code === 'KCAC' ? '라떼아트 공식 평가 결과' : '공식 검수 완료 평가 결과');
+  var introTitle = code === 'KCAC' ? '라떼아트 공식 평가 결과' : '공식 제출 평가 결과';
   var introText = code === 'IKRC'
     ? '켈리브레이션을 제외하고, 이 선수의 블라인드코드에 정확히 제출된 헤드·센서리 심사만 표시합니다.'
     : (code === 'KCAC' ? (rounds.indexOf('결선') >= 0 ? '선택한 라운드의 라떼아트 평가와 심사 코멘트입니다. 결선 창작 주제: 동물.' : 'FAST·SLOW 로제타의 라떼아트 평가 항목과 심사 코멘트를 기준으로 표시됩니다.') : '이 리포트는 운영팀 검수를 완료한 공식 평가 항목만 기준으로 표시됩니다.');

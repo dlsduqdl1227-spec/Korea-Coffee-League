@@ -47,7 +47,7 @@ try{
  }
  assert.equal(JSON.stringify(api.db.prepare('SELECT * FROM competitions ORDER BY code').all()),configs);
  assert.equal(JSON.stringify(api.db.prepare('SELECT * FROM participants ORDER BY id').all()),participants);
- api.db.prepare("UPDATE scores SET review_status='미검수' WHERE round='예선'").run();
+ api.db.prepare("UPDATE scores SET review_status='미검수',payload_json=json_remove(payload_json,'$.officialRegistration') WHERE round='예선'").run();
  for(const code of competitionCodes)assert.equal((await api.rpc('getRanking',code,api.actor,'예선')).ranking.length,['KCR','IKRC'].includes(code)?1:0);
  await api.rpc('upsertOperatorAccount',{accountType:'JUDGE',name:'결선 QA',phone:'01077773333',access:'KCAC',role:'헤드 심사위원'},api.actor);
  const judge=await api.rpc('judgeLogin','결선 QA','01077773333');

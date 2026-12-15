@@ -44,8 +44,10 @@ try{
   assert.equal(JSON.stringify(api.db.prepare('SELECT * FROM scores ORDER BY id').all()),original);
   // Staff/head modes never receive manager entry actions.
   for(const actor of [api.actors.staff,api.actors.head,api.actors.foreign]){
+    const loaded=page.waitForResponse(r=>r.url().includes('/api/rpc')&&r.request().postDataJSON()?.action==='getReviewList');
     await page.evaluate(actor=>{_judge=actor;goReviewByCode('KTCC','KTCC','pSelect');},actor);
-    await page.waitForFunction(()=>document.getElementById('review-list').textContent.includes('반려된 평가가 없습니다'));
+    await loaded;
+    await page.waitForFunction(()=>!document.getElementById('review-list-refresh').disabled);
     assert.equal(await page.locator('.ktcc-mission-btn').count(),0);
   }
   const loaded=await api.rpc('getKtccHiddenMission',{rowIndex:api.find(1).id},api.actors.lead);

@@ -43,10 +43,10 @@ try{
   // Reset only the disposable in-memory fixture for cross-competition isolation.
   api.db.exec('DELETE FROM scores; DELETE FROM participants;');
   await seedRoundRankings(api);
-  api.db.prepare("UPDATE scores SET review_status='미검수'").run();
+  api.db.prepare("UPDATE scores SET review_status='미검수',payload_json=json_remove(payload_json,'$.officialRegistration')").run();
   for(const code of competitionCodes){
     const rows=(await api.rpc('getRanking',code,api.actor,'예선')).ranking;
-    assert.equal(rows.length,['KCR','IKRC'].includes(code)?1:0,code+' independent review requirement');
+    assert.equal(rows.length,['KCR','IKRC'].includes(code)?1:0,code+' historical review eligibility remains intact');
   }
 }finally{api.close();}
 console.log('Stage215 immediate KCR ranking, head inclusion, calibration exclusion, report/debrief parity, repeat edits and other-competition isolation passed.');

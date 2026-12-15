@@ -107,7 +107,7 @@ assert.match(mobileTotalRule, /white-space:nowrap!important/);
 assert.doesNotMatch(mobileTotalRule, /max-width:74px|overflow:hidden/);
 
 assert.doesNotMatch(functionSource(assessment, "goReview"), /goIkrcOfficialStationResults_/);
-assert.match(functionSource(assessment, "shouldHideCompletedReviewRows"), /isHeadRoleForCode_\('IKRC'\)/);
+assert.match(functionSource(assessment, "shouldHideCompletedReviewRows"), /return false/);
 assert.match(functionSource(rpc, "getReviewList"), /ownOnly: !manager/);
 assert.match(functionSource(rpc, "getReviewList"), /readOnlyHeadMonitor:calibrationOnly/);
 assert.match(functionSource(rpc, "getReviewList"), /calibrationOnly = code === 'KCR'/);

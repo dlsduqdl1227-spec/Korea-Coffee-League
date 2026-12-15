@@ -166,6 +166,7 @@
     "tests/stage338-competition-planning.test.mjs",
     "tests/stage349-evaluation-schedule.test.mjs",
     "tests/stage350-ikrc-individual-cups.test.mjs",
+    "tests/stage351-evaluation-registration.test.mjs",
     "tests/stage352-operator-recovery.test.mjs",
     "tests/stage354-station-editor-scope.test.mjs"
   ],
@@ -266,6 +267,7 @@
     "tests/stage337-security-browser.test.mjs",
     "tests/stage338-competition-planning-browser.test.mjs",
     "tests/stage345-admin-flow-browser.test.mjs",
+    "tests/stage351-evaluation-registration-browser.test.mjs",
     "tests/stage352-operator-recovery-browser.test.mjs"
   ],
   "critical": [
@@ -324,6 +326,7 @@
     "tests/stage337-http-security.test.mjs",
     "tests/stage338-competition-planning.test.mjs",
     "tests/stage349-evaluation-schedule.test.mjs",
-    "tests/stage350-ikrc-individual-cups.test.mjs"
+    "tests/stage350-ikrc-individual-cups.test.mjs",
+    "tests/stage351-evaluation-registration.test.mjs"
   ]
 }

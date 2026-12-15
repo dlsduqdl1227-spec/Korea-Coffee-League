@@ -14,7 +14,7 @@ try{
    console.log('Stage234 checking',width,code);
    await page.evaluate(({actor,code})=>{_judge=actor;_selComp={code,name:code,currentRound:'결선'};hideOverlay();_reviewCalibrationOnly=false;goReviewByCode(code,code,'pAdmin');},{actor:api.actor,code});
    await page.locator('.final-return-btn').first().waitFor().catch(async e=>{console.log(await page.evaluate(()=>({code:_reviewState.code,round:_reviewState.finalRound,list:_reviewState.list.length,stat:document.getElementById('review-stat').textContent,panel:activePanelId_(),listText:document.getElementById('review-list').innerText})),page.qaErrors);throw e;});
-   assert.match(await page.locator('#review-title').innerText(),/평가 관리/);
+   assert.match(await page.locator('#review-title').innerText(),/평가 내역 관리/);
    assert.doesNotMatch(await page.locator('#review-stat').innerText(),/미검수|검수완료/);
    await page.locator('#review-list .review-edit-btn').first().click();
    assert.equal(await page.locator('#review-edit-save-only').isVisible(),true,'administrator can directly correct submitted records '+code);

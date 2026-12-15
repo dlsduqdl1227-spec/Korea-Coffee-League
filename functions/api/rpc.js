@@ -4867,10 +4867,14 @@ function ikrcOfficialHeadItem_(code, item) {
 function officialReviewCompleted_(code, item) {
   if (returnedEvaluation_(item)) return false;
   if (finalOfficialEvaluation_(item)) return true;
+  if (isRegisteredEvaluation_(item)) return !isCalibrationMode_(item.mode || item['모드'] || item.status);
   const normalizedCode = safeStr(code).toUpperCase();
   if (normalizedCode === 'KCR') return !!item && shouldCountItemInRanking_(normalizedCode, item);
   if (normalizedCode === 'IKRC' && item && !isCalibrationMode_(item['모드'] || item.mode)) return true;
   return ikrcOfficialHeadItem_(code, item) || reviewCompletedStatus_(item && (item['검수상태'] || item.status));
+}
+function isRegisteredEvaluation_(item){
+  return !!item&&(item.registeredEvaluation===true||normalizedReviewStatus_(item.review_status||item.status||item['검수상태'])==='평가완료');
 }
 
 function valueFromKeysAny_(obj, keys) {
@@ -5215,6 +5219,7 @@ function rowToReviewItem(r, code, headers, fallbackRound, payloadRowIndex=0, pre
   let totalScore = computedTotal !== null && computedTotal !== undefined ? computedTotal : (r.total_score === null || r.total_score === undefined ? firstNonEmpty([extra['총점'], extra['최종점수'], extra['Total'], extra['Total Score']]) : Number(r.total_score));
   if (r.disqualified || isDisqualifiedValue_(extra['실격여부']) || isDisqualifiedValue_(extra['DQ']) || isDisqualifiedValue_(extra.disqualified)) totalScore = 0;
   const item = Object.assign({}, extra);
+  if(payload.officialRegistration===1)item.registeredEvaluation=true;
   if (normalizedCode === 'KCAC' && payload.overallCommentMode === 'combined' && safeStr(payload.overallComment)) {
     item['종합코멘트'] = safeStr(payload.overallComment);
   }
@@ -5553,7 +5558,7 @@ function scoreBackupCategoryForItem_(code, item) {
 }
 function scoreBackupExclusionReason_(code, item, categoryInfo) {
   if (categoryInfo && categoryInfo.category === '켈리브레이션') return categoryInfo.reason || '켈리브레이션';
-  if (rankingExcludedByReviewStatus_(item && (item['검수상태'] || item.status))) return '검수상태 미완료 또는 제외상태';
+  if (!shouldCountItemInRanking_(code,item)) return returnedEvaluation_(item)?'반려 · 재제출 대기':'이전 검수 대기 또는 순위 제외';
   return '';
 }
 function scoreBackupRowOut_(code, item, headers) {
@@ -5700,7 +5705,7 @@ async function getFinalReport(env, competitionCode, actorArg, requestedRound, re
   if (selectedRound === null) return { success:false, message:'예선, 본선 또는 결선을 선택해주세요.' };
   const scope=ktccStageScope_(code,selectedRound,requestedKtccStage);if(scope.error)return scope.error;
   const data = await buildRankingData_(env, code, selectedRound,false,scope.stage);
-  // 최종디브리핑 파일은 순위 반영 기준과 동일하게, 검수완료·수정완료이면서 순위 제외 대상이 아닌 데이터만 내려보냅니다.
+  // 최종디브리핑 파일은 순위에 반영된 공식 제출과 검수 수정본을 사용합니다.
   const finalItems = officialScoreItemsForOutput_(code, data.rows.filter(item => officialReviewCompleted_(code, item) && shouldCountItemInRanking_(code, item)));
   const approvedRows = finalItems.map(item => redactKcacIdentityForActor_(auth.actor, code, reportRowOut_(item, data.headers), data.headers));
   const rows = approvedRows.slice();
@@ -5914,6 +5919,12 @@ function ikrcActorTeamServer_(actor) {
 function ikrcActorAssignedStationServer_(actor, cfg) {
   if (!actor || hasAdmin(actor)) return null;
   return ikrcFindStationByAssignmentServer_(ikrcActorTeamServer_(actor), ikrcStationsForPurposeServer_(cfg, cfg && (cfg.current_round || cfg.currentRound), 'competition'));
+}
+function ikrcReviewScopeForRounds_(actor,cfg){
+  const stages=Object.fromEntries(['예선','결선'].map(round=>[round,ikrcActorAssignedStationServer_(actor,{...cfg,current_round:round})]));
+  const scoped=Object.values(stages).some(Boolean);
+  const forRound=round=>stages[ikrcStationRoundKeyServer_(round||cfg?.current_round)];
+  return {forRound,allows:row=>!scoped||ikrcScoreBelongsToStationServer_(row,forRound(row?.round))};
 }
 function ikrcUnitBelongsToStationServer_(unit, station) {
   const normalized = safeStr(unit).toUpperCase().replace(/\s+/g, '');
@@ -6576,6 +6587,7 @@ async function submitScores(env, payload, signature, request = null) {
       ]));
     }
     const paperReplaceId=onePayload._paperReplaceId,paperReplaceTime=onePayload._paperReplaceTime;delete onePayload._paperReplaceId;delete onePayload._paperReplaceTime;
+    onePayload.officialRegistration=isCalibrationMode_(x.mode)?0:1;
     const payloadJson = JSON.stringify(onePayload || {});
     if(paperReplacing&&x.code==='IKRC'){
       const raw={id:paperReplaceId||0,competition_code:x.code,round:x.round,judge_name:x.judgeName,role:x.role,team:x.team,unit:x.unit,payload_json:payloadJson,total_score:x.total};
@@ -6685,7 +6697,7 @@ async function submitScores(env, payload, signature, request = null) {
     // IKRC 헤드 점수는 비교용으로 보관하고, 순위는 센서리 제출만 반영합니다.
     // 제출 인원은 현장 구성에 따라 달라질 수 있으므로 스테이션 확정과 집계에서 고정 인원수를 강제하지 않습니다.
     const ikrcOfficialHead = x.code === 'IKRC' && !isCalibrationMode_(x.mode) && isHeadRole_(x.role);
-    const initialReviewStatus = isCalibrationMode_(x.mode) ? '켈리브레이션' : (paperContext || finalOfficialEvaluation_(x) || ikrcOfficialHead ? '검수완료' : '미검수');
+    const initialReviewStatus = isCalibrationMode_(x.mode) ? '켈리브레이션' : (paperContext || finalOfficialEvaluation_(x) || ikrcOfficialHead ? '검수완료' : '평가완료');
     const insertVerb = !finalOfficialEvaluation_(x) && x.code !== 'KCR' && safeStr(onePayload.clientSubmissionId) ? 'INSERT OR IGNORE' : 'INSERT';
     // Validate the selected entrant again inside the atomic insert. A roster
     // change while this request is in flight must never reuse another player's number.
@@ -6817,8 +6829,10 @@ async function getReviewList(env, competitionCode, actorArg) {
   if (calibrationOnly && !kcrCanCompare) {
     return { success:false, message:'KCR 켈리브레이션 결과는 헤드 심사위원 또는 대회팀장·관리자만 확인할 수 있습니다.' };
   }
-  const managerStation = code === 'IKRC' && manager ? ikrcActorAssignedStationServer_(auth.actor, cfg) : null;
-  const managerRows = managerStation ? rawAll.filter(row => ikrcScoreBelongsToStationServer_(row, managerStation)) : rawAll;
+  const requestedRound=safeStr(actorArg && actorArg.round);
+  const managerScope = code === 'IKRC' && manager ? ikrcReviewScopeForRounds_(auth.actor,cfg) : null;
+  const managerStation = managerScope?.forRound(requestedRound);
+  const managerRows = managerScope ? rawAll.filter(managerScope.allows) : rawAll;
   const kcrPeerRows = kcrCanCompare ? (hasManageAccess(auth.actor, code)
     ? rawAll.filter(row => isCalibrationMode_(row.mode) === calibrationOnly)
     : kcrHeadParticipatedRows_(rawAll.filter(row => !closedIds.has(Number(row.id))), auth.actor, calibrationOnly)) : [];
@@ -6924,8 +6938,7 @@ async function getReviewList(env, competitionCode, actorArg) {
     const meta=finalMeta.get(parseReviewRowRef_(item.rowIndex).id);
     return meta?{...item,...meta,status:returnedEvaluation_(item)?'반려':'평가완료','검수상태':returnedEvaluation_(item)?'반려':'평가완료'}:item;
   });
-  const requestedRound=safeStr(actorArg && actorArg.round);
-  if(requestedRound==='예선' && manager && hasAdmin(auth.actor) && !calibrationOnly){
+  if(requestedRound==='예선' && manager && !calibrationOnly){
     list=list.filter(item=>item.round==='예선');
   }else if(['본선','결선'].includes(requestedRound) && !calibrationOnly){
     list=list.filter(item=>item.round===requestedRound && !isCalibrationMode_(item.mode || item['모드']));
@@ -6955,6 +6968,7 @@ async function finalCorrectionContext_(env, request, actorArg, returning) {
   const manager=hasManageAccess(auth.actor,code);
   const suppliedToken=safeStr(typeof actorArg==='string'?actorArg:actorArg?.judgeToken||actorArg?.actorToken);
   const adminDirect=hasAdmin(auth.actor) && !!suppliedToken && auth.actor.judgeToken===suppliedToken;
+  const managerDirect=adminDirect||manager&&!!suppliedToken&&auth.actor.judgeToken===suppliedToken&&reviewManageScopeRequested_(actorArg);
   if(hasAdmin(auth.actor) && !adminDirect)return {success:false,message:'관리자 로그인을 다시 한 뒤 평가를 관리해주세요.'};
   if(returning && !manager)return {success:false,message:'반려는 해당 대회팀장 또는 관리자만 가능합니다.'};
   const entries=request?.entries;
@@ -6966,7 +6980,7 @@ async function finalCorrectionContext_(env, request, actorArg, returning) {
     const rosterError=await ikrcFinalJudgeAccessError_(env,auth.actor,request.round,'competition');
     if (rosterError) return rosterError;
   }
-  const station=manager && cfg?ikrcActorAssignedStationServer_(auth.actor,cfg):null;
+  const stationScope=manager && cfg?ikrcReviewScopeForRounds_(auth.actor,cfg):null;
   for(const entry of entries){
     const ref=parseReviewRowRef_(entry.rowIndex),id=ref.id;
     if(!Number.isInteger(id)||id<=0)return {success:false,message:'평가 식별번호를 확인해주세요.'};
@@ -6976,9 +6990,9 @@ async function finalCorrectionContext_(env, request, actorArg, returning) {
     if(parseJson(row.payload_json,{}).paperEntryAudit&&!manager&&!auth.actor._paperEntry&&!returnedEvaluation_(row))return {success:false,message:'팀장·관리자가 최종 반영한 평가입니다. 변경이 필요하면 팀장에게 요청해주세요.'};
     if(ref.payloadRowIndex >= Math.max(1,Array.isArray(payloadRows)?payloadRows.length:0))return {success:false,message:'해당 컵 평가를 찾지 못했습니다. 목록을 새로고침해주세요.'};
     if(!manager && !canReviewScoreRow_(row,auth.actor,code,false))return {success:false,message:'본인이 제출한 평가만 수정할 수 있습니다.'};
-    if(station&&!ikrcScoreBelongsToStationServer_(row,station))return {success:false,message:'담당 스테이션 평가만 처리할 수 있습니다.'};
+    if(stationScope&&!stationScope.allows(row))return {success:false,message:'담당 스테이션 평가만 처리할 수 있습니다.'};
     if(entry.revision!==await finalEvaluationRevision_(row))return {success:false,message:'평가가 변경되었습니다. 목록을 새로고침한 뒤 다시 확인해주세요.'};
-    if(returning?returnedEvaluation_(row):(code!=='KCR'&&!adminDirect&&!returnedEvaluation_(row)))return {success:false,message:returning?'이미 반려된 평가입니다.':'반려된 평가만 재제출할 수 있습니다.'};
+    if(returning?returnedEvaluation_(row):(code!=='KCR'&&!managerDirect&&!returnedEvaluation_(row)))return {success:false,message:returning?'이미 반려된 평가입니다.':'반려된 평가만 재제출할 수 있습니다.'};
     originals.set(id,row);
   }
   if (code === 'IKRC') {
@@ -6996,7 +7010,7 @@ async function finalCorrectionContext_(env, request, actorArg, returning) {
     }
     originals.ikrcSelectionGuards = [...guards.values()];
   }
-  return {success:true,code,actor:auth.actor,originals,entries,cfg,adminDirect};
+  return {success:true,code,actor:auth.actor,originals,entries,cfg,adminDirect,managerDirect};
 }
 async function commitFinalCorrection_(env,code,originals,changed,status,cfg){
   const plan=[...changed.values()].map(row=>({id:row.id,oldPayload:originals.get(row.id).payload_json,oldStatus:originals.get(row.id).review_status,
@@ -7050,11 +7064,11 @@ async function resubmitFinalEvaluations(env,request,actorArg){
   let directEdit=false;
   for(const [id,row] of changed){
     const payload=parseJson(row.payload_json,{}),previous=payload.finalReview||{};
-    const adminEdit=context.adminDirect&&!returnedEvaluation_(context.originals.get(id));
-    directEdit=directEdit||adminEdit;
-    const stamp=adminEdit?{editedAt:at,editedBy:context.actor.name}:{resubmittedAt:at,resubmittedBy:context.actor.name};
+    const managerEdit=context.managerDirect&&!returnedEvaluation_(context.originals.get(id));
+    directEdit=directEdit||managerEdit;
+    const stamp=managerEdit?{editedAt:at,editedBy:context.actor.name}:{resubmittedAt:at,resubmittedBy:context.actor.name};
     payload.finalReview={...previous,...stamp,
-      history:[...(previous.history||[]),{action:adminEdit?'admin-edit':'resubmit',at,by:context.actor.name,previousTotal:context.originals.get(id).total_score,total:row.total_score}]};
+      history:[...(previous.history||[]),{action:managerEdit?(context.adminDirect?'admin-edit':'team-edit'):'resubmit',at,by:context.actor.name,previousTotal:context.originals.get(id).total_score,total:row.total_score}]};
     changed.set(id,{...row,payload_json:JSON.stringify(payload)});
   }
   if(!await commitFinalCorrection_(env,context.code,context.originals,changed,'검수완료',context.cfg))return {success:false,message:'동시에 변경된 평가가 있어 저장하지 않았습니다. 입력 내용은 유지하고 최신 평가를 확인해주세요.'};
@@ -7074,14 +7088,15 @@ async function updateReviewRow(env, competitionCode, rowIndex, updates, newStatu
   if (finalOfficialEvaluation_(current) && !finalPreparation) return {success:false,message:code==='KCR'?'최신 내평가검수 화면에서 해당 평가를 다시 열어 수정완료를 눌러주세요. 입력 중인 화면은 그대로 두고 새 탭을 이용해주세요.':'본·결선 평가 수정은 팀장·관리자의 반려 후 반려된 평가 수정에서 재제출해주세요.'};
   const cfg = ['IKRC','KCR'].includes(code) ? await env.DB.prepare('SELECT current_round, option_settings FROM competitions WHERE code=?').bind(code).first() : null;
   if (code === 'KCR' && kcrClosedScore_(current, kcrClosedPrelimStations_(cfg))) return kcrClosedResponse_();
-  const managerStation = code === 'IKRC' && manager ? ikrcActorAssignedStationServer_(actor, cfg) : null;
-  if (managerStation && !ikrcScoreBelongsToStationServer_(current, managerStation)) {
-    return { success:false, message:`${managerStation.label}에 배정된 팀장은 다른 스테이션 평가를 검수할 수 없습니다.` };
+  const managerScope = code === 'IKRC' && manager ? ikrcReviewScopeForRounds_(actor,cfg) : null;
+  if (managerScope && !managerScope.allows(current)) {
+    return { success:false, message:'다른 스테이션 평가는 검수할 수 없습니다.' };
   }
   if (!canReviewScoreRow_(current, actor, code, manager)) return { success: false, message: '본인이 제출한 평가만 직접 검수할 수 있습니다. 전체 검수는 관리자 또는 대회팀장 권한이 필요합니다.' };
   if(parseJson(current.payload_json,{}).paperEntryAudit&&!manager&&!finalPreparation)return {success:false,message:'팀장·관리자가 최종 반영한 평가입니다. 변경이 필요하면 팀장에게 요청해주세요.'};
-  const statusRequested = code === 'KCR' && !isCalibrationMode_(current.mode)
-    ? '수정완료' : (safeStr(newStatus) || current.review_status || '미검수');
+  const requestedStatus=safeStr(newStatus);
+  const statusRequested = !isCalibrationMode_(current.mode)&&(code==='KCR'||isRegisteredEvaluation_(current)||parseJson(current.payload_json,{}).officialRegistration===1)
+    ? (code!=='KCR'&&requestedStatus==='검수완료'?'검수완료':'수정완료') : (requestedStatus || current.review_status || '미검수');
   if (safeStr(current.review_status) === '검수완료' && statusRequested === '미검수' && !manager) {
     return { success: false, message: '검수완료 항목을 미검수로 되돌리는 권한은 관리자 또는 대회팀장에게만 있습니다.' };
   }
@@ -7090,7 +7105,7 @@ async function updateReviewRow(env, competitionCode, rowIndex, updates, newStatu
   // 검수 수정 컬럼은 getReviewList와 동일한 행 집합 기준으로 계산한다.
   // 심사위원별 payload 필드 차이로 전체 행 기준 헤더를 쓰면 열 번호가 밀릴 수 있다.
   const rawForHeaders = manager
-    ? (managerStation ? rawAll.filter(row => ikrcScoreBelongsToStationServer_(row, managerStation)) : rawAll)
+    ? (managerScope ? rawAll.filter(managerScope.allows) : rawAll)
     : rawAll.filter(r => reviewScoreVisibleToActor_(r, actor, code, false));
   const headers = mergeHeaders(code, rawForHeaders.length ? rawForHeaders : [current]); const updateObj = updates || {};
   if(code==='KTCC'&&!hasManageAccess(actor,'KTCC')){
@@ -7192,7 +7207,7 @@ async function updateReviewRow(env, competitionCode, rowIndex, updates, newStatu
     .bind(unit, participantName, total === null || total === undefined || Number.isNaN(Number(total)) ? null : Number(total), boolInt(dq), dqReason, status, JSON.stringify(payload), id, code,current.payload_json,current.review_status,current.total_score).run();
   if(saved.meta&&Number(saved.meta.changes)===0)return {success:false,stale:true,message:'팀장·관리자 또는 다른 화면에서 변경된 평가입니다. 작성 내용은 유지되며 최신 기록을 다시 확인해주세요.'};
   if (code === 'IKRC') await invalidateIkrcStationFinalizationForScore_(env, current, cfg);
-  return { success: true, message: '검수 수정 저장 완료', rowIndex: id, status };
+  return { success: true, message: isCalibrationMode_(current.mode)?'켈리브레이션 수정 저장 완료':'수정 저장 완료 · 순위에 반영되었습니다.', rowIndex: id, status };
 }
 async function updateReviewStatus(env, competitionCode, rowIndexes, newStatus, roleText, actorArg) {
   const code = safeStr(competitionCode).toUpperCase();
@@ -7203,7 +7218,7 @@ async function updateReviewStatus(env, competitionCode, rowIndexes, newStatus, r
     return { success:false, message:'IKRC 헤드 심사위원 화면은 스테이션 통계 확인 전용입니다. 검수 상태는 변경되지 않습니다.' };
   }
   const cfg = code === 'IKRC' ? await env.DB.prepare('SELECT current_round, option_settings FROM competitions WHERE code=?').bind(code).first() : null;
-  const managerStation = code === 'IKRC' && manager ? ikrcActorAssignedStationServer_(auth.actor, cfg) : null;
+  const managerScope = code === 'IKRC' && manager ? ikrcReviewScopeForRounds_(auth.actor,cfg) : null;
   const ids = Array.isArray(rowIndexes) ? rowIndexes : [rowIndexes];
   if (code === 'KCR') {
     const config = await env.DB.prepare('SELECT option_settings FROM competitions WHERE code=?').bind(code).first();
@@ -7235,8 +7250,8 @@ async function updateReviewStatus(env, competitionCode, rowIndexes, newStatus, r
       }
       continue;
     }
-    if (managerStation && !ikrcScoreBelongsToStationServer_(cur, managerStation)) {
-      return { success:false, message:`${managerStation.label}에 배정된 팀장은 다른 스테이션 평가 상태를 변경할 수 없습니다.` };
+    if (managerScope && !managerScope.allows(cur)) {
+      return { success:false, message:'다른 스테이션 평가 상태는 변경할 수 없습니다.' };
     }
     if (!canReviewScoreRow_(cur, auth.actor, code, manager)) {
       return { success: false, message: '본인이 제출한 평가만 직접 검수할 수 있습니다. 전체 검수는 관리자 또는 대회팀장 권한이 필요합니다.' };
@@ -8137,8 +8152,9 @@ function shouldCountItemInRanking_(code, item) {
   if (!item) return false;
   if (returnedEvaluation_(item)) return false;
   if (safeStr(code).toUpperCase() === 'IKRC' && item.ikrcRankingSuppressed) return false;
-  if (isCalibrationMode_(item['모드'] || item.mode)) return false;
+  if (isCalibrationMode_(item['모드'] || item.mode || item.status)) return false;
   if (finalOfficialEvaluation_(item)) return true;
+  if (isRegisteredEvaluation_(item)) return true;
   if (safeStr(code).toUpperCase() === 'KCR') return !isCalibrationMode_(item['검수상태'] || item.status);
   if (safeStr(code).toUpperCase() === 'IKRC') return true;
   // 기존 OT 데이터의 헤드 점수가 '미검수'로 저장되어 있어도 새 운영규칙상 별도 검수 없이 공식점수로 인정한다.
@@ -9394,7 +9410,7 @@ async function getRankingDetail(env, competitionCode, unit, round, actorArg, req
   const ikrcSensoryOnly = code === 'IKRC';
   let totalScore = 0, count = 0, reviewedCount = 0, disqualified = false; const reasons = [];
   rows.forEach(item => {
-    if (code === 'KCR' ? shouldCountItemInRanking_(code,item) : reviewCompletedStatus_(item['검수상태'])) reviewedCount++;
+    if (officialReviewCompleted_(code,item)) reviewedCount++;
     const dq = ikrcSensoryOnly ? itemOfficialDq_(item) : !!(item.disqualified || item['실격여부'] === 'Y');
     if (dq) { disqualified = true; if (item['실격사유']) reasons.push(item['실격사유']); }
     if (ikrcSensoryOnly && isHeadRole_(item['역할'] || item.role || item.judgeRole)) return;
@@ -9862,7 +9878,7 @@ function publicDebriefScore_(item, headers=[]) {
 }
 async function buildPublicDebriefBundle_(env, code, targets) {
   const targetKeys = new Set((targets || []).map(target => debriefTargetKey_(code, target.round, target.unit)).filter(Boolean));
-  const empty = { scores:[], headers:[], rankInfos:[], rankInfo:null, dataBasis:code === 'KCR' ? '제출된 공식평가' : '검수완료·수정완료 공식평가' };
+  const empty = { scores:[], headers:[], rankInfos:[], rankInfo:null, dataBasis:'제출된 공식평가 및 검수 수정본' };
   if (!targetKeys.size) return empty;
   const data = await buildRankingData_(env, code);
   const owners = new Map();
@@ -9996,7 +10012,7 @@ async function verifyOTP(env, name, phone, competitionCode, otp, request = null,
     identifiers: ids
   };
   const token = await issueSession(env, 'debrief', { competition: code, name, phone, identifiers: ids }, 3600);
-  return { success: true, requestedPhase, availablePhases, competition: code, competitionCode: code, playerInfo: info, name, phone, maskedPhone: maskPhone_(phone), scores: scoreItems, headers, rankInfos, rankInfo: rankInfos[0] || null, ...(code==='KTCC'?{ktccStageResults:publicBundle.ktccStageResults||[]}:{}), debriefToken: token, dataBasis:code === 'IKRC' ? 'IKRC 라운드별 블라인드코드 공식 제출 · 화면 표시 평가표 기준 평균' : (code === 'KCR' ? '제출된 공식평가' : '검수완료·수정완료 공식평가') };
+  return { success: true, requestedPhase, availablePhases, competition: code, competitionCode: code, playerInfo: info, name, phone, maskedPhone: maskPhone_(phone), scores: scoreItems, headers, rankInfos, rankInfo: rankInfos[0] || null, ...(code==='KTCC'?{ktccStageResults:publicBundle.ktccStageResults||[]}:{}), debriefToken: token, dataBasis:code === 'IKRC' ? 'IKRC 라운드별 블라인드코드 공식 제출 · 화면 표시 평가표 기준 평균' : '제출된 공식평가 및 검수 수정본' };
 }
 
 function _num(v) {

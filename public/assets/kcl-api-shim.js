@@ -124,6 +124,11 @@
     var promise = run(0).then(function(data){
       if (sharedRead) pendingListReads_.delete(key);
       if (mutation) readGeneration_++;
+      if (data.success && typeof window.KCLInvalidateEvaluationViews === 'function' &&
+        ['submitScores','submitWithSignature','updateReviewRow','updateReviewStatus','updateReviewStatusBatch','returnFinalEvaluations','resubmitFinalEvaluations','deleteReviewRow'].includes(action)) {
+        var subject=args[0];
+        window.KCLInvalidateEvaluationViews(typeof subject==='string'?subject:subject&&(subject.competitionCode||subject.compCode||subject.code));
+      }
       return data;
     }, function(error){
       if (sharedRead) pendingListReads_.delete(key);

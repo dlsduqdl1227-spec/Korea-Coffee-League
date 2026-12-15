@@ -1,4 +1,4 @@
-// Finals: administrators correct saved records directly. Other judges follow the contest's correction workflow.
+// Managers can correct their event's submitted records. Judges keep their own history and return workflow.
 function finalRoundForCode_(code) {
   var cfg=_selComp && _selComp.code===code?_selComp:(_configs||[]).find(function(c){return c.code===code;});
   return cfg && ['본선','결선'].includes(cfg.currentRound)?cfg.currentRound:'';
@@ -14,9 +14,9 @@ function finalDraftKey_(item) {
 }
 var _finalCorrectionDrafts={};
 var _finalCorrectionSaving=false;
-function canAdminManageFinalItem_(item){return !!(item&&item.finalWorkflow&&!item.stationClosed&&isAdminRole()&&reviewManageScopeForCode_(_reviewState.code));}
-function canCorrectFinalItem_(item){return !!(item&&item.finalWorkflow&&!item.stationClosed&&(!item.managerPaperFinal||canAdminManageFinalItem_(item)||item.status==='반려')&&!(_reviewState.code==='IKRC'&&item.ikrcRankingSuppressed)&&(canAdminManageFinalItem_(item)||_reviewState.code==='KCR'||item.status==='반려'));}
-function finalCorrectionSaveLabel_(){return _reviewState.code==='KCR'||canAdminManageFinalItem_(_reviewState.current)?'수정완료':'수정 후 재제출';}
+function canManageFinalItem_(item){return !!(item&&item.finalWorkflow&&!item.stationClosed&&reviewManageScopeForCode_(_reviewState.code));}
+function canCorrectFinalItem_(item){return !!(item&&item.finalWorkflow&&!item.stationClosed&&(!item.managerPaperFinal||canManageFinalItem_(item)||item.status==='반려')&&!(_reviewState.code==='IKRC'&&item.ikrcRankingSuppressed)&&(canManageFinalItem_(item)||_reviewState.code==='KCR'||item.status==='반려'));}
+function finalCorrectionSaveLabel_(){return _reviewState.code==='KCR'||canManageFinalItem_(_reviewState.current)?'수정완료':'수정 후 재제출';}
 function finalCorrectionItems_(item){var items=reviewGroupItems_(item);return items.length?items:[item];}
 function readFinalDraft_(item){
   var key=finalDraftKey_(item);
@@ -39,16 +39,16 @@ function renderFinalEvaluationList_(list,code){
   var manager=reviewManageScopeForCode_(code),round=_reviewState.finalRound;
   var scoped=list.filter(function(item){return item.finalWorkflow&&item.round===round;});
   var returned=scoped.filter(function(item){return item.status==='반려';});
-  var showSubmitted=manager||code==='KCR',visible=showSubmitted?scoped:returned;
-  document.getElementById('review-title').textContent=(_reviewState.name||code)+' · '+(manager?'평가 관리':code==='KCR'?'내 평가 검수':'반려된 평가 수정');
-  document.getElementById('review-stat').textContent=competitionRoundLabel_(code,round)+' · '+(showSubmitted?'평가완료 '+(scoped.length-returned.length)+'건 · ':'')+'반려 '+returned.length+'건';
-  document.getElementById('review-total-label').textContent=showSubmitted?'제출':'반려';
-  document.getElementById('review-count-val').textContent=(showSubmitted?scoped.length:returned.length)+'건';
+  var visible=scoped;
+  document.getElementById('review-title').textContent=(_reviewState.name||code)+' · '+(manager?'평가 내역 관리':'내 평가 검수');
+  document.getElementById('review-stat').textContent=competitionRoundLabel_(code,round)+' · 평가완료 '+(scoped.length-returned.length)+'건 · 반려 '+returned.length+'건';
+  document.getElementById('review-total-label').textContent='제출';
+  document.getElementById('review-count-val').textContent=scoped.length+'건';
   document.getElementById('review-nav-summary').textContent='제출 즉시 순위 반영';
   var wrap=document.getElementById('review-list');wrap.innerHTML='';
   var stageNav=document.getElementById('ktcc-review-stages');if(stageNav)stageNav.remove();
   if(code==='KTCC'&&round==='결선'&&typeof ktccRenderStageReview_==='function'){ktccRenderStageReview_(visible,wrap);return;}
-  if(!visible.length){wrap.innerHTML='<p style="padding:24px;text-align:center;color:var(--muted)">'+(showSubmitted?'이 회차에 제출된 평가가 없습니다.':'반려된 평가가 없습니다.')+'</p>';return;}
+  if(!visible.length){wrap.innerHTML='<p style="padding:24px;text-align:center;color:var(--muted)">이 회차에 제출된 평가가 없습니다.</p>';return;}
   if(code==='KCR'){
     renderKcrOfficialReviewOverview_(visible,code,_reviewState.headers,0,renderFinalEvaluationRows_);
     return;
@@ -60,7 +60,7 @@ function renderFinalEvaluationRows_(visible,code,wrap){
   wrap.innerHTML='';
   // A team's quarter-final and later matches are separate submissions and decisions.
   (code==='KTCC'?visible:buildGroupedReviewItems_(visible,code)).forEach(function(item){
-    var group=finalCorrectionItems_(item),pending=group.filter(function(x){return x.status==='반려';}),adminEdit=canAdminManageFinalItem_(item);
+    var group=finalCorrectionItems_(item),pending=group.filter(function(x){return x.status==='반려';}),adminEdit=canManageFinalItem_(item);
     var row=document.createElement('div');row.className='review-item review-actual';
     var title=code==='KCR'?'컵 '+(item.unit||item['컵번호']||'')+'번':reviewGroupTitle_(item,code),judge=item['심사위원명']||item.judgeName||'';
     var reason=Array.from(new Set(pending.map(function(x){return x.returnReason;}).filter(Boolean))).join(' / ');
@@ -94,7 +94,7 @@ function openFinalCorrection_(item){
   openReviewEdit(item);
 }
 function configureFinalCorrectionEditor_(item){
-  var editable=canCorrectFinalItem_(item),direct=canAdminManageFinalItem_(item)||_reviewState.code==='KCR';
+  var editable=canCorrectFinalItem_(item),direct=canManageFinalItem_(item)||_reviewState.code==='KCR';
   document.getElementById('review-edit-title').textContent=(_reviewState.name||_reviewState.code)+' · '+(editable?(direct?'평가 검수/수정':'반려 내용 수정'):'제출된 평가');
   document.getElementById('review-edit-sub').textContent=reviewGroupTitle_(item,_reviewState.code)+' · '+competitionRoundLabel_(_reviewState.code,item.round)+' · '+item.status;
   if(_reviewState.code==='KCAC'&&['본선','결선'].includes(item.round))document.getElementById('review-edit-sub').textContent+=' · 창작 주제: '+(item['창작주제']||'동물');
@@ -102,7 +102,7 @@ function configureFinalCorrectionEditor_(item){
   document.getElementById('review-edit-help').textContent=editable?(direct?'수정완료를 누르면 기존 심사위원의 평가 기록에 저장되고 순위에 반영됩니다.':'종이 평가표와 대조해 반려된 내용을 수정한 뒤 재제출해주세요.'):'제출된 종이 평가표 입력 내용입니다. 점수와 코멘트는 읽기 전용입니다.';
   document.getElementById('review-edit-help').style.display='block';
   ['review-edit-save-complete','review-edit-enable'].forEach(function(id){var el=document.getElementById(id);if(el)el.style.display='none';});
-  document.getElementById('review-edit-delete').style.display=canAdminManageFinalItem_(item)&&canReviewDelete()?'block':'none';
+  document.getElementById('review-edit-delete').style.display=canManageFinalItem_(item)&&canReviewDelete()?'block':'none';
   var save=document.getElementById('review-edit-save-only');if(save){save.style.display=editable?'block':'none';save.textContent=finalCorrectionSaveLabel_();}
   var sticky=document.getElementById('review-edit-sticky-actions');
   if(sticky){sticky.style.display=editable?'grid':'none';sticky.style.gridTemplateColumns='1fr';sticky.querySelectorAll('button').forEach(function(button){if(button.classList.contains('complete-primary'))button.style.display='none';else button.textContent=finalCorrectionSaveLabel_();});}

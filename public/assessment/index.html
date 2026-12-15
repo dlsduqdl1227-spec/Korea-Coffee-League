@@ -2027,7 +2027,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <script src="/assets/shared-sensory-tags.js?v=228"></script>
 <script src="/assets/vendor/qrcode.min.js?v=stage112"></script>
 <script src="/assets/judge-role-preview-frame.js?v=335"></script>
-<script src="/assets/kcl-api-shim.js?v=stage335"></script>
+<script src="/assets/kcl-api-shim.js?v=stage351"></script>
 <link rel="stylesheet" href="/assets/judge-screen-preview.css?v=335">
 <script src="/assets/kcl-phone.js?v=328"></script>
 <script src="/assets/competition-catalog.js?v=346"></script>
@@ -2036,7 +2036,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <link rel="stylesheet" href="/assets/operator-accounts.css?v=329">
 <script src="/assets/operator-login.js?v=352"></script>
 <script src="/assets/all-competition-backup.js?v=348"></script>
-<script src="/assets/final-evaluation-workflow.js?v=322"></script>
+<script src="/assets/final-evaluation-workflow.js?v=351"></script>
 <script defer src="/assets/ikrc-score-history.js?v=293"></script>
 <link rel="stylesheet" href="/assets/kcl-ui.css?v=258">
 <script defer src="/assets/kcl-ui.js?v=331"></script>
@@ -3742,6 +3742,12 @@ var _registryLiveSyncInFlight = false;
 var _ranking = null;
 var _rankingDetail = null;
 var _rankingCacheByCode = {};
+window.KCLInvalidateEvaluationViews=function(code){
+  var key=String(code||'').toUpperCase();
+  if(!key)return;
+  Object.keys(_rankingCacheByCode).forEach(function(scope){if(scope.split('::')[0]===key)delete _rankingCacheByCode[scope];});
+  if(_reviewState&&String(_reviewState.code).toUpperCase()===key)_reviewState.fetchKey='';
+};
 var _rankingContext = null;
 var _rankingDetailRequestToken = 0;
 var _reviewState = { code:null, name:null, headers:[], list:[], current:null, backPanel:'pSelect', stationScope:null, stationScopes:[], readOnlyHeadMonitor:false };
@@ -5580,12 +5586,7 @@ function reviewManageScopeForCode_(code) {
   return !!c && (back === 'pAdmin' || back === 'pTeam') && (isAdminRole() || isTeamLeaderForCode_(c));
 }
 function shouldHideCompletedReviewRows() {
-  var code = String((_reviewState && _reviewState.code) || '').toUpperCase();
-  if (code === 'KCR') return false;
-  // MOB 진행 중에는 제출이 검수완료되는 즉시 사라지지 않도록 전체 이력을 유지한다.
-  if (code === 'MOB') return false;
-  if (code === 'IKRC' && isHeadRoleForCode_('IKRC') && !reviewManageScopeForCode_('IKRC')) return false;
-  return isIkrcHeadMonitor_() ? false : !reviewManageScopeForCode_(code);
+  return false; // Completed evaluations remain available to view and correct.
 }
 function canReviewToggleStatus_(code, item) {
   var c = String(code || (_reviewState && _reviewState.code) || '').toUpperCase();
@@ -5593,8 +5594,8 @@ function canReviewToggleStatus_(code, item) {
   if (!reviewManageScopeForCode_(c)) return false;
   if (c === 'IKRC' && isIkrcHeadMonitor_()) return false;
   if (c === 'IKRC' && /헤드|head/i.test(String(item && (item['역할'] || item.role || item._col5) || ''))) return false;
-  if (c === 'IKRC' && item && item.status === '검수완료' && !(isAdminRole() || isTeamLeaderForCode_(c))) return false;
-  return true;
+  if(item && item.stationClosed)return false;
+  return !item || item.status==='미검수' || item.status==='평가완료' || (c==='IKRC' && item.status==='검수완료');
 }
 function updateSelectReviewButton_() {
   var reviewBtn = document.getElementById('btn-review');
@@ -5640,7 +5641,7 @@ function updateSelectReviewButton_() {
   if (reviewBtn) {
     reviewBtn.style.display = (_selComp && canReviewCode_(code) && !isKcrMenu && !isMobHeadEntry) ? 'block' : 'none';
     reviewBtn.textContent = isKcrMenu ? '내 평가 검수' : ((isAdminRole() || isTeamLeaderForCode_(code)) ? '검수 / 현황 보기' : '내 평가 검수');
-    if (finalRoundForCode_(code)) { reviewBtn.textContent='반려된 평가 수정';reviewBtn.style.display=isKcrMenu||isMobHeadEntry?'none':'block'; }
+    if (finalRoundForCode_(code)) { reviewBtn.textContent='내 평가 검수';reviewBtn.style.display=isKcrMenu||isMobHeadEntry?'none':'block'; }
   }
   document.querySelectorAll('[data-kcr-select-actions]').forEach(function(wrap){
     var active = isKcrMenu && !!wrap.closest('.comp-card.active');
@@ -7028,7 +7029,7 @@ function reviewActorPayload_(code) {
     teamGroup: judgeTeamText(c),
     reviewScope: manageReview ? 'manage' : 'own',
     round:_reviewState.adminReviewRound || _reviewState.finalRound || '',
-    returnedOnly:!!_reviewState.finalRound && !manageReview && c!=='KCR',
+    returnedOnly:false,
     manageReview: manageReview,
     calibrationOnly: c === 'KCR' && !!_reviewCalibrationOnly,
     teamMap: (_judge && _judge.teamMap) || {},
@@ -7079,8 +7080,11 @@ function reviewCategoryText_(item, code) {
 function reviewCategoryBadgeHtml_(item, code) {
   var isCal = reviewIsCalibration_(item, code);
   var text = isCal ? '켈리브레이션' : '실제평가';
-  var note = isCal ? '순위·공식 점수 미반영' : (String(code || '').toUpperCase() === 'KCR' ? '제출 즉시 순위 반영' : '검수완료 후 순위 반영');
-  if(item && item.finalWorkflow) note=item.status==='반려'?'반려 · 재제출 전 순위 미반영':'평가완료 · 순위 반영';
+  var status=String(item&&item.status||''),c=String(code||'').toUpperCase();
+  var note = isCal?'순위·공식 점수 미반영':status==='반려'?'반려 · 재제출 전 순위 미반영':
+    c==='IKRC'&&/헤드|head/i.test(String(item&&(item['역할']||item.role)||''))?'비교용 · 순위 미반영':
+    status==='미검수'&&!item?.registeredEvaluation&&!['KCR','IKRC'].includes(c)?'이전 평가 · 검수 대기':
+    status==='수정완료'?'수정완료 · 순위 반영':'공식 제출 · 순위 반영';
   return '<div class="review-category-line"><span class="review-category-badge ' + (isCal ? 'calibration' : 'actual') + '">' + text + '</span><span class="review-category-note">' + note + '</span></div>';
 }
 
@@ -7099,8 +7103,8 @@ function setReviewListMetric_(done, total, pending, hideDone) {
     if (nav) nav.textContent = '제출 ' + total + '건';
     return;
   }
-  if (label) label.textContent = hideDone ? 'Pending' : 'Done';
-  if (val) val.textContent = hideDone ? (pending + '/' + total) : (done + '/' + total);
+  if (label) label.textContent = _reviewState.calibrationOnly ? '확인' : '제출';
+  if (val) val.textContent = _reviewState.calibrationOnly ? (done + '/' + total) : total + '건';
   if (nav) nav.textContent = hideDone ? ('대기 ' + pending + '개') : ('완료 ' + done + '개');
 }
 function setReviewEditMetric_(item) {
@@ -7126,7 +7130,7 @@ function setReviewEditMetric_(item) {
 }
 
 function changeAdminReviewRound_(round) {
-  if (!isAdminRole() || _reviewState.backPanel !== 'pAdmin' || !_reviewState.adminReviewRound) return;
+  if (!reviewManageScopeForCode_(_reviewState.code) || !_reviewState.adminReviewRound) return;
   goReviewByCode(_reviewState.code, _reviewState.name, _reviewState.backPanel, round);
 }
 function goReviewByCode(code, name, backPanel, selectedRound) {
@@ -7134,7 +7138,7 @@ function goReviewByCode(code, name, backPanel, selectedRound) {
   var ktccStageNav=document.getElementById('ktcc-review-stages');if(ktccStageNav)ktccStageNav.remove();
   var normalizedCode = String(code || '').toUpperCase();
   var resolvedBack = backPanel || (_judge.role === '관리자' ? 'pAdmin' : (isTeamLeaderRole() ? 'pTeam' : 'pSelect'));
-  var isAdminReview = isAdminRole() && resolvedBack === 'pAdmin' && !_reviewCalibrationOnly;
+  var isAdminReview = !_reviewCalibrationOnly && ((isAdminRole() && resolvedBack === 'pAdmin') || (isTeamLeaderForCode_(normalizedCode) && resolvedBack === 'pTeam'));
   var currentRound = _reviewCalibrationOnly ? '' : finalRoundForCode_(normalizedCode);
   var sameReview = _reviewState.code === normalizedCode && _reviewState.backPanel === resolvedBack && ['pReview','pReviewEdit'].includes(activePanelId_());
   var rounds = competitionRounds_(normalizedCode);
@@ -7144,8 +7148,8 @@ function goReviewByCode(code, name, backPanel, selectedRound) {
   _reviewState.finalRound = isAdminReview ? (reviewRound === '예선' ? '' : reviewRound) : currentRound;
   document.getElementById('review-admin-round-control').style.display = isAdminReview ? '' : 'none';
   if (isAdminReview) document.getElementById('review-admin-round').innerHTML = adminRoundOptionsHtml_(normalizedCode, reviewRound);
-  document.querySelector('#pReview .cup-btn-num').textContent=_reviewState.finalRound?'평가 목록':'검수 목록';
-  var refreshLabel=(_reviewState.finalRound?'평가':'검수')+' 목록 새로고침';
+  document.querySelector('#pReview .cup-btn-num').textContent='평가 목록';
+  var refreshLabel='평가 목록 새로고침';
   document.getElementById('review-list-refresh').setAttribute('aria-label',refreshLabel);
   document.getElementById('review-list-refresh').title=refreshLabel;
   document.getElementById('pReview').dataset.competition = normalizedCode;
@@ -7777,7 +7781,9 @@ function buildGroupedReviewItems_(list, code) {
       base._kcacGroupKey = ref.key;
       base._kcacGroupCount = items.length;
     }
-    base.status = base.finalWorkflow ? (items.some(function(x){return x.status==='반려';})?'반려':'평가완료') : (items.every(function(x){ return x.status === '검수완료'; }) ? '검수완료' : '미검수');
+    base.registeredEvaluation=items.every(function(x){return x.registeredEvaluation;});
+    base.status = items.some(function(x){return x.status==='반려';})?'반려':base.finalWorkflow?'평가완료':items.every(function(x){return x.status==='검수완료';})?'검수완료':
+      items.some(function(x){return x.status==='미검수'&&!x.registeredEvaluation;})?'미검수':items.every(function(x){return x.status==='수정완료';})?'수정완료':'평가완료';
     var total = 0, hasTotal = false;
     items.forEach(function(x){
       var n = parseFloat(x['최종점수'] || x['총점'] || '');
@@ -7902,7 +7908,7 @@ function renderReviewRowsInto_(list, code, headers, supersededCount, target) {
     if (!target && reviewCode === 'KCR' && getItemStddev_(item) && canShowStddevButton_(code, item)) actionHtml += '<button type="button" class="review-compare-btn">스테이션 비교</button>';
     if (canReviewDelete() && !item.stationClosed) actionHtml += '<button class="review-delete-btn">삭제</button>';
     var isIkrcHeadItem = String(code || '').toUpperCase() === 'IKRC' && /헤드|head/i.test(String(item && (item['역할'] || item.role || item._col5) || ''));
-    var statusActionText = String(code || '').toUpperCase() === 'IKRC' && !isIkrcHeadItem && item.status === '검수완료' && reviewManageScopeForCode_('IKRC') ? '재평가 허용' : item.status;
+    var statusActionText = String(code || '').toUpperCase() === 'IKRC' && !isIkrcHeadItem && item.status === '검수완료' && reviewManageScopeForCode_('IKRC') ? '재평가 허용' : canToggleStatus?'검수 확인':item.status;
     if (reviewCode !== 'KCR' && reviewManageScopeForCode_(code) && !isIkrcHeadMonitor_()) actionHtml += '<button class="review-status-btn status-' + item.status + '"' + (canToggleStatus ? '' : ' disabled title="' + escHtml(disabledTitle) + '"') + '>' + statusActionText + '</button>';
 
     var team = item['팀'] || item._col4 || '팀 미지정';
@@ -7943,7 +7949,7 @@ function renderReviewRowsInto_(list, code, headers, supersededCount, target) {
     if (statusBtn) statusBtn.onclick = function() {
       if (isCalibrationReview) { toast('켈리브레이션은 실제평가 검수완료로 전환하지 않습니다.', true); return; }
       if (!canReviewToggleStatus_(code, item)) { toast('검수완료 항목을 미검수로 되돌리는 권한은 대회 팀장에게만 있습니다.', true); return; }
-      var newS = item.status === '미검수' ? '검수완료' : '미검수';
+      var newS = item.status === '검수완료' ? '미검수' : '검수완료';
       if (reviewGroupItems_(item).length > 1 && updateReviewGroupStatus_(item, newS, row, statusBtn)) return;
       var reopenSingleIkrc = String(code || '').toUpperCase() === 'IKRC' && newS === '미검수' && reviewManageScopeForCode_('IKRC');
       if (!confirm(reopenSingleIkrc ? '이 센서리 제출을 재평가 가능 상태로 바꿀까요?\n심사위원은 내 평가 검수에서 다시 수정할 수 있고, 기존 스테이션 최종확정은 자동 해제됩니다.' : (newS + ' 으로 변경하시겠습니까?'))) return;
@@ -11245,7 +11251,7 @@ function saveReviewEdit(complete, options) {
         return;
       }
       hideOverlay();
-      toast(complete ? '검수완료' : '수정완료');
+      toast(res.message || (complete ? '검수완료' : '수정완료'));
       if (stayInGroupedReview) {
         item._reviewGroupItems = groupItems;
         openReviewEdit(item);
@@ -11652,7 +11658,6 @@ function renderRanking(res) {
       else if (!item.disqualified && item.rank === 2) rankClass = ' silver';
       else if (!item.disqualified && item.rank === 3) rankClass = ' bronze';
 
-      var reviewedRatio = item.totalCount > 0 ? Math.round(item.reviewedCount / item.totalCount * 100) : 0;
       var isKtccRank = rankingCode === 'KTCC';
       var isIkrcRank = rankingCode === 'IKRC';
       var tieText = item.tieBreakSummary && !item.disqualified ? '<br>동점항목: ' + escHtml(item.tieBreakSummary) : '';
@@ -11675,9 +11680,7 @@ function renderRanking(res) {
       var ikrcMeta = isIkrcRank
         ? ((item.finalized ? '최종확정' : '진행중') + ' · 반영 센서리 ' + Number(item.confirmedJudgeCount || 0) + (Number(item.expectedJudgeCount) > Number(item.confirmedJudgeCount) ? '/' + Number(item.expectedJudgeCount) : '') + '명 · 헤드 제외 · ')
         : '';
-      var reviewProgressMeta = item.manualFinalResult ? '주최측 수기 최종 결과' : String(res.compCode || '').toUpperCase() === 'KCR' ? ('공식 제출 ' + item.totalCount + '건 반영') : isIkrcRank
-        ? '공식 제출 반영'
-        : ('검수 ' + item.reviewedCount + '/' + item.totalCount + ' (' + reviewedRatio + '%)');
+      var reviewProgressMeta = item.manualFinalResult ? '주최측 수기 최종 결과' : isIkrcRank?'공식 제출 반영':('공식 제출 ' + item.totalCount + '건 반영');
 
       row.innerHTML =
         '<div class="rank-num' + rankClass + '">' + escHtml(String(rankLabel)) + '</div>' +
@@ -11795,10 +11798,10 @@ function ikrcFinalRoundAoa_(res, round) {
     ['대회명', res.compName || 'IKRC'],
     ['생성시각', res.generatedAt || new Date().toISOString()],
     ['동점기준', res.tieBreakRule || ''],
-    ['포함기준', '검수완료·수정완료 실제평가만 포함'],
+    ['포함기준', '공식 제출 및 검수 수정본만 포함'],
     [],
     ['순위 및 최종점수']
-  ].concat(rankingAoa, [[], ['심사위원별 검수완료 점수 및 코멘트']], scoreAoa);
+  ].concat(rankingAoa, [[], ['심사위원별 공식 점수 및 코멘트']], scoreAoa);
 }
 function buildFinalReportWorkbook_(res) {
   var wb = XLSX.utils.book_new();
@@ -11812,7 +11815,7 @@ function buildFinalReportWorkbook_(res) {
   var meta = [
     ['대회코드', res.compCode || ''], ['대회명', res.compName || ''], ['현재라운드', res.currentRound || ''],
     ['생성시각', res.generatedAt || new Date().toISOString()], ['동점기준', res.tieBreakRule || ''],
-    ['주의', String(res.compCode || '').toUpperCase() === 'KCR' ? '최종디브리핑 엑셀은 제출된 공식평가를 포함합니다. 켈리브레이션은 제외됩니다.' : '최종디브리핑 엑셀의 순위·점수 시트는 검수완료·수정완료 데이터만 포함합니다. 미검수·켈리브레이션 데이터는 다운로드 파일에 포함하지 않습니다.']
+    ['주의', '공식 제출과 검수 수정본을 포함합니다. 켈리브레이션과 반려 중인 기록은 제외됩니다.']
   ];
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(meta), '안내');
   var rounds = reportRoundOrder_(res.rounds && res.rounds.length ? res.rounds : ['']);
@@ -11910,7 +11913,7 @@ function fallbackFinalReportXls_(res) {
     reportRoundOrder_(res.rounds && res.rounds.length ? res.rounds : [res.currentRound || '예선']).forEach(function(round){
       html += '<h2>' + escHtml(round || '전체') + '</h2>';
       html += table('순위 및 최종점수', finalReportRankingRows_(res, round));
-      html += table('심사위원별 검수완료 점수 및 코멘트', finalReportScoreRows_(res, round));
+      html += table('심사위원별 공식 점수 및 코멘트', finalReportScoreRows_(res, round));
     });
     html += '</body></html>';
     var ikrcBlob = new Blob(['\ufeff', html], {type:'application/vnd.ms-excel;charset=utf-8'});

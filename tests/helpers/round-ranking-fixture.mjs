@@ -2,7 +2,7 @@ export const competitionCodes = ['KBC','MOC','MOB','KCAC','KCR','IKRC','KTCC'];
 export const roundsFor = code => ['KBC','MOC'].includes(code) ? ['예선','본선','결선'] : ['예선','결선'];
 
 // Real submissions into the disposable RPC fixture, never the live service.
-export async function seedRoundRankings(api) {
+export async function seedRoundRankings(api,{review=true}={}) {
   for (const code of competitionCodes) {
     await api.rpc('upsertParticipant', {competitionCode:code,name:code+' QA 선수',phone:'01012341234',uniqueNo:'1',prelimCupNo:'1',mainCupNo:'1',finalCupNo:'1'},api.actor);
     const station = {id:'station1',label:'스테이션 1',prefix:code==='IKRC'?'A':'KCR',start:1,end:1,useForCompetition:true,useForCalibration:true,process:'Blending'};
@@ -23,7 +23,9 @@ export async function seedRoundRankings(api) {
         rows:[{data:code==='KCR'?[unit,'Blending']:[unit],extraFields:extra}]
       });
     }
-    const list=await api.rpc('getReviewList',code,{...api.actor,reviewScope:'manage',manageReview:true});
-    await api.rpc('updateReviewStatusBatch',code,list.list.map(row=>row.rowIndex),'검수완료','관리자',api.actor);
+    if(review){
+      const list=await api.rpc('getReviewList',code,{...api.actor,reviewScope:'manage',manageReview:true});
+      await api.rpc('updateReviewStatusBatch',code,list.list.map(row=>row.rowIndex),'검수완료','관리자',api.actor);
+    }
   }
 }
