@@ -25,7 +25,7 @@
 }
 @media screen{
   .ops-steps{
-    display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;
+    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;
     margin:14px 0;padding:4px;border-radius:14px;background:#e6e6eb;
   }
   .ops-steps :is(a,button){
@@ -69,6 +69,7 @@
   :is(#admin-workspace-competition,.ops-placeholder .kcl-competition-switch) strong{font-size:15px;color:var(--kcl-shell-ink)}
   :is(#admin-workspace-competition,.ops-placeholder .kcl-competition-switch) small{font-size:12px;word-break:keep-all}
   .ops-current{margin:14px 1px 0;gap:4px 12px;line-height:1.4}
+  .ops-current strong{min-width:0;overflow-wrap:anywhere}
   .ops-current span{font-size:14px;color:var(--kcl-shell-muted);word-break:keep-all}
   #pAdmin .admin-manage-section :is(.admin-comp-card,.admin-mini-card,.competition-planning){
     margin:0;border:1px solid var(--kcl-shell-line);background:white;
@@ -105,7 +106,8 @@
   .ops-station-editor{scroll-margin-top:84px}
   .ops-station-editor[hidden],#pTeam .ops-team-run[hidden]{display:none!important}
   :is(#pAdmin,#pTeam) .ops-station-editor .ops-group-title button{min-height:44px;color:var(--kcl-shell-ink);cursor:pointer}
-  #pAdmin .ops-rename{display:grid;gap:6px;padding-top:16px;font-size:15px;font-weight:600}
+  #pAdmin .ops-rename{display:grid;gap:6px;margin:0;padding:0;border:0;font-size:15px;font-weight:600}
+  #pAdmin #admin-planning-list{margin-top:12px}
   #pAdmin:not(:has(#admin-section-run.active)) #all-backup-tools{display:none}
   .ops-station-editor .kcr-station-manager-head{display:none}
   .ops-station-editor .kcr-station-manager-panel{margin-top:0}
@@ -124,8 +126,8 @@
     font:600 15px/1.4 var(--kcl-shell-type);cursor:pointer
   }
   .ops-publication button:disabled{opacity:.6;cursor:wait}
-  #pTeam .team-steps{grid-template-columns:repeat(3,minmax(0,1fr));margin:12px 0}
-  #pTeam .team-steps-compact{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #pTeam .team-steps{grid-template-columns:repeat(2,minmax(0,1fr));margin:12px 0}
+  #pTeam .team-steps~.competition-planning{margin-top:12px}
   #pTeam .round-mode-control>label,#pTeam .ops-publication label{color:var(--kcl-shell-ink,#252423)}
   #pTeam [data-team-step]{min-height:44px}
   #pTeam [data-team-step][aria-pressed=true]{font-weight:750;background:var(--kcl-shell-ink,#252423);color:var(--kcl-shell-page,#fff)}
@@ -137,6 +139,7 @@
   #pAdmin .ops-toggle input{width:22px;height:22px;min-height:22px;accent-color:var(--kcl-shell-action);margin:0}
   #pAdmin.panel.active .ops-save{margin-top:20px;align-items:center}
   #pAdmin .ops-save span{font-size:14px;color:#754807}
+  #pAdmin .ops-save span:empty{display:none}
   #pAdmin .ops-shared-policy{margin:22px 0 0}
   #pAdmin .ops-shared-policy:not(:has(#teamlead-preview-policy)){display:none}
   #pAdmin .ops-shared-policy h3{font-size:15px;margin:0}

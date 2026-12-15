@@ -9,7 +9,7 @@ try{
  await seedKbcMain(api);
  const page=await qa.page(390,950);await page.goto(qa.origin+'/assessment/');
  await page.evaluate(a=>{_judge=a;loadAdminPanel();},api.actor);
- await page.locator('#admin-config-card-KBC [data-open-planning]').waitFor({state:'attached'});
+ await page.locator('#admin-section-planning #admin-config-card-KBC').waitFor({state:'attached'});
  await page.evaluate(a=>{hideOverlay();_judge=a;_selComp={code:'KBC',name:'KBC',currentRound:'본선',isActive:true};startKbc();},api.actor);
  await page.waitForFunction(()=>document.querySelectorAll('#kbc-participant-select option').length===5);
  assert.equal(await page.locator('#kbc-main-day-wrap').isVisible(),true);

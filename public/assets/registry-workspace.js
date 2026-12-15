@@ -101,7 +101,7 @@
  if(schedule){
    const heading=document.querySelector('#tab-players .registry-list-card .section-title .label');
    if(heading)heading.textContent='선수별 일정';
-   const link=el('a','‹ 경기 일정·진출자 선택','kcl-inline-link');
+   const link=el('a','‹ 대회 설정','kcl-inline-link');
    link.href=KCLAdminFlow.routes(comp.value).planning;
    main.querySelector('.ops-steps').after(link);
    comp.addEventListener('change',function(){link.href=KCLAdminFlow.routes(comp.value).planning;});

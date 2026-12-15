@@ -2046,8 +2046,8 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <script defer src="/assets/kcl-ui.js?v=331"></script>
 <link rel="stylesheet" href="/assets/admin-workspace.css?v=277">
 <link rel="stylesheet" href="/assets/admin-appearance.css?v=354">
-<script src="/assets/admin-flow.js?v=352"></script>
-<script defer src="/assets/operations-workspace.js?v=355"></script>
+<script src="/assets/admin-flow.js?v=357"></script>
+<script defer src="/assets/operations-workspace.js?v=357"></script>
 <link rel="stylesheet" href="/assets/kcr-viewport.css?v=228">
 <script defer src="/assets/kcr-viewport.js?v=228"></script>
 <link rel="stylesheet" href="/assets/station-manager.css?v=354">
@@ -2075,7 +2075,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <link rel="stylesheet" href="/assets/competition-portal.css?v=20261214-2">
 <link rel="stylesheet" href="/assets/ikrc-final-timetable.css?v=282">
 <link rel="stylesheet" href="/assets/competition-screen.css?v=328">
-<link rel="stylesheet" href="/assets/admin-flow.css?v=355">
+<link rel="stylesheet" href="/assets/admin-flow.css?v=357">
 <script defer src="/assets/ikrc-final-timetable.js?v=282"></script>
 <link rel="stylesheet" href="/assets/kcl-layout.css?v=348">
 </head>
@@ -2185,10 +2185,8 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
     </section>
     <nav class="ops-steps" aria-label="대회 운영 순서"></nav>
     <div id="admin-section-planning" class="admin-manage-section">
-      <div id="admin-planning-list"></div>
-    </div>
-    <div id="admin-section-config" class="admin-manage-section">
       <div id="admin-config-list"></div>
+      <div id="admin-planning-list"></div>
     </div>
     <div id="admin-section-run" class="admin-manage-section active">
       <div id="admin-comp-list"></div>
@@ -6003,9 +6001,10 @@ function deleteLoginSecurityCode_() {
 }
 function adminSwitchSection(section) {
   if (section === 'accounts') { window.location.href = document.querySelector('#pAdmin [data-step=registry]').href; return; }
-  if (!['run','planning','config'].includes(section)) section='run';
+  if (section === 'config') section='planning'; // Earlier links enter the merged settings tab.
+  if (!['run','planning'].includes(section)) section='run';
   _adminPreferredSection = section;
-  ['run','planning','config'].forEach(function(k){
+  ['run','planning'].forEach(function(k){
     var body = document.getElementById('admin-section-' + k);
     var tab = document.getElementById('admin-tab-' + k);
     if (body) body.classList.toggle('active', k === section);
@@ -6526,27 +6525,27 @@ function bindDebriefPublicationCard_(card,cfg,prefix){
     finally{fields.forEach(function(field){field.disabled=false;});}
   };
 }
-function adminRenderConfigList_(savedCode) {
+function adminRenderConfigList_(savedCode,keepSettingsDraft) {
   var wrap = document.getElementById('admin-config-list');
   if (!wrap) return;
   if(!savedCode)wrap.innerHTML = '';
   var configs = _adminConsole.configs || [];
-  if (!configs.length) { wrap.innerHTML = '<p style="color:var(--muted);text-align:center;padding:20px;font-size:14px">Config 정보가 없습니다</p>'; return; }
+  if (!configs.length) { wrap.innerHTML = '<p style="color:var(--muted);text-align:center;padding:20px;font-size:14px">설정할 대회가 없습니다.</p>'; return; }
   configs.forEach(function(c){
     var code = String(c.code || '').toUpperCase();
     if(savedCode&&savedCode!==code)return;
-    var div = document.createElement('div');
+    var previous=savedCode&&document.getElementById('admin-config-card-'+code);
+    if(keepSettingsDraft&&previous&&previous.dataset.edited==='true')return;
+    var div = document.createElement('section');
     div.className = 'admin-mini-card';
     div.id = 'admin-config-card-' + code;
     div.dataset.workspaceCompetition=code;
     var special=code==='KTCC'?configSelectableOptionsHtml_(c, 'admin-cfg'):'';
-    div.innerHTML = '<p class="ops-guide">날짜와 평가 오픈은 <button type="button" class="btn-outline" data-open-planning>일정·진출</button>에서 관리합니다.</p>' +
+    div.innerHTML = '<h3>대회 기본 정보</h3>' +
       '<label class="round-mode-control ops-rename"><span>대회명</span><input type="text" id="admin-cfg-name-' + code + '" value="' + escHtml(c.name || '') + '"></label>' +
-      (special?'<section class="ops-special"><h3>세션별 주제</h3>'+special+'</section>':'')+
-      '<div class="admin-comp-actions ops-save"><span role="status"></span><button class="primary" data-save="' + code + '">'+code+' 설정 저장</button></div>';
-    div.querySelector('[data-save="' + code + '"]').onclick = function(){ adminSaveCompetitionConfig(c); };
-    div.querySelector('[data-open-planning]').onclick = function(){adminSwitchSection('planning');document.getElementById('pAdmin').scrollTop=0;};
-    var previous=savedCode&&document.getElementById(div.id);
+      (special?'<section class="ops-special"><h4>세션별 주제</h4>'+special+'</section>':'')+
+      '<div class="admin-comp-actions ops-save"><span role="status"></span><button type="button" class="primary" data-save="' + code + '">대회 정보 저장</button></div>';
+    div.querySelector('[data-save="' + code + '"]').onclick = function(){ adminSaveCompetitionConfig((_adminConsole.configs||[]).find(function(item){return item.code===code;})||c); };
     if(previous)previous.replaceWith(div);else wrap.appendChild(div);
   });
   if(window.KCLOperations)KCLOperations.refresh();
@@ -6567,11 +6566,11 @@ function adminSaveCompetitionConfig(cfg) {
   showOverlay();
   google.script.run.withSuccessHandler(function(res){
     hideOverlay(); toast((res && res.message) || (res && res.success ? '저장 완료' : '저장 실패'), !(res && res.success));
-    if(res&&res.success){_adminPreferredSection = 'config'; loadAdminPanel(false,code);}
+    if(res&&res.success){_adminPreferredSection = 'planning'; loadAdminPanel(false,code);}
   }).withFailureHandler(function(err){ hideOverlay(); toast('저장 실패: ' + ((err && err.message) || err || ''), true); })
     .updateCompetitionAdminSettings(payload, adminActorPayload_());
 }
-function loadAdminPanel(authorityRefreshed,savedCode) {
+function loadAdminPanel(authorityRefreshed,savedCode,keepSettingsDraft) {
   document.getElementById('admin-sub').textContent=(_judge.name||_judge.judgeName||'관리자');
   showOverlay();
   google.script.run.withSuccessHandler(function(res){
@@ -6588,7 +6587,7 @@ function loadAdminPanel(authorityRefreshed,savedCode) {
         if (ref && ref.success && ref.actor) {
           _judge = ref.actor;
           try{localStorage.setItem('kclAdminActor', JSON.stringify(ref.actor));}catch(e){}
-          loadAdminPanel(true,savedCode);
+          loadAdminPanel(true,savedCode,keepSettingsDraft);
         } else {
           toast((res && res.message) || '관리 정보를 불러오지 못했습니다', true);
           showPanel('pAdmin');
@@ -6606,7 +6605,7 @@ function loadAdminPanel(authorityRefreshed,savedCode) {
     _adminConsole = { configs:_configs };
     if(!single)adminRenderPlanningCards_();
     adminRenderRunCards_(single?savedCode:'');
-    adminRenderConfigList_(single?savedCode:'');
+    adminRenderConfigList_(single?savedCode:'',keepSettingsDraft);
     showPanel('pAdmin');
     adminSwitchSection(_adminPreferredSection || 'run');
     loadLoginSecurityStatus_();
@@ -6628,14 +6627,11 @@ function teamSaveCompetitionConfig(cfg) {
   var optionSettings = configSelectableOptionsPayload_(code, 'team-cfg', cfg);
   if (optionSettings === false) return;
   if (optionSettings) payload.optionSettings = optionSettings;
-  var editor=document.querySelector('#team-comp-list [data-saving=true]');
-  if(editor){toast('스테이션 저장이 끝난 뒤 대회 설정을 저장해주세요.',true);return;}
-  if(document.querySelector('#team-comp-list [data-station-dirty=true]')&&!confirm('대회 설정을 저장하면 저장하지 않은 스테이션 변경이 사라집니다. 계속할까요?'))return;
   showOverlay();
   google.script.run.withSuccessHandler(function(res){
     hideOverlay();
     toast((res && res.message) || (res && res.success ? '저장 완료' : '저장 실패'), !(res && res.success));
-    loadTeamPanel();
+    if(res&&res.success&&optionSettings)cfg.optionSettings=Object.assign({},cfg.optionSettings,optionSettings);
   }).withFailureHandler(function(err){
     hideOverlay();
     toast('저장 실패: ' + ((err && err.message) || err || ''), true);
@@ -6646,9 +6642,12 @@ function teamSaveCompetitionConfig(cfg) {
 // 팀장 - 담당 대회 순위 + 검수
 // ══════════════════════════════════════════
 var _teamLoadGeneration=0;
-function loadTeamPanel() {
+function loadTeamPanel(keepSetupDrafts) {
   _adminRoleOverride = {};
   var wrap=document.getElementById('team-comp-list'),generation=++_teamLoadGeneration,token=_judge.judgeToken;
+  var drafts=keepSetupDrafts===true?new Map(Array.from(wrap.querySelectorAll('[data-team-competition]')).map(function(card){
+    return [card.dataset.teamCompetition,{settings:card.querySelector('.kcl-team-settings'),schedule:card.querySelector('.competition-planning')}];
+  })):null;
   var scoped=requestedAssessmentWorkspace_()==='team',requestedCode=scoped?requestedCompetitionCode_():null;
   function isCurrent(){return generation===_teamLoadGeneration&&_judge.judgeToken===token&&adminHomePanel_()==='pTeam';}
   function failure(message){
@@ -6711,7 +6710,7 @@ function loadTeamPanel() {
               '<div style="margin-top:6px">' + compTeamBadgeHtml(c.code) + '<span class="role-mode-badge">' + (c.isActive ? '대회 오픈' : '대회 닫힘') + '</span><span class="role-mode-badge" data-debrief-state>' + (c.debriefing ? debriefPublicationLabel_(c)+' 공개' : '디브리핑 비공개') + '</span></div>' +
             '</div></div>' +
             (cardCode==='KTCC'?'<section class="kcl-team-settings"><h3>세션별 주제</h3>'+configSelectableOptionsHtml_(c,'team-cfg')+
-              '<div class="admin-comp-actions kcl-team-save"><button data-act="save-cfg">대회 설정 저장</button></div></section>':'') +
+              '<div class="admin-comp-actions kcl-team-save"><button type="button" data-act="save-cfg">세션 주제 저장</button></div></section>':'') +
             '<section class="ops-team-run"><div class="ops-group-title"><h3>평가 진행</h3></div>' +
             '<div class="admin-comp-actions team-actions ops-evaluation-actions">' +
               ikrcWorkflowButtons +
@@ -6725,6 +6724,8 @@ function loadTeamPanel() {
             '</div>'+debriefPublicationCardHtml_(c,'team-debrief')+'</section>';
           bindDebriefPublicationCard_(div,c,'team-debrief');
           bindStationWorkspace_(div,c,'team-station');
+          var draft=drafts&&drafts.get(cardCode);
+          if(draft&&draft.settings)div.querySelector('.kcl-team-settings')?.replaceWith(draft.settings);
           var saveBtn = div.querySelector('[data-act="save-cfg"]');
           if (saveBtn) saveBtn.onclick = (function(cfg){ return function(){ teamSaveCompetitionConfig(cfg); }; })(c);
           var evalBtn = div.querySelector('[data-act="eval"]');
@@ -6762,7 +6763,7 @@ function loadTeamPanel() {
           if (kcrStationCalBtn) kcrStationCalBtn.onclick = (function(cfg){ return function(){ managementOpenKcrCalibration_(cfg, 'station'); }; })(c);
           var kcrCalResultBtn = div.querySelector('[data-act="kcr-cal-result"]');
           if (kcrCalResultBtn) kcrCalResultBtn.onclick = (function(cfg){ return function(){ managementOpenKcrCalibrationResults_(cfg, 'pTeam'); }; })(c);
-          if(window.KCLCompetitionPlanning)div.appendChild(KCLCompetitionPlanning.create(cardCode,adminActorPayload_,true));
+          if(window.KCLCompetitionPlanning)div.appendChild(draft&&draft.schedule||KCLCompetitionPlanning.create(cardCode,adminActorPayload_,true));
           wrap.appendChild(div);
         });
       }

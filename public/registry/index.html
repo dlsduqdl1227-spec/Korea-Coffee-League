@@ -79,15 +79,15 @@ input[type="date"]::-webkit-calendar-picker-indicator{cursor:pointer;filter:inve
 <script src="/assets/kcl-phone.js?v=328"></script>
 <script defer src="/assets/registry-bulk.js?v=352"></script>
 <script src="/assets/competition-catalog.js?v=346"></script>
-<script src="/assets/admin-flow.js?v=352"></script>
-<script defer src="/assets/registry-workspace.js?v=352"></script>
+<script src="/assets/admin-flow.js?v=357"></script>
+<script defer src="/assets/registry-workspace.js?v=357"></script>
 <link rel="stylesheet" href="/assets/kcl-shell.css?v=331">
 <script defer src="/assets/kcl-page-motion.js?v=331"></script>
 <link rel="stylesheet" href="/assets/ikrc-final-timetable.css?v=282">
 <link rel="stylesheet" href="/assets/registry-layout.css?v=323">
 <link rel="stylesheet" href="/assets/competition-screen.css?v=328">
 <link rel="stylesheet" href="/assets/competition-portal.css?v=20261214-2">
-<link rel="stylesheet" href="/assets/admin-flow.css?v=352">
+<link rel="stylesheet" href="/assets/admin-flow.css?v=357">
 <script defer src="/assets/ikrc-final-timetable.js?v=282"></script>
 <link rel="stylesheet" href="/assets/kcl-layout.css?v=348">
 </head>
@@ -845,7 +845,7 @@ function updateManualParticipantFields(){var code=((document.getElementById('com
   var schedules=typeof registryScheduleView_==='function'&&registryScheduleView_();
   document.getElementById('participantWorkspaceTitle').textContent=schedules?'선수 일정':'선수 기본정보';
   document.getElementById('participantWorkspaceHint').textContent=schedules?'변경할 날짜와 진행 정보를 확인하세요.':'선수명·소속·참가번호·연락처를 관리합니다.';
-  document.getElementById('participantFieldsHint').textContent=schedules?'선수 정보와 평가 기록은 유지됩니다.':'날짜와 경연순서는 일정·진출에서 변경합니다.';
+  document.getElementById('participantFieldsHint').textContent=schedules?'선수 정보와 평가 기록은 유지됩니다.':'날짜와 경연순서는 대회 설정에서 변경합니다.';
   document.getElementById('tabbtn-players').textContent='선수·팀';
   setFieldVisible_('bulkParticipantDate',!isKcr);
   setHidden_('bulkParticipantDateButton',isKcr);setHidden_('bulkParticipantDateHelp',isKcr);

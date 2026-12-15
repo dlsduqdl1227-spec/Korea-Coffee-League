@@ -7,7 +7,7 @@
   .kcl-admin-page .kcl-account-row button.secondary{min-height:44px;padding:7px 14px;font-size:14px}
   .admin-shared{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);align-items:start;gap:16px}
   #adminMain .kcl-ops-section{margin:0;padding:clamp(14px,2.4vw,24px);border:1px solid var(--kcl-shell-line);background:white;border-radius:18px}
-  #adminMain .kcl-admin-cards{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:18px 0}
+  #adminMain .kcl-admin-cards{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:18px 0}
   #adminMain .kcl-admin-card{grid-template-columns:1fr auto;gap:4px 8px;padding:16px;border-radius:13px;transition:border-color .15s}
   #adminMain .kcl-admin-card:hover{border-color:var(--kcl-shell-action)}
   #adminMain .flow-number{font-size:13px;font-weight:750;letter-spacing:.05em;color:var(--kcl-shell-muted)}
@@ -19,7 +19,6 @@
   #adminMain .judge-preview-controls{grid-template-columns:1fr 1fr auto}
   #adminMain .kcl-ops-choose select{font-size:16px}
   @media(max-width:950px){
-    #adminMain .kcl-admin-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
     .admin-shared{grid-template-columns:1fr}
   }
   @media(max-width:620px){

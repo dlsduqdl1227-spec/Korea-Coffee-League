@@ -21,7 +21,7 @@ test('planning tab stores dates and safely assigns the confirmed shortlist at mo
     await page.addInitScript(token=>localStorage.setItem('kclAssessmentSession',JSON.stringify({judgeToken:token})),api.actor.judgeToken);
     await page.goto(qa.origin+'/assessment/?workspace=judge');
     await selectOperationsCompetition(page,'KCR');
-    await page.getByRole('button',{name:'일정·진출',exact:true}).click();
+    await page.getByRole('button',{name:'대회 설정',exact:true}).click();
     const card=page.locator('#admin-section-planning .competition-planning[data-planning-code=KCR]');
     const first=card.getByLabel('예선 시작일',{exact:true}),preview=card.getByRole('button',{name:'진출자 선택',exact:true});
     await first.waitFor();
@@ -97,10 +97,10 @@ test('saving today in the schedule opens MOB without a second setting or a separ
     const page=await qa.page(320,820,{hasTouch:true,reducedMotion:'reduce'});
     await page.addInitScript(token=>localStorage.setItem('kclAssessmentSession',JSON.stringify({judgeToken:token})),api.actor.judgeToken);
     await page.goto(qa.origin+'/assessment/?workspace=judge');
-    await selectOperationsCompetition(page,'MOB','config');
+    await selectOperationsCompetition(page,'MOB','planning');
     const settings=page.locator('#admin-config-card-MOB');
     assert.equal(await settings.getByLabel('대회 오픈',{exact:true}).count(),0);
-    await settings.getByRole('button',{name:'일정·진출',exact:true}).click();
+    assert.equal(await settings.getByLabel('대회명',{exact:true}).isVisible(),true);
     const card=page.locator('#admin-section-planning [data-planning-code=MOB]');
     const date=card.getByLabel('예선 시작일',{exact:true});await date.waitFor();
     assert.equal(await card.getByText('예선 평가일',{exact:true}).count(),0);
@@ -115,6 +115,38 @@ test('saving today in the schedule opens MOB without a second setting or a separ
       await page.setViewportSize({width,height:820});
       const layout=await inspectPage(page);assert.equal(layout.pageOverflow,false);assert.deepEqual(layout.overflow,[]);
     }
+    assert.deepEqual(page.qaErrors,[]);assert.deepEqual(page.qaMissing,[]);
+  }finally{await qa.close();api.close();}
+});
+
+test('KTCC team lead edits schedule and session topics within one tab without losing either draft',async()=>{
+  const api=await createRpcFixture(),qa=await createBrowserFixture({apiHandler:api.handle,pagesHeaders:true});
+  try{
+    await api.rpc('updateCompetitionAdminSettings',{code:'KTCC',currentRound:'결선',isActive:false},api.actor);
+    await api.rpc('upsertOperatorAccount',{name:'KTCC 설정 QA',phone:'01033802401',accountType:'TEAMLEAD',role:'대회팀장',access:'KTCC'},api.actor);
+    const lead=await api.rpc('judgeLogin','KTCC 설정 QA','01033802401');
+    const page=await qa.page(390,900,{hasTouch:true,reducedMotion:'reduce'});
+    await page.addInitScript(token=>localStorage.setItem('kclAssessmentSession',JSON.stringify({judgeToken:token})),lead.judgeToken);
+    await page.goto(qa.origin+'/assessment/?competition=KTCC&workspace=team');
+    const team=page.locator('#pTeam.active [data-team-competition=KTCC]');
+    await team.getByRole('button',{name:'대회 설정',exact:true}).click();
+    assert.deepEqual(await team.locator('.team-steps button').allTextContents(),['대회 설정','평가·결과']);
+    assert.equal(await team.getByRole('heading',{name:'세션별 주제',exact:true}).isVisible(),true);
+    assert.equal(await team.locator('[data-act=eval]').isVisible(),false);
+    const today=new Date(Date.now()+9*3600000).toISOString().slice(0,10);
+    const nextDay=new Date(Date.now()+33*3600000).toISOString().slice(0,10);
+    const draftTopic='수정 중인 커핑 주제';
+    const topic=team.locator('#team-cfg-ktcc-theme-qual-section1-KTCC'),date=team.getByLabel('예선 시작일',{exact:true});
+    await topic.fill(draftTopic);await date.fill(today);
+    await team.getByRole('button',{name:'일정·진출 기준 저장',exact:true}).click();
+    await page.waitForFunction(()=>_configs.some(c=>c.code==='KTCC'&&c.currentRound==='예선'&&c.isActive));
+    assert.equal(await topic.inputValue(),draftTopic);
+    assert.equal(await date.inputValue(),today);
+    await date.fill(nextDay);
+    await team.getByRole('button',{name:'세션 주제 저장',exact:true}).click();
+    await page.waitForFunction(topic=>_configs.find(c=>c.code==='KTCC')?.optionSettings?.ktccThemes?.qual?.section1===topic,draftTopic);
+    assert.equal(await date.inputValue(),nextDay);
+    assert.equal((await api.rpc('getCompetitionPlanning',{competitionCode:'KTCC'},lead)).plan.dates.예선.start,today);
     assert.deepEqual(page.qaErrors,[]);assert.deepEqual(page.qaMissing,[]);
   }finally{await qa.close();api.close();}
 });

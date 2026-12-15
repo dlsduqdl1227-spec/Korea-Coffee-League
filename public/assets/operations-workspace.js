@@ -12,7 +12,7 @@
    by('pAdmin').scrollTop=0;
  });
  const requestedStep=new URLSearchParams(location.search).get('step');
- if(isAdminCenterEntry_()&&['config','planning'].includes(requestedStep))_adminPreferredSection=requestedStep;
+ if(isAdminCenterEntry_()&&['config','planning'].includes(requestedStep))_adminPreferredSection='planning';
  const current=panel.querySelector('.ops-current');
  function selectAdminCompetition(code){selected=code;refresh();}
  function refresh(){
@@ -31,7 +31,7 @@
   current.replaceChildren();
   if(cfg){
     const name=document.createElement('strong'),status=document.createElement('span');
-    name.textContent=KCLCompetitions.get(selected)?.label||cfg.name||selected;
+    name.textContent=cfg.name||KCLCompetitions.get(selected)?.label||selected;
     status.textContent=[competitionRoundLabel_(selected,cfg.currentRound,cfg.optionSettings),
       cfg.isActive?'대회 오픈':'대회 닫힘',cfg.debriefing?'디브리핑 '+debriefPublicationLabel_(cfg)+' 공개':'디브리핑 비공개'].join(' · ');
     current.append(name,status);
@@ -59,33 +59,29 @@
  window.KCLOperations={refresh};
  window.addEventListener('kcl:evaluation-schedule-saved',event=>{
    const {competitionCode,team,message}=event.detail;
-   if(team){toast(message);loadTeamPanel();return;}
+   if(team){toast(message);loadTeamPanel(true);return;}
    _adminPreferredSection='planning';
-   loadAdminPanel(false,competitionCode);
+   loadAdminPanel(false,competitionCode,true);
  });
- // Team tools keep their existing nodes, IDs and event handlers. The quick
- // actions stay first; editing a competition's settings is an explicit step.
+ // Team settings group the schedule and any competition-specific fields.
  var teamStep='run';
  function arrangeTeamCard(card) {
   if(card.selectTeamStep)return;
   const settings=card.querySelector('.kcl-team-settings');
   const schedule=card.querySelector('[data-planning-code]');
   const nav=document.createElement('nav');nav.className='ops-steps team-steps';nav.setAttribute('aria-label','담당 대회 운영 순서');
-  if(!settings)nav.classList.add('team-steps-compact');
-  const sections={planning:[schedule],config:[settings],run:[card.querySelector('.ops-team-run')]};
+  const sections={planning:[settings,schedule],run:[card.querySelector('.ops-team-run')]};
   function select(key){
-   if(key==='config'&&!settings)key='planning';
    teamStep=key;
    Object.entries(sections).forEach(([step,nodes])=>nodes.filter(Boolean).forEach(node=>{node.hidden=step!==key;}));
    nav.querySelectorAll('button').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.teamStep===key)));
    if(key==='planning')schedule?.loadCompetitionPlanning();
   }
-  [['planning','일정·진출'],['config','대회 설정'],['run','평가·결과']].forEach(([key,label])=>{
-   if(key==='config'&&!settings)return;
+  [['planning','대회 설정'],['run','평가·결과']].forEach(([key,label])=>{
    const button=document.createElement('button');button.type='button';button.dataset.teamStep=key;button.textContent=label;
    button.onclick=()=>select(key);nav.append(button);
   });
-  card.children[0].after(nav);card.selectTeamStep=select;
+  card.children[0].after(nav);nav.after(...sections.planning.filter(Boolean));card.selectTeamStep=select;
  }
  window.finishTeamWorkspace_=function(cfgs,loading){
   var group=document.getElementById('team-workspace-competition'),heading=document.getElementById('team-workspace-title'),classLink=document.getElementById('kcr-team-class-link');

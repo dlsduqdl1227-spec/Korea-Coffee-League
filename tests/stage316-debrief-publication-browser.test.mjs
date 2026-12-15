@@ -43,8 +43,8 @@ test('manager selects the release stage independently of the competition round a
   try{
     finalsOnly(api);const before=snapshot(api),page=await qa.page(390,1000);
     await page.addInitScript(actor=>localStorage.setItem('kclAdminActor',JSON.stringify(actor)),api.actor);
-    await page.goto(qa.origin+'/assessment/?admin=1');await selectOperationsCompetition(page,'KCR','config');
-    assert.equal(await page.locator('#admin-section-config .ops-publication').count(),0);
+    await page.goto(qa.origin+'/assessment/?admin=1');await selectOperationsCompetition(page,'KCR','planning');
+    assert.equal(await page.locator('#admin-section-planning .ops-publication').count(),0);
     await page.locator('#admin-tab-run').click();
     const select=page.locator('#admin-debrief-debrief-phase-KCR');assert.equal(await select.inputValue(),'본결선');
     for(const [phase,expected]of [['예선',['예선']],['본결선',['결선']]]){

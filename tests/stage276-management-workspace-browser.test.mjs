@@ -43,7 +43,7 @@ try{
  const ops=await qa.page(390,950);await ops.goto(qa.origin+'/assessment/');await ops.evaluate(a=>{_judge=a;loadAdminPanel();},api.actor);
  const choose=code=>ops.locator('#admin-workspace-competition button[data-kcl-code="'+code+'"]').click();
  await choose('MOB');assert.equal(await ops.locator('#admin-comp-list [data-workspace-competition]:not([hidden])').count(),1);assert.equal(await ops.locator('#admin-comp-list [data-workspace-competition=MOB]').isVisible(),true);
- await ops.locator('#admin-tab-config').click();assert.equal(await ops.locator('#admin-config-card-MOB').isVisible(),true);assert.equal(await ops.locator('#admin-config-card-KBC').isVisible(),false);
+ await ops.locator('#admin-tab-planning').click();assert.equal(await ops.locator('#admin-config-card-MOB').isVisible(),true);assert.equal(await ops.locator('#admin-config-card-KBC').isVisible(),false);
  await ops.locator('#admin-tab-run').click();assert.equal(await ops.locator('#admin-comp-list [data-workspace-competition=MOB] [data-act=mob-tech-head]').isVisible(),true);
  for(const code of ['IKRC','KCR']){
   await choose(code);
@@ -53,8 +53,8 @@ try{
  }
  await choose('MOB');
  for(const width of [390,768,1440]){await ops.setViewportSize({width,height:1000});assert.equal((await inspectPage(ops)).pageOverflow,false);await ops.screenshot({path:'tmp/stage276-qa/operations-'+width+'.png'});}
- await ops.setViewportSize({width:390,height:1000});await ops.locator('#admin-tab-config').click();await ops.screenshot({path:'tmp/stage276-qa/config-mobile.png',fullPage:true});await choose('KCR');await ops.screenshot({path:'tmp/stage276-qa/config-stations-mobile.png',fullPage:true});assert.equal((await inspectPage(ops)).pageOverflow,false);
- const home=await qa.page(390,950);await home.goto(qa.origin+'/admin/');await home.evaluate(a=>showAdmin(a),api.actor);assert.equal(await home.locator('#adminMain a.admin-card').count(),4);assert.equal((await inspectPage(home)).pageOverflow,false);await home.screenshot({path:'tmp/stage276-qa/admin-home-mobile.png'});
+ await ops.setViewportSize({width:390,height:1000});await ops.locator('#admin-tab-planning').click();await ops.screenshot({path:'tmp/stage276-qa/config-mobile.png',fullPage:true});await choose('KCR');await ops.screenshot({path:'tmp/stage276-qa/config-stations-mobile.png',fullPage:true});assert.equal((await inspectPage(ops)).pageOverflow,false);
+ const home=await qa.page(390,950);await home.goto(qa.origin+'/admin/');await home.evaluate(a=>showAdmin(a),api.actor);assert.deepEqual(await home.locator('#adminMain a.admin-card strong').allTextContents(),['대회 설정','명단·권한','평가·결과']);assert.equal((await inspectPage(home)).pageOverflow,false);await home.screenshot({path:'tmp/stage276-qa/admin-home-mobile.png'});
  for(const p of [page,ops,home]){assert.deepEqual(p.qaErrors,[]);assert.deepEqual(p.qaMissing,[]);}
  console.log('Stage276 management UX: clear competition selector and counted tabs, add/edit dialogs, explicit bulk permanent change, protected KCR, utilities, keyboard navigation, one-competition operation cards and responsive admin portal passed.');
 }finally{await qa.close();api.close();}

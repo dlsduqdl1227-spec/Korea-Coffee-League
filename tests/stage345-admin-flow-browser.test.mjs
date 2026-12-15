@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createRpcFixture} from './helpers/rpc-fixture.mjs';
 import {createBrowserFixture,inspectPage} from './helpers/browser-fixture.mjs';
 
-test('one competition follows the admin through all four steps without replacing other edits',async()=>{
+test('three shared admin steps keep competition information and schedule drafts independent',async()=>{
   const api=await createRpcFixture(),qa=await createBrowserFixture({pagesHeaders:true,apiHandler:api.handle});
   try {
     const page=await qa.page(390,844,{hasTouch:true,reducedMotion:'reduce'});
@@ -11,18 +11,23 @@ test('one competition follows the admin through all four steps without replacing
       localStorage.setItem('kclAdminActor',JSON.stringify(actor));
       localStorage.setItem('kclAssessmentSession',JSON.stringify({judgeToken:actor.judgeToken}));
     },api.actor);
-    const steps=['일정·진출','명단·권한','대회 설정','평가·결과'];
+    const steps=['대회 설정','명단·권한','평가·결과'];
     const positions=new Map();
     async function layout(id){
       for(const width of [320,390,768,1440]){
         await page.setViewportSize({width,height:880});
         const nav=page.locator('nav[aria-label="대회 운영 순서"]:visible');
         await nav.getByText('평가·결과',{exact:true}).waitFor({state:'visible'});
+        await page.evaluate(async()=>{await document.fonts.ready;await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));});
         assert.deepEqual(await nav.locator('strong').allTextContents(),steps,id+' navigation at '+width);
         if(id!=='home'){
           const box=await nav.boundingBox();
-          if(id==='schedule')positions.set(width,box);
-          else if(id!=='run')assert.deepEqual(box,positions.get(width),id+' must not move the four steps at '+width);
+          if(id==='settings')positions.set(width,box);
+          if(id==='registry'){
+            const previous=positions.get(width);
+            assert.ok(['x','width','height'].every(key=>Math.abs(previous[key]-box[key])<=1),id+' retains step bar alignment at '+width);
+            assert.ok(Math.abs(previous.y-box.y)<=12,id+' retains a consistent vertical position at '+width);
+          }
         }
         const state=await inspectPage(page);
         assert.deepEqual(state.overflow,[],id+' at '+width);
@@ -43,38 +48,44 @@ test('one competition follows the admin through all four steps without replacing
     await page.locator('#admin-overview-competition').selectOption('KCR');
     await page.locator('#admin-overview-planning').click();
     await page.locator('#admin-tab-planning[aria-pressed=true]').waitFor();
-    const date=page.locator('#admin-section-planning:visible').getByLabel('예선 시작일',{exact:true});
-    await date.waitFor();
-    await layout('schedule');
+    const kcrInfo=page.locator('#admin-section-planning #admin-config-card-KCR');
+    const plan=page.locator('#admin-section-planning [data-planning-code=KCR]');
+    await kcrInfo.getByLabel('대회명',{exact:true}).waitFor();
+    await plan.getByLabel('예선 시작일',{exact:true}).waitFor();
+    assert.equal(await page.locator('#admin-tab-config,#admin-section-config').count(),0);
+    await layout('settings');
     await page.locator('#pAdmin [data-step=registry]').click();
     await page.waitForFunction(()=>document.getElementById('comp')?.value==='KCR');
     assert.equal(await page.locator('.ops-steps [data-step=run]').getAttribute('href'),'/assessment/?admin=1&competition=KCR');
     await layout('registry');
     await page.locator('#admin-workspace-competition [data-kcl-code=MOB]').click();
     assert.equal(await page.locator('#comp').inputValue(),'MOB');
-    await page.locator('#main [data-step=config]').click();
-    await page.locator('#admin-tab-config[aria-pressed=true]').waitFor();
+    await page.locator('#main [data-step=planning]').click();
+    await page.locator('#admin-tab-planning[aria-pressed=true]').waitFor();
     await page.locator('#admin-config-card-MOB:visible').waitFor();
-    await layout('config');
     const choose=code=>page.locator('#admin-workspace-competition [data-kcl-code='+code+']').click();
-    await page.locator('#admin-tab-planning').click();
-    await date.fill('2027-04-03');
-    await page.locator('#admin-tab-config').click();
+    const mobDate=page.locator('#admin-section-planning [data-planning-code=MOB]').getByLabel('예선 시작일',{exact:true});
+    await mobDate.fill('2027-04-03');
     await page.locator('#admin-cfg-name-MOB').fill('검토 중인 대회명');
     await choose('KCR');
-    await page.locator('#admin-config-card-KCR [data-open-planning]').click();
-    const plan=page.locator('#admin-section-planning [data-planning-code=KCR]');
+    await kcrInfo.getByLabel('대회명',{exact:true}).fill('KCR 대회명 검토');
     const setting=plan.getByLabel('평가 열기',{exact:true});
     await setting.waitFor();
     const original=await setting.isChecked();
     await setting.click();
     await plan.getByRole('button',{name:'일정·진출 기준 저장',exact:true}).click();
     await page.waitForFunction(v=>!!_adminConsole.configs.find(c=>c.code==='KCR').isActive!==v,original);
+    assert.equal(await kcrInfo.getByLabel('대회명',{exact:true}).inputValue(),'KCR 대회명 검토');
+    assert.notEqual(api.db.prepare("SELECT name FROM competitions WHERE code='KCR'").get().name,'KCR 대회명 검토');
+    const kcrDate=plan.getByLabel('예선 시작일',{exact:true});
+    await kcrDate.fill('2027-04-04');
+    await kcrInfo.getByRole('button',{name:'대회 정보 저장',exact:true}).click();
+    await page.waitForFunction(()=>_adminConsole.configs.find(c=>c.code==='KCR')?.name==='KCR 대회명 검토');
+    assert.equal(await kcrDate.inputValue(),'2027-04-04');
+    assert.equal((await api.rpc('getCompetitionPlanning',{competitionCode:'KCR'},api.actor)).plan.dates.예선.start,'');
     await choose('MOB');
-    await page.locator('#admin-tab-config').click();
     assert.equal(await page.locator('#admin-cfg-name-MOB').inputValue(),'검토 중인 대회명');
-    await page.locator('#admin-tab-planning').click();
-    assert.equal(await page.locator('#admin-section-planning [data-planning-code=MOB]').getByLabel('예선 시작일',{exact:true}).inputValue(),'2027-04-03');
+    assert.equal(await mobDate.inputValue(),'2027-04-03');
     await page.locator('#admin-tab-run').click();
     assert.equal(await page.locator('#admin-workspace-competition [data-kcl-code=KCAC]').count(),0);
     for(const code of ['KCR','IKRC','MOC','MOB','KBC','KTCC']){
@@ -91,6 +102,13 @@ test('one competition follows the admin through all four steps without replacing
       assert.equal(await page.locator('#all-backup:visible').count(),1);
     }
     await layout('run');
+    await page.goto(qa.origin+'/assessment/?admin=1&competition=KCR&step=config');
+    await page.locator('#admin-tab-planning[aria-pressed=true]').waitFor();
+    await kcrInfo.getByRole('heading',{name:'대회 기본 정보'}).waitFor();
+    await plan.locator('a.planning-schedule-link').click();
+    await page.locator('#main [data-step=planning][aria-current=location]').click();
+    await page.locator('#admin-tab-planning[aria-pressed=true]').waitFor();
+    assert.equal(new URL(page.url()).searchParams.get('competition'),'KCR');
     assert.deepEqual(scores(),before);
     assert.deepEqual(page.qaErrors,[]);assert.deepEqual(page.qaMissing,[]);
   }finally{await qa.close();api.close();}

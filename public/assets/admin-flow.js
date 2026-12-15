@@ -36,7 +36,8 @@
   // round trip to the registry. Never put a previous page's HTML in storage.
   function showFrame(nav,mode){
     const query=new URLSearchParams(location.search);
-    const active=mode==='registry'?'registry':query.get('step')||'run';
+    const requested=query.get('step');
+    const active=mode==='registry'?'registry':mode==='schedule'||requested==='config'?'planning':requested||'run';
     const comp=KCLCompetitions.get(query.get(mode==='registry'?'comp':'competition'));
     if(!comp||!KCLCompetitions.isListed(comp))return;
     const frame=document.createElement('div');
@@ -65,7 +66,7 @@
     if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
     const link=event.target.closest('a[data-step]');
     if(!link||link.origin!==location.origin)return;
-    if(link.hasAttribute('aria-current')){event.preventDefault();return;}
+    if(link.getAttribute('aria-current')==='page'){event.preventDefault();return;}
     begin();
     try{sessionStorage.setItem(marker,JSON.stringify({url:link.pathname+link.search,time:Date.now()}));}catch{}
   }
@@ -90,9 +91,8 @@
    });
   }
   const steps=[
-    ['planning','일정·진출','날짜와 진출자 선택'],
+    ['planning','대회 설정','대회명·일정·진출'],
     ['registry','명단·권한','선수 등록·심사 배정'],
-    ['config','대회 설정','평가 구분·대회 설정'],
     ['run','평가·결과','점수·순위·디브리핑']
   ];
   function routes(code){
@@ -102,7 +102,7 @@
       home:'/admin/'+(value?'?competition='+value:''),
       registry:'/registry/'+(value?'?comp='+value:''),
       schedule:'/registry/?view=schedule'+(value?'&comp='+value:''),
-      planning:ops+'&step=planning',config:ops+'&step=config',run:ops,
+      planning:ops+'&step=planning',config:ops+'&step=planning',run:ops,
       debrief:'/debriefing/?from=admin&preview=1'+(value?'&comp='+value:'')
     };
   }
@@ -122,7 +122,8 @@
           onStep(key);
           if(!document.querySelector('#admin-section-planning.active [data-planning-code]:not([hidden])[aria-busy=true]'))ready();
         };
-      }else if((mode==='registry'&&key==='registry')||(mode==='schedule'&&key==='planning'))item.setAttribute('aria-current','page');
+      }else if(mode==='registry'&&key==='registry')item.setAttribute('aria-current','page');
+      else if(mode==='schedule'&&key==='planning')item.setAttribute('aria-current','location');
       if(overview){
         item.id='admin-overview-'+(key==='run'?'operations':key);
         item.className='admin-card kcl-admin-card';
@@ -142,7 +143,7 @@
     if(!overview&&root.classList.contains('ops-arriving'))showFrame(nav,mode);
     return code=>{
       const links=routes(code);
-      for(const link of nav.querySelectorAll('a[data-step]'))link.href=mode==='schedule'&&link.dataset.step==='planning'?links.schedule:links[link.dataset.step];
+      for(const link of nav.querySelectorAll('a[data-step]'))link.href=links[link.dataset.step];
       if(root.classList.contains('ops-arriving')&&code&&mode!=='overview')ready();
       return links;
     };

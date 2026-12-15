@@ -22,7 +22,7 @@ try{
   await check(ops,'health-'+state,'#server-health-card');await ops.locator('#server-health-card').screenshot({path:'tmp/stage278-qa/health-'+state+'.png'});
  }
  await ops.locator('.workspace-common-settings').evaluate(el=>el.open=true);await check(ops,'admin-security','#pAdmin');
- await ops.locator('#admin-tab-config').click();
+ await ops.locator('#admin-tab-planning').click();
  for(const code of ['KBC','KTCC','MOC','MOB','KCR','IKRC','KCAC']){await ops.locator('#admin-workspace-competition button[data-kcl-code="'+code+'"]').click();await ops.locator('#admin-config-list details').evaluateAll(ns=>ns.forEach(n=>n.open=true));await check(ops,'config-'+code,'#pAdmin');}
  const registry=await qa.page(390,950);await registry.goto(qa.origin+'/registry/');await check(registry,'registry-login');await registry.evaluate(a=>{actor=a;document.getElementById('loginCard').classList.add('hidden');document.getElementById('main').classList.remove('hidden');loadRegistry();},api.actor);await registry.locator('#comp option[value=MOB]').waitFor({state:'attached'});await registry.locator('#comp').selectOption('MOB');await registry.waitForFunction(()=>participantRows[0]?.competitionCode==='MOB');
  for(const target of ['players','operators','admins']){await registry.locator('#tabbtn-'+target).click();await check(registry,'registry-'+target);await registry.locator('[data-registry-create="'+({players:'participants',operators:'operators',admins:'admins'}[target])+'"]').click();await check(registry,'editor-'+target,'#registry-editor-dialog');await registry.locator('#registry-editor-dialog .workspace-close').click();}
