@@ -739,6 +739,8 @@ function resolveRpcHandler_(action,args,env,request){
     resubmitFinalEvaluations: () => resubmitFinalEvaluations(env, args[0], args[1]),
     submitWithSignature: () => submitScores(env, args[0], args[1] || (args[0] && (args[0].signatureBase64 || args[0].signatureData || args[0].signature)), request),
     getReviewList: () => getReviewList(env, args[0], args[1]),
+    getActiveReviewPresence: () => getActiveReviewPresence_(env, args[0], args[1]),
+    setReviewPresence: () => setReviewPresence_(env, args[0], args[1]),
     getIkrcScoreHistory: () => getIkrcScoreHistory(env, args[0], args[1]),
     selectIkrcOfficialScore: () => selectIkrcOfficialScore(env, args[0], args[1]),
     updateReviewRow: () => updateReviewRow(env, args[0], args[1], args[2], args[3], args[4], args[5]),
@@ -6776,6 +6778,79 @@ async function submitScores(env, payload, signature, request = null) {
   if (!inserted && skipped) return { success: true, message: '이미 저장된 동일 제출입니다.', inserted: 0, skipped };
   if (!inserted) return { success: false, message: '저장할 평가 데이터가 없습니다.' };
   return { success: true, message: inserted > 1 ? `${inserted}건 저장 완료` : '저장 완료', inserted, skipped };
+}
+
+// A review presence is a disposable session, not a change to review status or
+// the score. A closed marker prevents an in-flight open/renew from reviving it.
+const REVIEW_PRESENCE_MS_ = 55000;
+const REVIEW_PRESENCE_ENDED_ = 'REVIEW_PRESENCE_ENDED_V1';
+function reviewPresenceScope_(request) {
+  const code=safeStr(request?.competitionCode).toUpperCase(),round=safeStr(request?.round);
+  return COMPETITION_ROUNDS[code]?.includes(round)?{code,round,kind:`REVIEW_PRESENCE_V1:${code}:${round}`} : null;
+}
+async function setReviewPresence_(env,request,actorArg) {
+  const scope=reviewPresenceScope_(request),lease=safeStr(request?.lease),action=safeStr(request?.action);
+  const invalid={success:false,message:'검수 중 표시 요청을 확인해주세요.'};
+  if(!scope||!/^[a-f0-9-]{36}$/i.test(lease)||!['open','renew','close'].includes(action))return invalid;
+  const {code,round,kind}=scope;
+  const auth=await requireActorForCode_(env,actorArg,code);
+  if(!auth.ok)return auth.res;
+  const actor=auth.actor;
+  if(!actor.judgeToken||actor._paperEntry)return invalid;
+  const key='REVIEW_PRESENCE:'+await sha256Hex_(JSON.stringify([actor.judgeToken,kind,lease]));
+  const stamp=nowIso(),expires=new Date(Date.now()+REVIEW_PRESENCE_MS_).toISOString();
+  if(action==='close') {
+    await env.DB.prepare(`INSERT INTO sessions(token,kind,payload_json,expires_at,created_at) VALUES(?,?,'{}',?,?)
+      ON CONFLICT(token) DO UPDATE SET kind=excluded.kind,payload_json='{}',expires_at=excluded.expires_at`)
+      .bind(key,REVIEW_PRESENCE_ENDED_,expires,stamp).run();
+    return {success:true};
+  }
+  if(action==='renew') {
+    const result=await env.DB.prepare('UPDATE sessions SET expires_at=? WHERE token=? AND kind=? AND expires_at>?')
+      .bind(expires,key,kind,stamp).run();
+    return {success:true,active:Number(result.meta?.changes)===1};
+  }
+  if(!Array.isArray(request.rows)||!request.rows.length||request.rows.length>40)return invalid;
+  const ids=[...new Set(request.rows.map(ref=>parseReviewRowRef_(ref).id))];
+  if(ids.some(id=>!Number.isSafeInteger(id)||id<=0))return invalid;
+  const manager=reviewManageAllowed_(actor,code,actorArg);
+  const cfg=await env.DB.prepare('SELECT current_round,option_settings FROM competitions WHERE code=?').bind(code).first();
+  const stationScope=code==='IKRC'&&manager?ikrcReviewScopeForRounds_(actor,cfg):null;
+  const closedStations=code==='KCR'?kcrClosedPrelimStations_(cfg):[];
+  const {results=[]}=await env.DB.prepare('SELECT * FROM scores WHERE competition_code=? AND id IN (SELECT value FROM json_each(?))')
+    .bind(code,JSON.stringify(ids)).all();
+  const canOpen=row=>{
+    const payload=parseJson(row.payload_json,{}),effectiveRound=firstNonEmpty([row.round,payload.round,payload.currentRound,cfg?.current_round]);
+    if(effectiveRound!==round||isCalibrationMode_(row.mode||payload.mode)|| !canReviewScoreRow_(row,actor,code,manager))return false;
+    if(stationScope&&!stationScope.allows(row)||closedStations.length&&kcrClosedScore_(row,closedStations))return false;
+    if(manager)return true;
+    const returned=returnedEvaluation_(row),final=finalOfficialEvaluation_(row);
+    return final ? (returned||code==='KCR'&&!payload.paperEntryAudit) : !payload.paperEntryAudit;
+  };
+  if(results.length!==ids.length||!results.every(canOpen))return invalid;
+  const result=await env.DB.prepare('INSERT INTO sessions(token,kind,payload_json,expires_at,created_at) VALUES(?,?,?,?,?) ON CONFLICT(token) DO NOTHING')
+    .bind(key,kind,JSON.stringify(ids),expires,stamp).run();
+  return {success:true,active:Number(result.meta?.changes)===1};
+}
+async function getActiveReviewPresence_(env,request,actorArg) {
+  const scope=reviewPresenceScope_(request);
+  if(!scope)return {success:false,message:'대회·라운드를 확인해주세요.'};
+  const {code,round,kind}=scope;
+  const auth=await requireManageActorForCode_(env,actorArg,code);
+  if(!auth.ok)return auth.res;
+  if(auth.actor._paperEntry)return {success:false,message:'대회 관리 권한이 필요합니다.'};
+  const now=Date.now(),stamp=new Date(now).toISOString();
+  const {results=[]}=await env.DB.prepare(`WITH active AS (
+      SELECT target.value AS id, MAX(p.expires_at) AS until FROM sessions p, json_each(p.payload_json) target
+      WHERE p.kind=? AND p.expires_at>? GROUP BY target.value)
+    SELECT s.id,s.round,s.unit,s.mode,${code==='IKRC'?'s.payload_json,':''}active.until
+    FROM active JOIN scores s ON s.id=active.id
+    WHERE s.competition_code=? AND (s.round=? OR COALESCE(s.round,'')='')`)
+    .bind(kind,stamp,code,round).all();
+  const stationScope=code==='IKRC'&&results.length?ikrcReviewScopeForRounds_(auth.actor,
+    await env.DB.prepare('SELECT current_round,option_settings FROM competitions WHERE code=?').bind(code).first()):null;
+  const active=results.filter(row=>!stationScope||stationScope.allows(row)).map(row=>({id:row.id,remainingMs:Date.parse(row.until)-now}));
+  return {success:true,active};
 }
 
 function kcrReviewSummaryItem_(item, comparisonAvailable) {

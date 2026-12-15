@@ -797,6 +797,9 @@ input[type=range].kcl-range,
 .comment-edit-warning.ok{color:#9adfb8;border-color:rgba(0,255,136,.35);background:rgba(0,255,136,.06)}
 .review-actions{display:flex;gap:6px;align-items:center;flex-shrink:0}
 .review-edit-btn{padding:7px 12px;border-radius:6px;font-size:12px;font-weight:700;border:1.5px solid var(--border-lt);background:#fff;color:#000;cursor:pointer}
+.review-presence-badge{display:inline-flex;vertical-align:middle;margin-inline-start:8px;padding:3px 7px;border:1px solid #f3bf61;border-radius:999px;background:#ffdf9c;color:#503100;font-size:11px;font-weight:750;line-height:1.2;white-space:nowrap}
+.review-presence-badge[hidden]{display:none}
+@media print{.review-presence-badge{display:none!important}}
 .review-delete-btn{padding:7px 12px;border-radius:6px;font-size:12px;font-weight:700;border:1.5px solid #666;background:transparent;color:#bbb;cursor:pointer}
 .review-group-title{font-size:12px;color:var(--text-2);font-weight:800;letter-spacing:.8px;text-transform:uppercase;margin:18px 0 10px;padding-top:12px;border-top:1px solid var(--border)}
 .review-summary-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
@@ -2036,7 +2039,8 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <link rel="stylesheet" href="/assets/operator-accounts.css?v=329">
 <script src="/assets/operator-login.js?v=352"></script>
 <script src="/assets/all-competition-backup.js?v=348"></script>
-<script src="/assets/final-evaluation-workflow.js?v=351"></script>
+<script src="/assets/final-evaluation-workflow.js?v=352"></script>
+<script src="/assets/review-presence.js?v=352"></script>
 <script defer src="/assets/ikrc-score-history.js?v=293"></script>
 <link rel="stylesheet" href="/assets/kcl-ui.css?v=258">
 <script defer src="/assets/kcl-ui.js?v=331"></script>
@@ -5280,6 +5284,7 @@ function showPanel(id) {
     window.scrollTo(0, 0);
   }
   if(motion)motion.reveal(panel,previousView);
+  window.KCLReviewPresence?.panel(id);
 }
 
 var _browserBackGuardInstalled = false;
@@ -7939,6 +7944,7 @@ function renderReviewRowsInto_(list, code, headers, supersededCount, target) {
       '</div>' +
       '<div class="review-actions">' + actionHtml + '</div>';
 
+    window.KCLReviewPresence?.attach(row,groupItems.length?groupItems:[item],code);
     var editBtn = row.querySelector('.review-edit-btn');
     var compareBtn = row.querySelector('.review-compare-btn');
     if (compareBtn) compareBtn.onclick = function(){ toggleStddevPanel_(row, item); };
@@ -11025,6 +11031,7 @@ function openReviewEditLoaded_(item) {
   syncReviewDerivedTotals_();
   showPanel('pReviewEdit');
   if(item.finalWorkflow) configureFinalCorrectionEditor_(item);
+  window.KCLReviewPresence?.edit(item);
 }
 function enableReviewEdit() {
   if (!canReviewEditDetails()) { toast('점수·코멘트 수정 권한이 없습니다.', true); return; }
@@ -11243,6 +11250,7 @@ function saveReviewEdit(complete, options) {
           .withSuccessHandler(function(batchRes){
             hideOverlay();
             if (!batchRes || !batchRes.success) { toast((batchRes && batchRes.message) || '묶음 검수완료 처리 실패', true); return; }
+            window.KCLReviewPresence?.finish(item);
             toast('묶음 검수완료');
             goReviewByCode(_reviewState.code, _reviewState.name, _reviewState.backPanel);
           })
@@ -11251,6 +11259,7 @@ function saveReviewEdit(complete, options) {
         return;
       }
       hideOverlay();
+      window.KCLReviewPresence?.finish(item);
       toast(res.message || (complete ? '검수완료' : '수정완료'));
       if (stayInGroupedReview) {
         item._reviewGroupItems = groupItems;

@@ -72,6 +72,7 @@ function renderFinalEvaluationRows_(visible,code,wrap){
     var button=row.querySelector('.final-return-btn');if(button)button.onclick=function(){returnFinalEvaluationUi_(group.filter(function(x){return x.status!=='반려';}),button);};
     if(code==='KTCC'&&typeof ktccAddFinalDecisionAction_==='function')ktccAddFinalDecisionAction_(row,item);
     if(code==='IKRC'&&typeof appendIkrcHistoryButton_==='function')appendIkrcHistoryButton_(row,item);
+    window.KCLReviewPresence?.attach(row,group,code);
     wrap.appendChild(row);
   });
 }
@@ -123,6 +124,7 @@ function submitFinalCorrection_(){
   google.script.run.withSuccessHandler(function(res){
     _finalCorrectionSaving=false;hideOverlay();
     if(!res||!res.success){toast(res&&res.message||'저장 실패 · 입력 내용은 유지됩니다.',true);return;}
+    window.KCLReviewPresence?.finish(item);
     draftKeys.forEach(function(key){delete _finalCorrectionDrafts[key];try{localStorage.removeItem(key);}catch(e){}});
     toast(res.message);
     if(_judge.judgeToken===token&&_reviewState.code===code&&_reviewState.finalRound===round&&['pReview','pReviewEdit'].includes(activePanelId_())){_reviewDraftDirty=false;goReviewByCode(code,name,back);}
