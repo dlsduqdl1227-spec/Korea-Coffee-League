@@ -37,15 +37,16 @@ try{
  assert.equal(await home.locator('.home-coffee-art').count(),0);
  const guide=home.getByRole('region',{name:'대회 안내',exact:true}),sandbox={window:{}};
  runInNewContext(fs.readFileSync('public/assets/competition-catalog.js','utf8'),sandbox);
- const advertised=Array.from(sandbox.window.KCLCompetitions.all).filter(c=>c.code!=='KCAC');
+ const advertised=Array.from(sandbox.window.KCLCompetitions.all).filter(c=>!c.paused);
+ const homeNames={KBC:'코리아 바리스타 챔피언쉽',KTCC:'코리아 팀 커핑 챔피언쉽',IKRC:'이카와 코리아 로스팅 챔피언쉽'};
  assert.equal(await guide.locator('a,button,[onclick],[role=button],[tabindex]').count(),0,'the guide is not a public competition selection menu');
  const listings=await guide.getByRole('listitem').evaluateAll(rows=>rows.map(row=>({
   name:row.querySelector('h3').textContent,
   logo:row.querySelector('img').getAttribute('src'),
-  summary:row.querySelector('p').textContent
+  english:row.querySelector('p').textContent,
+  lang:row.querySelector('p').lang
  })));
- assert.deepEqual(listings.map(({name,logo})=>[name,logo]),advertised.map(c=>[c.label,'/assets/logos/'+c.logo]),'the guide uses the official competition names and marks while KCAC is paused');
- assert.ok(listings.every(({summary})=>summary.length>0&&summary.length<=40),'one short sentence per competition');
+ assert.deepEqual(listings,advertised.map(c=>({name:homeNames[c.code]||c.label,logo:'/assets/logos/'+c.logo,english:c.name,lang:'en'})),'the public guide shows each visible competition’s full Korean and English name with its existing mark');
  await home.waitForFunction(()=>[...document.querySelectorAll('.home-guide-item img')].every(img=>img.complete&&img.naturalWidth>0));
  const paletteDiff=await home.evaluate(()=>{
   const sample=document.createElement('span');
@@ -113,11 +114,11 @@ try{
   assert.ok(logo.y+logo.height<=heading.y&&heading.y+heading.height<=list.rows[0].top,'mobile branding sits above the menu');
   const compactGuide=await phone.locator('.home-guide-item').evaluateAll(rows=>rows.map(row=>{
    const r=row.getBoundingClientRect();
-   return {top:r.top,bottom:r.bottom,nameFits:row.querySelector('h3').scrollWidth<=row.querySelector('h3').clientWidth+1};
+   return {top:r.top,bottom:r.bottom,namesFit:[...row.querySelectorAll('h3,p')].every(name=>name.scrollWidth<=name.clientWidth+1)};
   }));
   assert.equal(compactGuide.length,6);
-  assert.ok(compactGuide.every(row=>row.nameFits)&&compactGuide[0].top===compactGuide[1].top&&compactGuide[2].top>compactGuide[0].top,'two readable guide columns even on narrow screens');
-  if(width===390)assert.ok(compactGuide.at(-1).bottom<=height,'all six logos and summaries are visible on a 390px phone');
+  assert.ok(compactGuide.every(row=>row.namesFit)&&compactGuide[0].top===compactGuide[1].top&&compactGuide[2].top>compactGuide[0].top,'two readable bilingual guide columns even on narrow screens');
+  if(width===390)assert.ok(compactGuide.at(-1).bottom<=height,'all six logos and names are visible on a 390px phone');
   assert.equal(await phone.locator('#home-title').evaluate(h=>h.scrollWidth<=h.clientWidth+1),true,'title does not clip at '+width);
   assert.equal((await inspectPage(phone)).pageOverflow,false);
   if(width===320||width===390)await phone.screenshot({path:out+'/home-touch-'+width+'.png'});
