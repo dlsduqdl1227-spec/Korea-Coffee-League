@@ -54,5 +54,10 @@
     .kcl-home .home-guide-item :is(h3,p){text-wrap:balance}
     .kcl-home .home-guide-item p{font-size:13px}
   }
+  @media(max-width:460px) and (max-height:880px){
+    /* Allow longer fallback fonts to wrap without reducing the type or tap targets. */
+    .home-guide-item{padding-block:8px;row-gap:3px}
+    .home-guide-item img{margin-bottom:1px}
+  }
   @media(forced-colors:active){.home-welcome-brand,.home-guide-item img{forced-color-adjust:none}}
 }
