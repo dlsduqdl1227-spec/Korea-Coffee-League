@@ -1219,18 +1219,21 @@ input[type=range].kcl-range,
   flex-direction:column;align-items:center;justify-content:center}
 .sig-modal.active{display:flex}
 .sig-modal-inner{width:100%;max-width:500px;background:var(--panel);border-radius:12px;
+  max-height:100%;overflow-y:auto;overscroll-behavior:contain;overflow-wrap:anywhere;
   padding:20px;border:1px solid var(--border)}
 .sig-title{font-size:16px;font-weight:700;text-align:center;margin-bottom:8px}
 .sig-info{font-size:13px;color:var(--text-3);text-align:center;margin-bottom:14px;line-height:1.6}
-.sig-canvas-wrap{background:#fff;border-radius:8px;padding:0;margin-bottom:12px;
+.sig-canvas-wrap{background:#fff;border-radius:8px;outline:1px solid #bdbdc5;padding:0;margin-bottom:12px;
   height:200px;touch-action:none;-ms-touch-action:none;
   -webkit-user-select:none;user-select:none}
-.sig-canvas{width:100%;height:200px;display:block;cursor:crosshair;
+.sig-canvas{width:100%;height:100%;display:block;cursor:crosshair;
   touch-action:none;-ms-touch-action:none;border-radius:8px}
 .sig-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .sig-btn{padding:13px;background:#fff;color:#000;border:none;border-radius:8px;
   font-weight:700;font-size:14px;cursor:pointer}
 .sig-btn-clear{background:transparent;color:var(--text-3);border:1.5px solid var(--border-lt)}
+.sig-btn:not(.sig-btn-clear){background:#1d1d20;color:white}
+@media(max-height:520px){.sig-modal .sig-modal-inner{padding:12px}.sig-modal .sig-canvas-wrap{height:clamp(95px,32dvh,150px)}}
 .sig-cancel{margin-top:8px;text-align:center;color:var(--text-3);font-size:13px;cursor:pointer;padding:8px}
 
 /* 사진 큰 보기 모달 */
@@ -1244,7 +1247,7 @@ input[type=range].kcl-range,
 .photo-modal .close-photo{margin-top:14px;padding:12px 28px;background:#fff;color:#000;
   border:none;border-radius:8px;font-weight:700;cursor:pointer;font-size:15px;min-height:44px}
 
-.toast{position:fixed;
+.toast{position:fixed;pointer-events:none;
   bottom:calc(28px + var(--safe-bot));
   left:50%;transform:translateX(-50%) translateY(80px);
   background:#fff;color:#000;padding:14px 24px;border-radius:8px;font-weight:600;
@@ -1252,6 +1255,7 @@ input[type=range].kcl-range,
   max-width:90vw;text-align:center}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 .toast.err{background:#444;color:#fff}
+body:has(.eval-wrap.active) #toast{bottom:calc(76px + var(--safe-bot));width:max-content;white-space:normal;overflow-wrap:anywhere;word-break:keep-all;line-height:1.4;pointer-events:none!important}
 
 .overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:9999;
   align-items:center;justify-content:center}
@@ -2062,9 +2066,9 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <script src="/assets/competition-planning.js?v=356"></script>
 <script src="/assets/evaluation-navigation.js?v=328"></script>
 <link rel="stylesheet" href="/assets/mobile-score-flow.css?v=355">
-<script src="/assets/mobile-score-flow.js?v=355"></script>
-<link rel="stylesheet" href="/assets/cupping-placard.css?v=356">
-<script src="/assets/cupping-placard.js?v=356"></script>
+<script src="/assets/mobile-score-flow.js?v=357"></script>
+<link rel="stylesheet" href="/assets/cupping-placard.css?v=357">
+<script src="/assets/cupping-placard.js?v=357"></script>
 <script src="/assets/operational-health.js?v=345"></script>
 <link rel="stylesheet" href="/assets/kcl-appearance.css?v=327">
 <link rel="stylesheet" href="/assets/ktcc-finals.css?v=302">
@@ -2115,7 +2119,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <!-- 디지털 서명 모달 -->
 <div id="sigModal" class="sig-modal">
   <div class="sig-modal-inner">
-    <div class="sig-title">선수 본인 확인 서명</div>
+    <div class="sig-title">평가 결과 확인 서명</div>
     <div class="sig-info" id="sigInfo">아래 영역에 서명해 주세요</div>
     <div class="sig-canvas-wrap">
       <canvas id="sigCanvas" class="sig-canvas"></canvas>
@@ -2124,7 +2128,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
       <button class="sig-btn sig-btn-clear" onclick="clearSignature()">다시 서명</button>
       <button class="sig-btn" onclick="confirmSignature()">서명 완료 후 제출</button>
     </div>
-    <div class="sig-cancel" onclick="cancelSignature()">취소</div>
+    <button type="button" class="sig-cancel" style="width:100%;background:none;border:0;min-height:44px" onclick="cancelSignature()">취소</button>
   </div>
 </div>
 
@@ -3077,7 +3081,10 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
   <div class="eval-content">
     <section data-eval-step="entry">
     <div class="eval-hero-logo" data-comp-logo="MOC"></div>
-    <button type="button" class="btn" data-ox-start onclick="KCLPlacard.launch('MOC')">O/X 팻말 시작</button>
+    <div class="ox-actions">
+      <button type="button" data-ox-time onclick="KCLPlacard.time('MOC')">종료 시간 기록</button>
+      <button type="button" class="btn" data-ox-start onclick="KCLPlacard.launch('MOC')">O/X 팻말 시작</button>
+    </div>
     <div class="section-label">개인 참가자 정보 / 운영 팀 설정</div>
     <input type="text" id="moc-team-label" placeholder="운영 팀 구분 (예: 1팀, A조)" style="margin-bottom:14px">
     <input type="text" id="moc-player-name" placeholder="참가자 표기 (예: 참가자 1)">
@@ -3112,10 +3119,11 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
     </datalist>
 
     <div id="moc-final-extras" data-eval-step="answers" style="display:none">
-      <div class="section-label">본/결선 답안지 검수</div>
-      <p style="font-size:12px;color:var(--text-3);line-height:1.6;margin-bottom:10px">운영진은 선수 답안지를 확인하고, 팀장은 정답/가산점 반영 결과를 확인한 뒤 서명을 받습니다.</p>
+      <div class="section-label">국가 답안 · 섹션별 +1점</div>
+      <p id="moc-country-status" aria-live="polite"></p>
       <div class="yn-row"><div class="yn-label">Section 1 국가 답안 정답</div><div class="yn-btns"><button class="yn-btn" id="mocS1CountryY" onclick="setMocCountryBonus(1,true)">O</button><button class="yn-btn on-n" id="mocS1CountryN" onclick="setMocCountryBonus(1,false)">X</button></div></div>
       <div class="yn-row"><div class="yn-label">Section 2 국가 답안 정답</div><div class="yn-btns"><button class="yn-btn" id="mocS2CountryY" onclick="setMocCountryBonus(2,true)">O</button><button class="yn-btn on-n" id="mocS2CountryN" onclick="setMocCountryBonus(2,false)">X</button></div></div>
+      <div class="section-label">답안 메모 · 선택</div>
       <input type="text" id="moc-s1-farm" placeholder="Section 1 농장명 메모 (선택)">
       <input type="text" id="moc-s1-process" placeholder="Section 1 발효방식 메모 (선택)">
       <input type="text" id="moc-s2-farm" placeholder="Section 2 농장명 메모 (선택)">
@@ -3126,10 +3134,9 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
     <p data-ox-summary hidden></p>
     <div class="section-label">종료 시간</div>
     <div class="timer-box">
-      <div class="timer-help">종료 시간을 직접 입력해주세요. 예: 04분 32.50초, 04:32.50</div>
-      <input type="text" id="moc-end-time" placeholder="00분 00.00초 또는 10.08" oninput="onTimerManualInput_('MOC')" style="margin-bottom:0">
+      <input type="text" id="moc-end-time" aria-label="종료 시간" placeholder="예: 04:32.50" oninput="onTimerManualInput_('MOC')" style="margin-bottom:0">
       <div id="moc-time-status" class="time-status">제한시간 이내</div>
-      <div id="moc-time-guide" class="time-rule-guide"></div>
+      <div id="moc-time-guide" class="time-rule-guide" hidden></div>
     </div>
 
     <div class="big-final-box">
@@ -3138,9 +3145,6 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
       <div class="big-final-sub" id="moc-final-sub">정답 0개 + 가산 0점</div>
     </div>
 
-    <p style="font-size:12px;color:var(--text-3);text-align:center;margin-bottom:14px;line-height:1.6">
-      O/X, 가산점 반영 결과와 종료 시간을 확인합니다.<br>제출 시 확인 서명이 필요합니다.
-    </p>
     <button class="btn" id="moc-submit-btn" onclick="mocRequestSign()">확인 서명 후 제출</button>
     <div class="divider"></div>
     <button class="btn-danger" onclick="backToSelect()">대회 선택으로</button>
@@ -3160,15 +3164,19 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
       <div class="eval-total-val" id="ktcc-score-display">0</div>
     </div>
   </div>
+  <div class="target-quick-panel">
+    <div class="target-quick-head"><div class="target-quick-desc" id="ktcc-timer-summary"></div></div>
+    <div class="cup-nav quick-target-nav" id="ktcc-target-nav" aria-label="평가 대상 팀"></div>
+  </div>
   <div class="eval-content">
     <section data-eval-step="entry">
     <div class="eval-hero-logo" data-comp-logo="KTCC"></div>
-
-    <div class="section-label">평가 대상 팀</div>
-    <div class="cup-nav quick-target-nav" id="ktcc-target-nav" style="margin-bottom:14px"></div>
-    <button type="button" class="btn" data-ox-start onclick="KCLPlacard.launch('KTCC')">O/X 팻말 시작</button>
+    <div class="ox-actions">
+      <button type="button" data-ox-time onclick="KCLPlacard.time('KTCC')">종료 시간 기록</button>
+      <button type="button" class="btn" data-ox-start onclick="KCLPlacard.launch('KTCC')">O/X 팻말 시작</button>
+    </div>
     <p style="font-size:12px;color:var(--text-3);line-height:1.6;margin-bottom:16px">
-      KTCC는 운영진이 1팀씩 평가합니다. 4테이블 운영 시 각 운영진이 담당 테이블 번호를 기준으로 팀을 순서대로 입력하고, 최종 검수는 KTCC 팀장이 진행합니다.
+      담당 팀을 선택하세요. 시간과 판정은 팀별로 보관되며 서명 후 제출됩니다.
     </p>
 
     <div class="section-label">팀 정보 / 담당 테이블</div>
@@ -3230,22 +3238,14 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
     <section data-eval-step="finish">
     <p data-ox-summary hidden></p>
     <div class="section-label">종료 시간 입력</div>
-    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:10px">
-      <input type="number" id="ktcc-end-min" placeholder="00분" min="0" max="99" inputmode="numeric" oninput="onKtccSplitTimeInput_()">
-      <input type="number" id="ktcc-end-sec" placeholder="00초" min="0" max="59" inputmode="numeric" oninput="onKtccSplitTimeInput_()">
-      <input type="number" id="ktcc-end-centi" placeholder="00 (1/100초)" min="0" max="99" inputmode="numeric" oninput="onKtccSplitTimeInput_()">
+    <div class="ox-split">
+      <label>분<input type="number" id="ktcc-end-min" placeholder="00" min="0" max="99" inputmode="numeric" oninput="onKtccSplitTimeInput_()"></label>
+      <label>초<input type="number" id="ktcc-end-sec" placeholder="00" min="0" max="59" inputmode="numeric" oninput="onKtccSplitTimeInput_()"></label>
+      <label>1/100초<input type="number" id="ktcc-end-centi" placeholder="00" min="0" max="99" inputmode="numeric" oninput="onKtccSplitTimeInput_()"></label>
     </div>
     <div id="ktcc-time-guide" class="time-rule-guide"></div>
     <input type="hidden" id="ktcc-end-time" value="">
-    <div class="timer-help" style="margin-top:-4px;margin-bottom:14px">
-      타이머 기능은 사용하지 않습니다. 종료 시간을 분·초·1/100초까지 입력해주세요. 08분 00.00초를 초과하면 자동으로 시간 초과 실격 처리됩니다.
-    </div>
-
-    <div class="section-label">실격 여부</div>
-    <div class="review-readonly-block" style="margin-bottom:14px">
-      <div class="review-field-label">시간 초과 자동 판정</div>
-      <div class="review-field-readonly" id="ktcc-auto-disq-display">정상</div>
-    </div>
+    <div class="time-status" id="ktcc-auto-disq-display" role="status"></div>
 
     <div class="big-final-box">
       <div class="big-final-label">예상 점수</div>
@@ -3253,9 +3253,6 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
       <div class="big-final-sub" id="ktcc-final-sub">정답 0개 + 가산 0점</div>
     </div>
 
-    <p style="font-size:12px;color:var(--text-3);text-align:center;margin-bottom:14px;line-height:1.6">
-      운영진이 정답 개수, Section 3 가산점, 종료 시간을 확인합니다.<br>제출 시 확인 서명이 필요하며, 최종 검수에서 서명은 유지되고 점수 항목만 수정됩니다.
-    </p>
     <button class="btn" id="ktcc-submit-btn" onclick="ktccRequestSign()">운영진 확인 서명 후 제출</button>
     <div class="divider"></div>
     <button class="btn-danger" onclick="backToSelect()">대회 선택으로</button>
@@ -10728,6 +10725,8 @@ function appendReviewMocKtccFields(wrap, scoreItems, resultReadonlyItems, result
   if(marks){
     var original=document.createElement('p');
     original.textContent='제출 당시 O/X · '+String(marks).split('').join(' ');
+    var countries=_reviewState.current['제출 당시 국가 O/X'];
+    if(countries)original.textContent+=' · 국가 '+String(countries).split('').join(' ');
     wrap.appendChild(original);
   }
   var note = document.createElement('div');
@@ -19265,8 +19264,11 @@ function ensureTargetTimerLoop_() {
     if (_moc && _moc.targets) _moc.targets.forEach(function(t){ if (t.timerRunning && Date.now() - t.timerStartedAt > 86400000) { t.timerRunning=false; } });
     if (_ktcc && _ktcc.targets) _ktcc.targets.forEach(function(t){ if (t.timerRunning && Date.now() - t.timerStartedAt > 86400000) { t.timerRunning=false; } });
     var activeEval = document.querySelector('.eval-wrap.active');
-    if (activeEval && activeEval.id === 'evalMoc') { writeTimerToUi_('MOC', false); refreshTargetQuickUi_('MOC'); }
-    if (activeEval && activeEval.id === 'evalKtcc') { writeTimerToUi_('KTCC', false); refreshTargetQuickUi_('KTCC'); }
+    // KTCC records a physical stopwatch; a previous MOC session must never
+    // reformat or overwrite its split fields while entering or changing teams.
+    if (activeEval && activeEval.id === 'evalMoc' && _moc.targets?.some(t=>t.timerRunning)) {
+      writeTimerToUi_('MOC', false); refreshTargetQuickUi_('MOC');
+    }
   }, 500);
 }
 
@@ -19309,6 +19311,7 @@ function onTimerManualInput_(kind) {
   if (isTimerLocked_(kind)) return;
   if (String(kind || '').toUpperCase() === 'MOC') formatMocManualTimeInput_(document.getElementById(getTimerInputId_(kind)));
   syncTargetTimerFromInput_(kind);
+  if(kind==='MOC'){updateMocScore();saveCurrentMocDraft_();KCLPlacard.status(kind);}
 }
 
 function startTargetTimer_(kind) {
@@ -19711,13 +19714,21 @@ function toggleMocCup(section, idx) {
 
 function setMocCountryBonus(sectionNo, ok, force) {
   if (isCurrentMocLocked_() && !force) return;
+  var t=currentMocTarget_();
+  // Older drafts kept only positive booleans. Do not interpret a default
+  // false as a deliberate X when a judge resumes an unfinished answer sheet.
+  if(!t.countries)t.countries=[t.snapshot?.s1CountryOK?'O':'',t.snapshot?.s2CountryOK?'O':''];
+  if(!force)t.countries[sectionNo-1]=ok?'O':'X';
   if (sectionNo === 1) _moc.s1CountryOK = !!ok;
   else _moc.s2CountryOK = !!ok;
   var y = document.getElementById(sectionNo === 1 ? 'mocS1CountryY' : 'mocS2CountryY');
   var n = document.getElementById(sectionNo === 1 ? 'mocS1CountryN' : 'mocS2CountryN');
-  if (y) y.className = 'yn-btn' + (ok ? ' on-y' : '');
-  if (n) n.className = 'yn-btn' + (!ok ? ' on-n' : '');
+  var answer=t.countries[sectionNo-1];
+  if (y) {y.className='yn-btn'+(answer==='O'?' on-y':'');y.setAttribute('aria-pressed',String(answer==='O'));y.disabled=!!t.done;}
+  if (n) {n.className='yn-btn'+(answer==='X'?' on-n':'');n.setAttribute('aria-pressed',String(answer==='X'));n.disabled=!!t.done;}
+  document.getElementById('moc-country-status').textContent=t.countries.filter(Boolean).length+' / 2 확인 · 국가 가산 '+t.countries.filter(v=>v==='O').length+'점';
   updateMocScore();
+  if(!force){saveCurrentMocDraft_();KCLPlacard.refresh('MOC');kclSaveActiveEvalDraftNow_(true);}
 }
 
 function updateMocScore() {
@@ -19749,10 +19760,12 @@ function mocRequestSign() {
   freezeTimerBeforeSubmit_('MOC');
 
   var roleLabel = mocRoleSubmitLabel_();
+  var validSignature=KCLPlacard.guard('MOC');
   document.getElementById('sigInfo').textContent =
-    roleLabel + '이(가) ' + name + '의 점수와 종료 시간을 확인했음을 서명으로 인증해 주세요.' +
-    (isMocTimeOverLimit_() ? ' 제한시간 초과로 실격 처리되며, 종료 시간은 함께 저장됩니다.' : '');
+    name+' · '+val_('moc-end-time')+' · '+document.getElementById('moc-final-big').textContent+
+    ' ('+document.getElementById('moc-final-sub').textContent+') · '+roleLabel+' 확인 서명';
   openSignature(function(sigBase64) {
+    if(!validSignature())return toast('평가 대상이 바뀌었습니다. 다시 확인해주세요.',true);
     submitMocFinal(sigBase64);
   });
 }
@@ -19785,6 +19798,7 @@ function submitMocFinal(sigBase64) {
   var mocDqInfo = evalDisqualificationPayload_('MOC', isTimeDq, '시간 초과');
 
   var rowData = [num, evalMemo, totalCorrect, bonus, total, endTime];
+  var submittedSnapshot=captureMocState_();
 
   showOverlay();
   google.script.run
@@ -19794,6 +19808,7 @@ function submitMocFinal(sigBase64) {
         toast('제출 완료');
         _moc.submitting=false;
         if(currentMocTarget_()!==mocSubmitted||!document.getElementById('evalMoc').classList.contains('active'))return;
+        mocSubmitted.snapshot=submittedSnapshot;
         mocSubmitted.done=true;
         setMocFormLocked_(true);KCLPlacard.refresh('MOC');kclSaveActiveEvalDraftNow_(true);
         setTimeout(function(){if(currentMocTarget_()===mocSubmitted&&document.getElementById('evalMoc').classList.contains('active'))moveMocAfterSubmit_();},800);
@@ -19897,7 +19912,7 @@ function ktccSectionScore_(section) {
   return ktccSectionInvalid_(section) ? 0 : ktccSectionRawCount_(section);
 }
 function ktccSectionWrongText_(section) {
-  return ktccSectionInvalid_(section) ? '제출 개수 오류/구획 이탈/컵 쏟음 등 세션 전체 오답' : '';
+  return ktccSectionInvalid_(section) ? (currentKtccTarget_().invalidReasons?.[section]||'세션 전체 오답') : '';
 }
 function ktccClampAnswerCount_(count) {
   count = Number(count);
@@ -19965,12 +19980,13 @@ function getKtccEndTimeValue_(){
   var min = Math.max(0, parseInt((minEl && minEl.value) || '0', 10) || 0);
   var sec = Math.max(0, Math.min(59, parseInt((secEl && secEl.value) || '0', 10) || 0));
   var centi = Math.max(0, Math.min(99, parseInt((centiEl && centiEl.value) || '0', 10) || 0));
-  if (secEl && secEl.value !== '') secEl.value = pad2_(sec);
-  if (centiEl && centiEl.value !== '') centiEl.value = pad2_(centi);
+  // Do not pad the first digit while the operator is still typing, or turn
+  // an impossible stopwatch reading into a different, valid one.
+  if([minEl,secEl,centiEl].some(function(el){return el&&(el.validity?.badInput||el.value!==''&&!/^\d{1,2}$/.test(el.value));})||Number(secEl?.value)>59)return '';
   return formatKtccElapsedTime_(min * 60 + sec + centi / 100);
 }
 function updateKtccTimeRuleGuide_() {
-  setTimeRuleGuide_('ktcc-time-guide', '제한 08분 00.00초 · 08분 00.00초 초과 시 자동 실격');
+  setTimeRuleGuide_('ktcc-time-guide', '08분 00.00초 초과 시 자동 실격');
 }
 function onKtccSplitTimeInput_(){
   updateKtccTimeRuleGuide_();
@@ -19979,6 +19995,7 @@ function onKtccSplitTimeInput_(){
   setKtccDisqualified(isKtccTimeOverLimit_(hidden ? hidden.value : ''), true);
   updateKtccScore();
   saveCurrentKtccDraft_();
+  KCLPlacard.status('KTCC');
 }
 function onKtccEndTimeInput_(){ onKtccSplitTimeInput_(); }
 
@@ -20029,7 +20046,7 @@ function renderKtccTargetNav(){
   (_ktcc.targets||[]).forEach(function(t,i){
     var b=document.createElement('button');
     b.className='cup-btn'+(i===_ktcc.targetIdx?' active':'')+(t.done?' done':'');
-    b.innerHTML='<span class="cup-btn-num">'+escHtml(finalRoundForCode_('KTCC')?(t.teamName||'팀명 미입력'):t.label)+'</span><span class="cup-btn-score">'+escHtml(t.scoreText||'대기')+'</span>';
+    b.innerHTML='<span class="cup-btn-num">'+escHtml(finalRoundForCode_('KTCC')?(t.teamName||'팀명 미입력'):t.label)+'</span><span class="cup-btn-score"></span><span class="cup-btn-state"></span>';
     b.onclick=function(){switchKtccTarget_(i);};
     nav.appendChild(b);
   });
@@ -20158,9 +20175,9 @@ function renderKtccCups(section) {
   var invalid = ktccSectionInvalid_(section);
   var html = '<div class="ktcc-group-count" style="margin-bottom:14px">';
   [0,1,2].forEach(function(count) {
-    var on = selectedCount === count;
+    var on = !invalid && selectedCount === count && (count>0||!!currentKtccTarget_().countsChecked?.[section]||locked);
     html += '<button class="g-btn' + (on ? ' on' : '') + '" ' +
-            (locked ? 'disabled ' : '') +
+            (locked||invalid ? 'disabled ' : '') +
             'style="padding:12px 4px' + (locked ? ';opacity:.55;cursor:not-allowed' : '') + '" ' +
             'onclick="setKtccSectionAnswerCount(\'' + section + '\',' + count + ')">' +
             count + '개<br>' +
@@ -20170,8 +20187,8 @@ function renderKtccCups(section) {
   html += '<button class="g-btn' + (invalid ? ' on' : '') + '" ' +
           (locked ? 'disabled ' : '') +
           'style="grid-column:1/-1;padding:12px 8px' + (invalid ? ';border-color:#ff5a5a;color:#fff' : '') + (locked ? ';opacity:.55;cursor:not-allowed' : '') + '" ' +
-          'onclick="ktccToggleSectionInvalid_(\'' + section + '\')">' +
-          (invalid ? '전체오답 적용 중' : '제출개수/구획/쏟음 전체오답') +
+          'onclick="KCLPlacard.incident(\'' + section + '\')">' +
+          (invalid ? escHtml(ktccSectionWrongText_(section))+' · 전체 오답 해제' : '세션 전체 오답 처리') +
           '</button>';
   html += '</div>';
   document.getElementById('ktcc-' + section + '-cups').innerHTML = html;
@@ -20180,11 +20197,16 @@ function renderKtccCups(section) {
 function ktccSectionLimit_(section) { return ktccMaxForSection_(section); }
 
 function setKtccSectionAnswerCount(section, count) {
-  if (isCurrentKtccLocked_()) return;
+  var t=currentKtccTarget_();
+  if (t.done||t.ox||ktccSectionInvalid_(section)) return;
+  if(!t.countsChecked)t.countsChecked={};
+  t.countsChecked[section]=true;
   ktccSetSectionCount_(section, count);
   renderKtccCups(section);
   updateKtccScore();
   saveCurrentKtccDraft_();
+  KCLPlacard.refresh('KTCC');
+  kclSaveActiveEvalDraftNow_(true);
 }
 
 function toggleKtccCup(section, idx) {
@@ -20212,7 +20234,10 @@ function setKtccDisqualified(flag, silent) {
   if (y) y.classList.toggle('on-y', !!flag);
   if (n) n.classList.toggle('on-n', !flag);
   var auto = document.getElementById('ktcc-auto-disq-display');
-  if (auto) auto.textContent = flag ? '실격 O · 시간 초과' : '정상 · 실격 X';
+  if (auto) {
+    auto.hidden=!flag&&parseKtccTimeSeconds_(val_('ktcc-end-time'))>0;
+    auto.textContent = flag ? '실격 · 시간 초과' : '종료 시간 확인 필요';
+  }
   if (!silent) { updateKtccScore(); saveCurrentKtccDraft_(); }
 }
 
@@ -20244,7 +20269,7 @@ function ktccRequestSign() {
   if (!num)  { toast('팀 번호를 입력해주세요', true); return; }
   var endTime = getKtccEndTimeValue_();
   if (!endTime || !(parseKtccTimeSeconds_(endTime)>0)) {
-    toast('KTCC 종료 시간을 입력해주세요', true);
+    toast('종료 시간을 확인해주세요. 초는 00~59로 입력합니다.', true);
     var minEl = document.getElementById('ktcc-end-min');
     if (minEl) minEl.focus();
     return;
@@ -20259,9 +20284,12 @@ function ktccRequestSign() {
     return;
   }
 
+  var validSignature=KCLPlacard.guard('KTCC');
   document.getElementById('sigInfo').textContent =
-    '운영진이 ' + team + '의 점수와 종료 시간을 확인했음을 서명으로 인증해 주세요.';
+    team+' · '+endTime+' · '+document.getElementById('ktcc-final-big').textContent+
+    ' ('+document.getElementById('ktcc-final-sub').textContent+') · 운영진 확인 서명';
   openSignature(function(sigBase64) {
+    if(!validSignature())return toast('평가 대상이 바뀌었습니다. 다시 확인해주세요.',true);
     submitKtccFinal(sigBase64);
   });
 }
@@ -20375,26 +20403,25 @@ function openSignature(onConfirmCallback) {
   modal.classList.add('active');
 
   var canvas = document.getElementById('sigCanvas');
-  setTimeout(function() {
-    var rect = canvas.getBoundingClientRect();
-    var dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = rect.width * dpr;
-    canvas.height = rect.height * dpr;
-    canvas.style.width = rect.width + 'px';
-    canvas.style.height = rect.height + 'px';
-    var ctx = canvas.getContext('2d');
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = '#fff';
-    ctx.fillRect(0, 0, rect.width, rect.height);
-    ctx.strokeStyle = '#000';
-    ctx.lineWidth = 2.5;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    _sigState.ctx = ctx;
-    _sigState.cssWidth = rect.width;
-    _sigState.cssHeight = rect.height;
-    bindSigCanvas(canvas);
-  }, 80);
+  // Layout is available once the modal is active. A delayed callback can
+  // otherwise run after cancellation and pin a hidden canvas to 0 by 0.
+  var rect = canvas.getBoundingClientRect();
+  if(!rect.width||!rect.height){cancelSignature();toast('서명란을 열 수 없습니다. 다시 시도해주세요.',true);return;}
+  var dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.round(rect.width * dpr);
+  canvas.height = Math.round(rect.height * dpr);
+  var ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, rect.width, rect.height);
+  ctx.strokeStyle = '#000';
+  ctx.lineWidth = 2.5;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  _sigState.ctx = ctx;
+  _sigState.cssWidth = rect.width;
+  _sigState.cssHeight = rect.height;
+  bindSigCanvas(canvas);
 }
 
 function bindSigCanvas(canvas) {
@@ -20403,10 +20430,9 @@ function bindSigCanvas(canvas) {
 
   function getPos(e) {
     var rect = canvas.getBoundingClientRect();
-    if (e.touches && e.touches[0]) {
-      return { x: e.touches[0].clientX - rect.left, y: e.touches[0].clientY - rect.top };
-    }
-    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    var point = e.touches?.[0] || e;
+    return {x:(point.clientX-rect.left)*_sigState.cssWidth/rect.width,
+      y:(point.clientY-rect.top)*_sigState.cssHeight/rect.height};
   }
 
   canvas.addEventListener('mousedown', function(e) {

@@ -4817,6 +4817,8 @@ function placardError_(code,extra,round){
     if(!/^[OX]{4}$/.test(marks))return error;
     const correct=count(marks),all=correct===4?1:0;
     const bonus=Number(extra['가산점']);
+    const countries=extra['제출 당시 국가 O/X'];
+    if(countries!=null&&(round==='예선'||typeof countries!=='string'||!/^[OX]{2}$/.test(countries)||bonus!==all+count(countries)))return error;
     if(correct!==Number(extra['정답수'])||!Number.isInteger(bonus)||bonus<all||bonus>all+(round==='예선'?0:2))return error;
   }else{
     if(!/^[OX-]{6}$/.test(marks))return error;
@@ -7260,7 +7262,7 @@ async function updateReviewRow(env, competitionCode, rowIndex, updates, newStatu
     }
     // 2) 동적/추가 컬럼 호환을 위해 extraFields에도 최신값을 남긴다.
     // KCAC는 한 제출 안에 여러 잔이 들어 있으므로 반드시 해당 잔(row)의 extraFields만 갱신한다.
-    if(['MOC','KTCC'].includes(code)&&['제출 당시 O/X','결선 방식'].includes(header))return;
+    if(['MOC','KTCC'].includes(code)&&['제출 당시 O/X','제출 당시 국가 O/X','결선 방식'].includes(header))return;
     row0.extraFields[header] = value;
     if ((code !== 'KCAC' && code !== 'IKRC') || payload.rows.length <= 1) payload.extraFields[header] = value;
   });

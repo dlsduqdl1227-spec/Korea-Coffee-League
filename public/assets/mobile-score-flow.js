@@ -111,6 +111,11 @@
     const next=state.pages[index+1];
     state.next.disabled=index<0||(!next&&!submitButton(state));
     state.next.textContent=next?(next.part===state.current.part?'다음 항목 →':'다음 · '+next.part.title):(unopened(state).length?'미확인 항목 보기':'제출 확인');
+    if(!next&&state.current?.part.key==='finish'&&state.form.querySelector('[data-ox-start]')){
+      const original=state.form.querySelector(state.plan.submit);
+      if(original?.disabled)state.next.textContent=original.textContent;
+      else if(!unopened(state).length)state.next.textContent='확인 서명 후 제출';
+    }
     if(state.current?.part.key==='save'&&!next&&!unopened(state).length)state.next.textContent='컵 저장 · 다음';
     for(const part of state.parts){
       part.button.hidden=!state.available.includes(part);
@@ -132,6 +137,13 @@
     if(direction)animate(state.content,direction);
   }
   function submitButton(state){
+    if(state.form.dataset.evalView==='steps'&&state.current?.part.key==='finish'&&state.form.querySelector('[data-ox-start]')){
+      // The dock is the single visible action. Reuse the normal button handler
+      // so it still respects locks, field checks and confirmation signatures.
+      const btn=state.form.querySelector(state.plan.submit);
+      if(btn&&!btn.disabled&&!btn.hidden&&btn.style.display!=='none'&&visibleByRole(btn.parentElement,state.form))return btn;
+      return;
+    }
     if(state.current?.part.key==='save')return state.form.querySelector('#kcac-save-next-btn:not(:disabled)');
     return Array.from(state.form.querySelectorAll(state.plan.submit)).find(button=>
       !button.disabled&&visibleByRole(button,state.form)&&button.getClientRects().length);
@@ -293,11 +305,23 @@
       update(state);select(state,state.pages.find(page=>page.row?page.row.contains(node):page.part.nodes.includes(section)));
     }
   }
-  function completeSessions(form){
+  function completeSessions(form,answersDone=false){
     const state=states.get(form);
-    if(!state||state.all||!canUse(state))return;
+    if(!state||state.all||!canUse(state)){go(form,answersDone?'finish':'answers');return;}
+    if(answersDone)state.opened.add('answers');
     for(const page of state.pages)if(/^session\d$/.test(page.key))state.opened.add(page.key);
-    select(state,state.pages.find(page=>['answers','finish'].includes(page.key)));
+    select(state,state.pages.find(page=>page.key==='finish'||(!answersDone&&page.key==='answers')));
   }
-  window.KCLMobileScoreFlow=Object.freeze({install,revealInput,completeSessions});
+  function go(form,key,message){
+    const state=states.get(form);
+    if(state&&!state.all&&canUse(state)){
+      update(state);
+      select(state,state.pages.find(page=>page.key===key));
+      if(message)announce(state,message);
+    }else{
+      form.querySelector('[data-eval-step="'+key+'"]')?.scrollIntoView({block:'start'});
+      if(message)toast(message,true);
+    }
+  }
+  window.KCLMobileScoreFlow=Object.freeze({install,revealInput,completeSessions,go});
 })();
