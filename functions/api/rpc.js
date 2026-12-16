@@ -4822,22 +4822,27 @@ function isExplicitNonDisqualifiedValue_(v) {
 // earlier seasons remain valid. Corrections never rewrite the signed O/X record.
 function placardError_(code,extra,round){
   const marks=extra['제출 당시 O/X'];
-  if(marks==null)return '';
   const error='O/X 판정과 정답수 또는 가산점이 다릅니다. 각 문제를 확인해주세요.';
+  const countries=extra['제출 당시 국가 O/X'];
+  if(marks==null)return countries==null?'':error; // Older count-only sheets.
   if(typeof marks!=='string')return error;
   const count=text=>text.split('O').length-1;
   if(code==='MOC'){
     if(!/^[OX]{4}$/.test(marks))return error;
     const correct=count(marks),all=correct===4?1:0;
-    const bonus=Number(extra['가산점']);
-    const countries=extra['제출 당시 국가 O/X'];
-    if(countries!=null&&(round==='예선'||typeof countries!=='string'||!/^[OX]{2}$/.test(countries)||bonus!==all+count(countries)))return error;
-    if(correct!==Number(extra['정답수'])||!Number.isInteger(bonus)||bonus<all||bonus>all+(round==='예선'?0:2))return error;
+    if(round==='예선'?countries!=null:typeof countries!=='string'||!/^[OX]{2}$/.test(countries))return error;
+    const bonus=all+count(countries||'');
+    if(correct!==Number(extra['정답수'])||bonus!==Number(extra['가산점'])||correct+bonus!==Number(extra['총점']))return error;
   }else{
-    if(!/^[OX-]{6}$/.test(marks))return error;
+    if(countries!=null||!/^[OX-]{6}$/.test(marks))return error;
     for(let s=1;s<=3;s++){
       const pair=marks.slice(2*s-2,2*s),wrong=ktccSectionMarkedWrong_(extra,s);
       if((wrong?pair!=='--':pair.includes('-'))||count(pair)!==Number(extra['Section'+s+' 정답수']))return error;
+    }
+    // A time disqualification leaves both score columns blank.
+    const bonus=marks.endsWith('OO')?2:0;
+    if(extra['Section3 가산점']!=null||extra['총점']!=null){
+      if(Number(extra['Section3 가산점'])!==bonus||Number(extra['총점'])!==count(marks)+bonus)return error;
     }
   }
   return '';

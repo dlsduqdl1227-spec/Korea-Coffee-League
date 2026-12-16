@@ -2063,12 +2063,12 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <link rel="stylesheet" href="/assets/operational-health.css?v=278">
 <link rel="stylesheet" href="/assets/evaluation-attribute-layout.css?v=20261214">
 <link rel="stylesheet" href="/assets/competition-planning.css?v=353">
-<script src="/assets/competition-planning.js?v=361"></script>
+<script src="/assets/competition-planning.js?v=362"></script>
 <script src="/assets/evaluation-navigation.js?v=328"></script>
 <link rel="stylesheet" href="/assets/mobile-score-flow.css?v=362">
 <script src="/assets/mobile-score-flow.js?v=361"></script>
-<link rel="stylesheet" href="/assets/cupping-placard.css?v=357">
-<script src="/assets/cupping-placard.js?v=359"></script>
+<link rel="stylesheet" href="/assets/cupping-placard.css?v=362">
+<script src="/assets/cupping-placard.js?v=362"></script>
 <script src="/assets/operational-health.js?v=345"></script>
 <link rel="stylesheet" href="/assets/kcl-appearance.css?v=327">
 <link rel="stylesheet" href="/assets/ktcc-finals.css?v=302">
@@ -3090,21 +3090,18 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
     <input type="text" id="moc-player-name" placeholder="참가자 표기 (예: 참가자 1)">
     <input type="number" id="moc-player-num" placeholder="참가자 번호" inputmode="numeric" oninput="applyParticipantNumberInput_('MOC','moc-player-num','moc-player-name')">
 
-    <div class="sub-section"><div class="sub-section-title" id="moc-rule-title">예선: 10잔 중 4잔 감별</div></div>
-    <p style="font-size:12px;color:var(--text-3);margin-bottom:12px;line-height:1.6" id="moc-rule-desc">
-      Section1과 Section2 각각 5잔 중 지정 국가 2잔씩 총 4잔.<br>각 정답 +1점, 4개 모두 정답 시 가산점 +1점
-    </p>
+    <p id="moc-rule-desc" class="ox-rule"></p>
     </section>
 
     <section data-eval-step="session1">
-    <div class="section-label">Section 1</div>
+    <div class="section-label">세션 1 · 제출한 두 잔</div>
     <div id="moc-section1-cups"></div>
     <input type="text" id="moc-s1-country" list="moc-country-options" placeholder="Section 1 지정 국가 (예: 에티오피아)" style="margin-bottom:14px">
     <div class="quick-choice-row" id="moc-s1-country-quick"></div>
     </section>
 
     <section data-eval-step="session2">
-    <div class="section-label">Section 2</div>
+    <div class="section-label">세션 2 · 제출한 두 잔</div>
     <div id="moc-section2-cups"></div>
     <input type="text" id="moc-s2-country" list="moc-country-options" placeholder="Section 2 지정 국가 (예: 콜롬비아)" style="margin-bottom:14px">
     <div class="quick-choice-row" id="moc-s2-country-quick"></div>
@@ -3119,10 +3116,10 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
     </datalist>
 
     <div id="moc-final-extras" data-eval-step="answers" style="display:none">
-      <div class="section-label">국가 답안 · 섹션별 +1점</div>
+      <div class="section-label">국가 답안 · 세션별 +1점</div>
       <p id="moc-country-status" aria-live="polite"></p>
-      <div class="yn-row"><div class="yn-label">Section 1 국가 답안 정답</div><div class="yn-btns"><button class="yn-btn" id="mocS1CountryY" onclick="setMocCountryBonus(1,true)">O</button><button class="yn-btn on-n" id="mocS1CountryN" onclick="setMocCountryBonus(1,false)">X</button></div></div>
-      <div class="yn-row"><div class="yn-label">Section 2 국가 답안 정답</div><div class="yn-btns"><button class="yn-btn" id="mocS2CountryY" onclick="setMocCountryBonus(2,true)">O</button><button class="yn-btn on-n" id="mocS2CountryN" onclick="setMocCountryBonus(2,false)">X</button></div></div>
+      <div class="yn-row"><div class="yn-label">세션 1 국가</div><div class="yn-btns"><button class="yn-btn" id="mocS1CountryY" onclick="setMocCountryBonus(1,true)">O</button><button class="yn-btn on-n" id="mocS1CountryN" onclick="setMocCountryBonus(1,false)">X</button></div></div>
+      <div class="yn-row"><div class="yn-label">세션 2 국가</div><div class="yn-btns"><button class="yn-btn" id="mocS2CountryY" onclick="setMocCountryBonus(2,true)">O</button><button class="yn-btn on-n" id="mocS2CountryN" onclick="setMocCountryBonus(2,false)">X</button></div></div>
       <div class="section-label">답안 메모 · 선택</div>
       <div class="answer-notes">
         <input type="text" id="moc-s1-farm" aria-label="세션 1 농장명 메모" placeholder="세션 1 농장명">
@@ -3177,9 +3174,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
       <button type="button" data-ox-time onclick="KCLPlacard.time('KTCC')">종료 시간 기록</button>
       <button type="button" class="btn" data-ox-start onclick="KCLPlacard.launch('KTCC')">O/X 팻말 시작</button>
     </div>
-    <p style="font-size:12px;color:var(--text-3);line-height:1.6;margin-bottom:16px">
-      담당 팀을 선택하세요. 시간과 판정은 팀별로 보관되며 서명 후 제출됩니다.
-    </p>
+    <p id="ktcc-rule-desc" class="ox-rule">한 잔에 1점 · 세션 3 모두 정답 +2점</p>
 
     <div class="section-label">팀 정보 / 담당 테이블</div>
     <input type="text" id="ktcc-op-team-label" placeholder="담당 테이블 번호 (예: 1번 테이블)" style="margin-bottom:14px" onblur="this.value=ktccFormatTableLabel_(this.value)">
@@ -3211,30 +3206,21 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
     </section>
 
     <section data-eval-step="session1">
-    <div class="sub-section"><div class="sub-section-title" id="ktcc-rule-title">KTCC: Section 1·2·3 정답 개수 입력</div></div>
-    <p style="font-size:12px;color:var(--text-3);margin-bottom:12px;line-height:1.6" id="ktcc-rule-desc">
-      각 Section은 정답 컵 번호를 고르지 않고 맞힌 개수만 선택합니다. 선택값은 0개, 1개, 2개 중 하나입니다.<br>
-      Section 1·2에는 가산점이 없으며, Section 3은 2개를 맞힌 경우에만 가산점 +2점이 반영됩니다.
-    </p>
-
-    <div class="section-label">Section 1 주제</div>
+    <div class="section-label">세션 1 · 제출한 두 잔</div>
     <input type="text" id="ktcc-s1-theme" readonly placeholder="관리자/팀장 설정에서 등록">
     <div id="ktcc-section1-cups"></div>
 
     </section>
     <section data-eval-step="session2">
-    <div class="section-label">Section 2 주제</div>
+    <div class="section-label">세션 2 · 제출한 두 잔</div>
     <input type="text" id="ktcc-s2-theme" readonly placeholder="관리자/팀장 설정에서 등록">
     <div id="ktcc-section2-cups"></div>
 
     </section>
     <section data-eval-step="session3">
-    <div class="section-label" id="ktcc-s3-label">Section 3 주제</div>
+    <div class="section-label" id="ktcc-s3-label">세션 3 · 두 잔 모두 정답 +2점</div>
     <input type="text" id="ktcc-s3-theme" readonly placeholder="추후 등록">
     <div id="ktcc-section3-cups"></div>
-    <div class="timer-help" id="ktcc-bonus-help" style="margin-top:-4px;margin-bottom:14px">
-      Section 3에서 정답 2개를 선택했을 때만 가산점 +2점이 자동 반영됩니다.
-    </div>
     </section>
 
     <section data-eval-step="finish">
@@ -19634,15 +19620,8 @@ function startMoc() {
   if (snap && snap.timerRunning != null) t.timerRunning = false;
   if (snap && snap.timerStartedAt != null) t.timerStartedAt = Number(snap.timerStartedAt) || 0;
 
-  document.getElementById('moc-rule-title').textContent =
-    _moc.round === 'qual' ? '예선: 10잔 중 4잔 감별' :
-    _moc.round === 'main' ? '본선: 12잔 중 4잔 감별 + 답안지' :
-    '결선: 12잔 중 4잔 감별 + 답안지';
-
-  document.getElementById('moc-rule-desc').innerHTML =
-    _moc.round === 'qual'
-      ? 'Section1·Section2 각 ' + cupsPerSection + '잔 중 지정 국가 2잔씩 총 4잔.<br>각 정답 +1점, 4개 모두 정답 시 가산점 +1점'
-      : 'Section1·Section2 각 ' + cupsPerSection + '잔 중 지정 국가 2잔씩 총 4잔. 농장·발효방식도 답안지 작성.<br>각 정답 +1점, 4개 모두 정답 시 +1점, 섹션별 국가 정답 시 각 +1점';
+  document.getElementById('moc-rule-desc').textContent =
+    '잔당 1점 · 4잔 정답 +1점' + (_moc.round==='qual'?'':' · 국가 답안 각 +1점');
 
   document.getElementById('moc-final-extras').style.display = (_moc.round !== 'qual') ? 'block' : 'none';
 
@@ -19747,19 +19726,15 @@ function setMocCountryBonus(sectionNo, ok, force) {
 }
 
 function updateMocScore() {
-  var s1Correct = KCLPlacard.mocCorrect(1);
-  var s2Correct = KCLPlacard.mocCorrect(2);
-  var totalCorrect = s1Correct + s2Correct;
-  var allCorrectBonus = (totalCorrect === 4) ? 1 : 0;
-  var countryBonus = (_moc.round !== 'qual') ? ((_moc.s1CountryOK ? 1 : 0) + (_moc.s2CountryOK ? 1 : 0)) : 0;
-  var bonus = allCorrectBonus + countryBonus;
-  var total = totalCorrect + bonus;
+  var {total,breakdown,max} = KCLPlacard.score('MOC');
   var dqInfo = evalDisqualificationPayload_('MOC', isMocTimeOverLimit_(), '시간 초과');
-  document.getElementById('moc-score-display').textContent = dqInfo.disqualified ? 'DQ' : totalCorrect;
+  document.getElementById('moc-score-display').textContent = dqInfo.disqualified ? 'DQ' : total;
+  document.getElementById('moc-score-display').toggleAttribute('data-dq',!!dqInfo.disqualified);
+  document.getElementById('moc-score-display').previousElementSibling.textContent = '총점 / '+max;
   document.getElementById('moc-final-big').textContent = dqInfo.disqualified ? '실격' : total;
   document.getElementById('moc-final-sub').textContent = dqInfo.disqualified
     ? (dqInfo.reason || '실격')
-    : '정답 ' + totalCorrect + '개 + 가산 ' + bonus + '점' + (_moc.round !== 'qual' ? ' (전체정답 ' + allCorrectBonus + ' + 국가답안 ' + countryBonus + ')' : '');
+    : breakdown;
   updateMocTimeStatus_();
 }
 
@@ -19801,13 +19776,7 @@ function submitMocFinal(sigBase64) {
   }
   var endTime = freezeTimerBeforeSubmit_('MOC') || document.getElementById('moc-end-time').value.trim();
 
-  var s1Correct = KCLPlacard.mocCorrect(1);
-  var s2Correct = KCLPlacard.mocCorrect(2);
-  var totalCorrect = s1Correct + s2Correct;
-  var allCorrectBonus = (totalCorrect === 4) ? 1 : 0;
-  var countryBonus = (_moc.round !== 'qual') ? ((_moc.s1CountryOK ? 1 : 0) + (_moc.s2CountryOK ? 1 : 0)) : 0;
-  var bonus = allCorrectBonus + countryBonus;
-  var total = totalCorrect + bonus;
+  var {base:totalCorrect,bonus,total,country:countryBonus} = KCLPlacard.score('MOC');
   var evalMemo = (_moc.round !== 'qual') ? ('S1+S2 / 국가정답 ' + countryBonus) : 'S1+S2';
   var isTimeDq = isMocTimeOverLimit_();
   var mocDqInfo = evalDisqualificationPayload_('MOC', isTimeDq, '시간 초과');
@@ -19889,7 +19858,7 @@ function ktccNormalizeSection_(arr){
   return (arr||[]).map(function(c,i){ var obj={cupNo:(c&& (c.cupNo||c.no||c.num)) || (i+1), isAnswer: ktccCupIsOn_(c)?'O':'X'}; return obj; });
 }
 function ktccSectionCupCounts_(roundMode) {
-  // 룰북 기준: 예선 5/5/4, 결선 4/6/6. 결선은 8팀 토너먼트로 진행하지만 운영 라운드는 "결선"으로 관리한다.
+  // Provided samples, not the two submitted answers per session.
   return roundMode === 'qual'
     ? {section1:5, section2:5, section3:4}
     : {section1:4, section2:6, section3:6};
@@ -20070,7 +20039,6 @@ function currentKtccTarget_(){ if(!_ktcc.targets||!_ktcc.targets.length){ _ktcc.
 function isCurrentKtccLocked_(){ var t=currentKtccTarget_(); return !!(t && t.done); }
 
 function ktccMaxForSection_(section) { return 2; }
-function ktccBonusFromS3_(s3, invalid) { return !invalid && Number(s3) === 2 ? 2 : 0; }
 
 function captureKtccState_(){
   return {
@@ -20145,12 +20113,6 @@ function startKtcc() {
   }
 
   var themes = ktccConfiguredThemes_();
-  document.getElementById('ktcc-rule-title').textContent =
-    'KTCC ' + (_ktcc.round === 'qual' ? '예선' : '결선') +
-    ': Section 1·2·3 = ' + cupCounts.section1 + '잔 / ' + cupCounts.section2 + '잔 / ' + cupCounts.section3 + '잔';
-  document.getElementById('ktcc-rule-desc').innerHTML =
-    '제출한 두 답을 순서대로 O/X 판정하거나, 세션별 정답 수를 선택하세요.<br>세션 3에서 두 답을 모두 맞히면 2점이 추가됩니다.';
-  document.getElementById('ktcc-s3-label').textContent = 'Section 3 주제';
 
   renderKtccCups('section1');
   renderKtccCups('section2');
@@ -20257,20 +20219,17 @@ function setKtccDisqualified(flag, silent) {
 }
 
 function updateKtccScore() {
-  var s1 = ktccSectionScore_('section1');
-  var s2 = ktccSectionScore_('section2');
-  var s3 = ktccSectionScore_('section3');
-  var totalCorrect = s1 + s2 + s3;
-  var bonus = ktccBonusFromS3_(s3, ktccSectionInvalid_('section3'));
-  var total = totalCorrect + bonus;
+  var {total,breakdown,max} = KCLPlacard.score('KTCC');
   var dqInfo = evalDisqualificationPayload_('KTCC', _ktcc.disqualified, '시간 초과');
-  document.getElementById('ktcc-score-display').textContent = dqInfo.disqualified ? 'DQ' : totalCorrect;
+  document.getElementById('ktcc-score-display').textContent = dqInfo.disqualified ? 'DQ' : total;
+  document.getElementById('ktcc-score-display').toggleAttribute('data-dq',!!dqInfo.disqualified);
+  document.getElementById('ktcc-score-display').previousElementSibling.textContent = '총점 / '+max;
   var finalBig = document.getElementById('ktcc-final-big');
   finalBig.textContent = dqInfo.disqualified ? '\uC2E4\uACA9' : total;
   finalBig.style.fontSize = dqInfo.disqualified ? '34px' : '';
   var endDisplay = document.getElementById('ktcc-end-time') ? (document.getElementById('ktcc-end-time').value || getKtccEndTimeValue_()) : '';
   var wrongCount = ['section1','section2','section3'].filter(function(section){ return ktccSectionInvalid_(section); }).length;
-  document.getElementById('ktcc-final-sub').textContent = dqInfo.disqualified ? ((dqInfo.reason === '시간 초과' ? (endDisplay || '08분 00초 초과') + ' · 시간 초과 실격' : dqInfo.reason)) : ('유효 정답 ' + totalCorrect + '개 · Section3 가산 ' + bonus + '점' + (wrongCount ? ' · 전체오답 ' + wrongCount + '개 Section' : ''));
+  document.getElementById('ktcc-final-sub').textContent = dqInfo.disqualified ? ((dqInfo.reason === '시간 초과' ? (endDisplay || '08분 00초 초과') + ' · 시간 초과 실격' : dqInfo.reason)) : (breakdown + (wrongCount ? ' · 전체 오답 '+wrongCount+'세션' : ''));
   var t=currentKtccTarget_();
   if(t) t.scoreText = dqInfo.disqualified ? ('실격 · ' + (dqInfo.reason || endDisplay || '실격')) : ('총점 '+total+'점');
 }
@@ -20323,15 +20282,10 @@ function submitKtccFinal(sigBase64) {
   var s1Raw = ktccSectionRawCount_('section1');
   var s2Raw = ktccSectionRawCount_('section2');
   var s3Raw = ktccSectionRawCount_('section3');
-  var s1 = ktccSectionScore_('section1');
-  var s2 = ktccSectionScore_('section2');
-  var s3 = ktccSectionScore_('section3');
+  var {sections:[s1,s2,s3],bonus,total} = KCLPlacard.score('KTCC');
   var s1Wrong = ktccSectionInvalid_('section1');
   var s2Wrong = ktccSectionInvalid_('section2');
   var s3Wrong = ktccSectionInvalid_('section3');
-  var bonus = ktccBonusFromS3_(s3, s3Wrong);
-  var totalCorrect = s1 + s2 + s3;
-  var total = totalCorrect + bonus;
   var matchStage = val_('ktcc-match-stage').trim();
   var matchNo = val_('ktcc-match-no').trim();
   var opponentTeam = ktccOpponentName_(document.getElementById('ktcc-opponent-team'));

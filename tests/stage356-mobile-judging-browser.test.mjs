@@ -35,6 +35,25 @@ test('MOC and KTCC use one page at a time on small phones, non-touch windows and
             return fit===2?size:[...size,Infinity];
           });
           assert.ok(box.every(n=>n<=1),code+' '+w+' step '+i+': '+box);
+          if(i===2){
+            const pair=form.locator('.ox-pair:visible');
+            assert.equal(await pair.locator('button').count(),4);
+            assert.equal(await pair.locator('[aria-pressed=true]').count(),0);
+            assert.equal(await form.locator('[onclick^="toggleMocCup"]:visible,[onclick^="setKtccSectionAnswerCount"]:visible').count(),0);
+            await pair.locator('[data-ox-mark=O]').first().click();
+            await pair.locator('[data-ox-mark=X]').last().click();
+            assert.equal(await form.locator('.eval-total-val').innerText(),'1');
+            await form.locator('.ox-session:visible').click();
+            const modal=p.locator('.kcl-placard');
+            assert.equal(await modal.locator('.ox-verdict b').innerText(),'O');
+            assert.match(await modal.locator('.ox-points strong').innerText(),/^1 \/ [78]점$/);
+            assert.ok(await modal.evaluate(d=>d.scrollWidth<=d.clientWidth+1&&d.scrollHeight<=d.clientHeight+1));
+            await modal.locator('[data-edit]').click();
+            await modal.locator('[data-answer=X]').click();
+            await modal.locator('[data-close]').click();
+            assert.equal(await pair.locator('[data-ox-mark=X][aria-pressed=true]').count(),2);
+            assert.equal(await form.locator('.eval-total-val').innerText(),'0');
+          }
           if(code==='MOC'&&[2,3].includes(i)){
             const countries=await form.locator('.quick-choice-row:visible button').evaluateAll(nodes=>nodes.map(n=>n.offsetTop));
             assert.equal(countries.length,6);
@@ -114,11 +133,13 @@ test('field flow: separate stopwatch, unanswered countries, reversible section v
     assert.match(await time.innerText(),/05:37.04/);
     await begin.tap();
     for(const v of 'OOOO')await answer(v);
+    assert.equal(await p.locator('#moc-score-display').innerText(),'5');
     assert.ok(await p.locator('#moc-country-status').isVisible());
     assert.equal(await p.locator('#moc-final-extras [aria-pressed=true]').count(),0);
     await p.locator('#mocS1CountryY').tap();
     assert.equal(await p.evaluate(()=>KCLPlacard.check('MOC')),false);
     await p.locator('#mocS2CountryN').tap();
+    assert.equal(await p.locator('#moc-score-display').innerText(),'6');
     assert.equal(await p.evaluate(()=>KCLPlacard.fields('MOC')['제출 당시 국가 O/X']),'OX');
     await p.locator('#mocS2CountryY').tap();
     await active.locator('.evaluation-flow-next').tap();
@@ -127,6 +148,8 @@ test('field flow: separate stopwatch, unanswered countries, reversible section v
     const submitted=await sign('MOC',7);
     const submittedExtra=submitted.args[0].rows[0].extraFields;
     assert.equal(submittedExtra['제출 당시 국가 O/X'],'OO');
+    delete submittedExtra['제출 당시 국가 O/X'];
+    assert.match((await (await api.handle(submitted)).json()).message,/O\/X/);
     submittedExtra['제출 당시 국가 O/X']='XO';
     assert.match((await (await api.handle(submitted)).json()).message,/O\/X/);
     await p.evaluate(()=>{
@@ -151,6 +174,7 @@ test('field flow: separate stopwatch, unanswered countries, reversible section v
     assert.match(await modal.locator('.ox-position').innerText(),/5번 문제/);
     await answer('O');await answer('O');
     assert.equal(await p.locator('#ktcc-final-big').innerText(),'5');
+    assert.equal(await p.locator('#ktcc-score-display').innerText(),'5');
     assert.equal(await p.locator('#ktcc-end-time').inputValue(),'07분 03.09초');
     await p.locator('#ktcc-target-nav button').nth(1).tap();
     assert.equal(await p.evaluate(()=>KCLPlacard.check('KTCC')),false);
@@ -168,6 +192,8 @@ test('field flow: separate stopwatch, unanswered countries, reversible section v
     const fields=ktcc.args[0].rows[0].extraFields;
     assert.equal(fields['Section2 전체오답사유'],'제출 개수 불일치');
     assert.equal(fields['제출 당시 O/X'],'OX--OO');
+    ktcc.args[0].rows[0].data[11]=0;
+    assert.match((await (await api.handle(ktcc)).json()).message,/O\/X/);
     assert.deepEqual(p.qaErrors,[]);
   }finally{await qa.close();api.close();}
 });

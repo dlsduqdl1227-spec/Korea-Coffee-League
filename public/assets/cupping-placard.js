@@ -13,6 +13,27 @@
   const root=code=>document.getElementById(code==='MOC'?'evalMoc':'evalKtcc');
   const correct=marks=>marks.filter(mark=>mark==='O').length;
   const finalMoc=code=>code==='MOC'&&source(code).round!=='qual';
+  // Read verdicts directly. Only drafts started on an older sheet use cup counts.
+  function score(code){
+    const t=target(code),marks=t?.ox?.marks;
+    const sections=Array.from({length:count(code)/2},(_,i)=>{
+      if(invalid(code,2*i))return 0;
+      if(marks)return correct(marks.slice(2*i,2*i+2));
+      return code==='MOC'?_moc['s'+(i+1)+'Cups'].filter(c=>c.isAnswer==='O').length:ktccSectionScore_('section'+(i+1));
+    });
+    const base=sections.reduce((a,b)=>a+b,0);
+    const perfect=code==='MOC'?(base===4?1:0):(sections[2]===2?2:0);
+    const country=finalMoc(code)?correct(t?.countries||[]):0;
+    const bonus=perfect+country;
+    const max=code==='KTCC'?8:finalMoc(code)?7:5;
+    const breakdown='기본 '+base+'점 · '+(code==='MOC'?'4잔 보너스':'세션 3 보너스')+' +'+perfect+(finalMoc(code)?' · 국가 +'+country:'');
+    return {sections,base,bonus,country,total:base+bonus,max,breakdown};
+  }
+  function legacy(code){
+    const t=target(code),model=source(code);
+    return !t.ox&&(t.done||Object.values(t.countsChecked||{}).some(Boolean)||
+      [model.s1Cups,model.s2Cups,model.s3Cups].some(cups=>cups?.some(c=>c.isAnswer==='O')));
+  }
   const clockText=ms=>ms>0?formatTimerMs_(ms,true).replace('분 ',':').replace('초',''):'';
   const elapsed=(code,t)=>code==='MOC'?currentTimerMs_(t):Math.round((parseKtccTimeSeconds_(t.snapshot?.endTime)||0)*1000);
   function status(code){
@@ -112,6 +133,7 @@
   function incident(section){
     const code='KTCC',t=target(code),undo=ktccSectionInvalid_(section);
     if(locked(code)||!/^section[1-3]$/.test(section))return;
+    if(!unit(code)||!name(code)){KCLMobileScoreFlow.go(root(code),'entry','평가할 팀을 선택해주세요.');return;}
     const title='세션 '+section.at(-1)+' · 전체 오답';
     const el=sheet(code,title,undo?'<p>전체 오답을 해제하면 이전 판정이 복원됩니다.</p>':
       '<p>구획을 50% 이상 벗어난 잔은 해당 잔만 X로 판정하세요.</p>'+
@@ -120,6 +142,7 @@
         if(!undo&&!reason)return false;
         if(!t.invalidReasons)t.invalidReasons={};
         if(undo)delete t.invalidReasons[section];else t.invalidReasons[section]=reason;
+        if(!t.ox&&!legacy(code))begin(code);
         ktccToggleSectionInvalid_(section);
         persist(code);
         if(dialog?.open&&active?.t===t)draw(active.index);
@@ -130,30 +153,64 @@
     el.onchange=()=>{action.disabled=false;};
     el.showModal();
   }
+  function begin(code){
+    const t=target(code);
+    if(!t.ox)t.ox={unit:unit(code),round:source(code).round,marks:Array(count(code)).fill('')};
+    return t.ox;
+  }
+  function inlinePair(code,s,block){
+    const first=(s-1)*2,t=target(code);
+    const pair=document.createElement('div');pair.className='ox-pair';
+    for(const i of [first,first+1]){
+      const line=document.createElement('div'),label=document.createElement('strong');
+      label.textContent=(i+1)+'번';
+      line.append(label);
+      for(const v of ['O','X']){
+        const b=document.createElement('button');
+        b.type='button';b.dataset.oxMark=v;b.textContent=v;
+        b.setAttribute('aria-label',(i+1)+'번 '+(v==='O'?'정답':'오답'));
+        b.setAttribute('aria-pressed',String(t.ox?.marks[i]===v));
+        b.disabled=!!locked(code);
+        b.onclick=()=>{
+          if(!root(code).classList.contains('active')||t!==target(code)||locked(code)||invalid(code,i))return;
+          if(!unit(code)||!name(code)){KCLMobileScoreFlow.go(root(code),'entry','평가 대상을 먼저 선택해주세요.');return;}
+          begin(code).marks[i]=v;
+          apply(code);
+        };
+        line.append(b);
+      }
+      pair.append(line);
+    }
+    block.prepend(pair);
+  }
   function refresh(code){
     const t=target(code),marks=t.ox?.marks;
     const panel=root(code);
     const start=panel.querySelector('[data-ox-start]');
     const display=marks?.map((v,i)=>invalid(code,i)?'×':v);
     start.textContent=!marks?'O/X 팻말 시작':missingIndex(code)<0?'입력 확인':'판정 이어서 · '+display.filter(Boolean).length+'/'+marks.length;
+    const old=legacy(code);
     start.disabled=!!locked(code);
+    start.hidden=!!old;
     const owner=code==='MOC'?'moc-player-':'ktcc-team-';
     for(const field of ['name','num'])document.getElementById(owner+field).disabled=!!marks||!!locked(code);
     for(let s=1;s<=count(code)/2;s++){
       const block=panel.querySelector('#'+prefix(code)+'-section'+s+'-cups');
-      const pair=marks?.slice((s-1)*2,s*2);
+      block.querySelector('.ox-pair')?.remove();
+      const voided=invalid(code,(s-1)*2);
       block.querySelectorAll('button').forEach((button,i)=>{
         // Preserve the KTCC whole-section invalidation control.
-        if(code==='MOC'||i<3)button.hidden=!!pair;
+        if(code==='MOC'||i<3)button.hidden=!old;
       });
       let open=panel.querySelector('[data-ox-session="'+s+'"]');
       if(!open){
         open=document.createElement('button');open.type='button';open.className='ox-session';
         open.dataset.oxSession=s;open.onclick=()=>launch(code,(s-1)*2);block.before(open);
       }
-      open.textContent=pair?'판정  '+pair.map(value=>value||'—').join('  ')+'  ·  다시 보기':'O/X 팻말로 판정';
+      open.textContent='O/X 팻말 열기';
       open.disabled=!!locked(code);
-      if(code==='KTCC')open.hidden=ktccSectionInvalid_('section'+s);
+      open.hidden=!!old||voided;
+      if(!open.hidden)inlinePair(code,s,block);
     }
     const summary=panel.querySelector('[data-ox-summary]');
     summary.hidden=!marks;
@@ -172,16 +229,10 @@
     status(code);
   }
   function apply(code){
-    const marks=target(code).ox.marks;
-    for(let s=1;s<=marks.length/2;s++){
-      const section='section'+s,pair=marks.slice((s-1)*2,s*2);
-      if(code==='KTCC'){
-        ktccSetSectionCount_(section,correct(pair));renderKtccCups(section);
-      }else{
-        // The official MOC score sheet stores counts. Do not invent physical
-        // cup numbers for the submitted answers or overwrite manual selections.
-        renderMocCups(section);
-      }
+    // Mirror counts for legacy KTCC snapshots; verdicts remain the source of truth.
+    if(code==='KTCC'){
+      const marks=target(code).ox.marks;
+      for(let s=1;s<=3;s++)ktccSetSectionCount_('section'+s,correct(marks.slice(2*s-2,2*s)));
     }
     if(code==='MOC')updateMocScore();else updateKtccScore();
     persist(code);refresh(code);
@@ -193,6 +244,7 @@
       <header><strong data-owner></strong><button type="button" data-close>평가표</button></header>
       <div class="ox-phase"><div class="ox-position" role="status"></div><button type="button" data-incident></button></div>
       <nav aria-label="문제 이동"></nav>
+      <div class="ox-points"><span></span><strong></strong></div>
       <div class="ox-board" aria-live="polite">
         <div class="ox-choices">
           <button type="button" data-answer="O"><b>O</b>정답</button>
@@ -267,6 +319,10 @@
     get('[data-incident]').hidden=code!=='KTCC';
     get('[data-incident]').textContent=voided?'오답 해제':'세션 전체 오답';
     get('.ox-position').textContent='세션 '+section+' · '+(index+1)+'번 문제 / '+marks.length;
+    const {total,breakdown,max}=score(code);
+    const dq=document.getElementById(prefix(code)+'-score-display').textContent==='DQ';
+    get('.ox-points span').textContent=dq?'실격':breakdown;
+    get('.ox-points strong').textContent=dq?'DQ':total+' / '+max+'점';
     const nav=get('nav');nav.replaceChildren();
     marks.forEach((v,i)=>{
       const b=document.createElement('button');b.type='button';
@@ -278,7 +334,7 @@
     get('.ox-choices').hidden=!!sign;
     get('.ox-verdict').hidden=!sign;
     get('.ox-verdict b').textContent=sign;
-    get('.ox-verdict strong').textContent=voided?ktccSectionWrongText_('section'+section):sign==='O'?'정답':'오답';
+    get('.ox-verdict strong').textContent=voided?ktccSectionWrongText_('section'+section):sign==='O'?'정답 · 1점':'오답 · 0점';
     dialog.dataset.sign=sign;
     get('[data-prev]').disabled=!index;
     get('[data-edit]').disabled=!sign||voided;
@@ -291,14 +347,14 @@
     KCLMobileScoreFlow.completeSessions(root(code),!needsCountry(code));
   }
   function launch(code,index){
-    const t=target(code),model=source(code);
+    const t=target(code);
     if(locked(code))return;
     if(!unit(code)||!name(code)){toast('평가 대상을 먼저 선택해주세요.',true);return;}
     if(!t.ox){
-      if([model.s1Cups,model.s2Cups,model.s3Cups].some(cups=>cups?.some(c=>c.isAnswer==='O'))){
+      if(legacy(code)){
         toast('기존 입력이 있습니다. 팻말로 전환하려면 먼저 정답 선택을 해제해주세요.',true);return;
       }
-      t.ox={unit:unit(code),round:model.round,marks:Array(count(code)).fill('')};
+      begin(code);
       apply(code);
     }
     if(index==null&&missingIndex(code)<0){finish(code);return;}
@@ -309,6 +365,10 @@
   function check(code){
     const t=target(code),{ox}=t;
     if(locked(code))return false;
+    if(!ox&&!legacy(code)){
+      KCLMobileScoreFlow.go(root(code),'session1','각 잔을 O 또는 X로 판정하세요.');
+      return false;
+    }
     if(!ox&&code==='KTCC'){
       const missing=[1,2,3].find(n=>!t.countsChecked?.['section'+n]&&!ktccSectionInvalid_('section'+n)&&!ktccSectionRawCount_('section'+n));
       if(missing){
@@ -334,9 +394,5 @@
     if(finalMoc(code))values['제출 당시 국가 O/X']=target(code).countries.join('');
     return values;
   }
-  function mocCorrect(section){
-    const ox=currentMocTarget_().ox;
-    return ox?correct(ox.marks.slice(2*section-2,2*section)):_moc['s'+section+'Cups'].filter(c=>c.isAnswer==='O').length;
-  }
-  window.KCLPlacard=Object.freeze({launch,refresh,status,time,incident,check,fields,mocCorrect,guard});
+  window.KCLPlacard=Object.freeze({launch,refresh,status,time,incident,check,fields,score,guard});
 })();

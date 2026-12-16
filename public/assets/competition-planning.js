@@ -54,31 +54,7 @@
         dates.append(make('strong','2027년 1분기 · 출품 부문'));
         for(const {name,capacity} of model.divisions)dates.append(make('p',name+' · '+capacity+'명','planning-note'));
       }
-      if(model.meeting){
-        const {plan,session,preferred}=model.meeting;
-        const preset=btn('2027 회의 일정 불러오기');
-        preset.onclick=()=>{
-          if(!allowDiscard()||!confirm('2027년 경기 날짜, 결선 인원·방식과 일정 자동 오픈 설정을 불러올까요? 저장해야 반영됩니다.'))return;
-          const next=JSON.parse(JSON.stringify(plan));
-          for(const [round,rule] of Object.entries(next.advancement)){
-            const old=model.plan.advancement[round];
-            if(old)next.advancement[round]={...old,limit:rule.limit||old.limit};
-          }
-          model={...model,rounds:Object.keys(next.dates),plan:next};
-          renderPlanning();automatic.checked=true;openingTouched=true;updateOpeningControls();
-          root.dataset.edited='true';stale();
-          tell('2027년 일정과 결선 기준을 불러왔습니다. 확인 후 저장하세요.');
-        };
-        const fmt=day=>day.slice(5).replace('-','/');
-        dates.append(make('p','2027 · 결선 '+fmt(plan.dates.결선.start)+' '+session+' · '+plan.advancement.결선.limit+unit+' · 킨텍스 제1전시장','planning-note'),
-          make('p','예선 주간 '+fmt(plan.dates.예선.start)+'–'+fmt((plan.dates.본선||plan.dates.예선).end)+' · 선호 '+preferred+' · 세부 요일 조정 가능','planning-note'),
-          preset);
-        if(competitionCode==='KBC')dates.append(make('p','예선 에스프레소 · 본선 시그니처 / 평가표는 규정 확정 전까지 기존 기준입니다.','planning-note'));
-        if(competitionCode==='MOC'&&model.plan.finalFormat==='direct')dates.append(make('p','본선 없이 예선 순위에서 결선 진출자를 선택합니다.','planning-note'));
-        const guide=make('details'),title=make('summary','2027 공통 일정 · 운영 안내');
-        guide.append(title,...['룰북 2/5 전달 · 2/9 피드백 · 2/12 공개 목표','참가 신청 3/29–4/9 · 신청 후 1주일 취소 기간','온라인 OT 4/15–16 · 코리아커피리그 유튜브','예선 더컵 미디어센터 · 예비 주간 7/7–9 (자동 오픈 제외)','결선 서울카페쇼 · 테이블 6개','AI 안경 등 전자기기 사용 금지 · 필요 시 현장 확인'].map(s=>make('p',s,'planning-note')));
-        dates.append(guide);
-      }
+      if(competitionCode==='MOC'&&model.plan.finalFormat==='direct')rules.append(make('p','예선 순위에서 결선 진출자를 선택합니다.','planning-note'));
       model.rounds.forEach((round,index)=>{
         const range=make('div',null,'planning-fields'),start=date(),end=date();
         start.value=model.plan.dates[round].start;end.value=model.plan.dates[round].end;

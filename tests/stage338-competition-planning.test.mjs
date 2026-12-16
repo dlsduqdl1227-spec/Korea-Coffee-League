@@ -8,6 +8,22 @@ import {evaluationAt} from '../lib/competition-planning.mjs';
 const call=(api,action,input,actor=api.actor)=>api.handle({action,args:[input,actor]}).then(r=>r.json());
 const table=(api,name)=>api.db.prepare(`SELECT * FROM ${name} ORDER BY id`).all();
 const read=(api,code,actor)=>call(api,'getCompetitionPlanning',{competitionCode:code},actor);
+test('KCR Q1 uses only the event dates, not registration dates or a meeting preset',async()=>{
+  const api=await createRpcFixture();
+  try{
+    const competitionCode='KCR',{plan,revision}=await read(api,competitionCode);
+    plan.dates={예선:{start:'2027-03-08',end:'2027-03-09'},결선:{start:'2027-03-10',end:''}};
+    plan.opening={mode:'schedule'};
+    const saved=await call(api,'saveCompetitionPlanning',{competitionCode,revision,plan});
+    assert.ok(saved.success,saved.message);
+    const stored=JSON.stringify((await read(api,competitionCode)).plan);
+    for(const [day,round] of [['01-04'],['03-07'],['03-08','예선'],['03-09','예선'],['03-10','결선'],['03-11']]){
+      const state=evaluationAt(stored,competitionCode,'2027-'+day);
+      assert.equal(state.open,!!round,day);
+      if(round)assert.equal(state.round,round,day);
+    }
+  }finally{api.close();}
+});
 test('Dec 15 schedule: direct MOC, day-specific KBC, no reserve week, no KCR or KCAC dates',async()=>{
   const api=await createRpcFixture();
   try{
