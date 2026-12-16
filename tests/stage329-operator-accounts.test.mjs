@@ -3,6 +3,35 @@ import test from 'node:test';
 import {createRpcFixture} from './helpers/rpc-fixture.mjs';
 import {OPERATOR_ACCOUNT_ONLY} from '../lib/operator-accounts.mjs';
 
+test('direct and preassigned approvals can be mixed; a roster conflict aborts the complete batch',async()=>{
+  let race=false,api;
+  const phones=['01032901801','01032901802','01032901803'];
+  api=await createRpcFixture({beforeBatch(statements){
+    if(!race||!statements[0]?.sql.includes('next_version FROM json_each'))return;
+    race=false;
+    api.db.prepare("INSERT INTO operators(account_type,name,phone,access,role) VALUES('JUDGE','다른 등록자',?,'MOB','센서리 심사위원')").run(phones[1]);
+  }});
+  try{
+    const call=async(action,...args)=>(await api.handle({action,args})).json();
+    const saved=JSON.stringify(api.db.prepare('SELECT * FROM scores ORDER BY id').all());
+    await api.rpc('upsertOperatorAccount',{accountType:'JUDGE',name:'테스트 0',phone:phones[0],access:'MOB',role:'센서리 심사위원'},api.actor);
+    for(const [index,phone] of phones.entries())await api.rpc('submitOperatorSignup',{name:'테스트 '+index,phone,email:`bulk-${index}@example.test`,password:'qa-bulk-pass'});
+    const rows=(await api.rpc('getOperatorAccountRequests',{state:'pending'},api.actor)).rows;
+    const requestIds=phones.map(phone=>rows.find(row=>row.phone===phone).id);
+    const team={id:requestIds[1],competition:'MOB',role:'team'},judge={id:requestIds[2],competition:'KCR',role:'sensory'};
+    const approve=(ids,assignments)=>call('approveOperatorAccountRequests',{ids,assignments,verifiedIdentity:true},api.actor);
+    race=true;
+    assert.equal((await approve(requestIds,[team,judge])).success,false);
+    assert.equal(race,false,'the competing operator row was added between validation and the transaction');
+    assert.equal(api.db.prepare("SELECT COUNT(*) n FROM operator_accounts WHERE state='active'").get().n,0);
+    assert.equal((await approve(requestIds,[team,judge])).code,'NAME_MISMATCH');
+    assert.equal((await approve([requestIds[0],requestIds[2]],[judge])).approved,2);
+    assert.deepEqual(api.db.prepare('SELECT account_type,access FROM operators WHERE phone=?').get(phones[2]),Object.assign(Object.create(null),{account_type:'JUDGE',access:'KCR'}));
+    assert.equal(api.db.prepare('SELECT COUNT(*) n FROM operators WHERE phone=?').get(phones[1]).n,1);
+    assert.equal(JSON.stringify(api.db.prepare('SELECT * FROM scores ORDER BY id').all()),saved);
+  }finally{api.close();}
+});
+
 test('SMS-free signup, verified approval, existing role linkage, email-only login and recovery',async()=>{
   const api=await createRpcFixture(),oldAdmin=api.actor,originalFetch=globalThis.fetch,mailbox=new Map();
   Object.assign(api.env,{SMS_PROVIDER:'solapi',SOLAPI_API_KEY:'synthetic-key',SOLAPI_API_SECRET:'synthetic-test-key-only-for-fake-provider',SOLAPI_FROM:'01032900999'});
@@ -124,10 +153,14 @@ test('SMS-free signup, verified approval, existing role linkage, email-only logi
     await signup(newLeadEmail,newLeadPhone,'신규 팀장');
     const newLeadRequest=await requestFor(newLeadEmail,second.auth);
     assert.equal(newLeadRequest.approvalIssue,'NO_ROSTER');
-    await api.rpc('upsertOperatorAccount',{accountType:'TEAMLEAD',name:'신규 팀장',phone:newLeadPhone,access:'KBC',role:'대회팀장'},second.auth);
-    const eligibleLead=await requestFor(newLeadEmail,second.auth);
-    assert.equal(eligibleLead.canApprove,true);assert.equal(eligibleLead.kind,'team');
-    await api.rpc('approveOperatorAccountRequests',{ids:[newLeadRequest.id],verifiedIdentity:true},second.auth);
+    assert.equal(newLeadRequest.canAssign,true);
+    const leadGrant={id:newLeadRequest.id,competition:'KBC',role:'team'};
+    const activateNew=(actor,grant=leadGrant,verifiedIdentity=true)=>call('approveOperatorAccountRequests',{ids:[newLeadRequest.id],verifiedIdentity,assignments:[grant]},actor);
+    for(const result of await Promise.all([activateNew(lead.auth),activateNew(second.auth,{...leadGrant,role:'admin'}),activateNew(second.auth,{...leadGrant,competition:'ALL'}),activateNew(second.auth,leadGrant,false)]))assert.equal(result.success,false);
+    assert.equal(api.db.prepare('SELECT COUNT(*) AS n FROM operators WHERE phone=?').get(newLeadPhone).n,0);
+    const simultaneous=await Promise.all([activateNew(second.auth),activateNew(second.auth,{...leadGrant,competition:'KBC'})]);
+    assert.equal(simultaneous.filter(result=>result.success).length,1);
+    assert.equal(api.db.prepare('SELECT COUNT(*) AS n FROM operators WHERE phone=?').get(newLeadPhone).n,1);
     assert.deepEqual((await api.rpc('getAdminConsoleData',(await login(newLeadEmail,pw)).auth)).configs.map(row=>row.code),['KBC']);
     await expectFailure('resetOperatorAccountPassword',{accountId:idA,currentPassword:pw,newPassword:updated},second.auth);
     const browserA=(await login(emailA,pw)).auth;

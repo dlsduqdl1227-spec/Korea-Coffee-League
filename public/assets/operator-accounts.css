@@ -61,6 +61,10 @@
 .account-row-contact{display:flex;flex-wrap:wrap;gap:1px 8px;min-width:0}
 .account-row-contact>span{min-width:0;max-width:100%;overflow-wrap:anywhere}
 .account-row-contact .account-row-phone{white-space:nowrap;font-variant-numeric:tabular-nums}
+.account-grant{grid-column:2;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px;min-width:0}
+.account-grant label{display:grid;gap:4px;min-width:0;font-size:13px;font-weight:650}
+.account-grant select{font:inherit;font-size:16px;min-width:0;width:100%;min-height:44px;padding:6px 8px;border:1px solid var(--kcl-shell-border,#bcbab7);border-radius:9px;background:#fff;color:var(--kcl-shell-ink,#252423)}
+@media(max-width:480px){.account-grant{grid-template-columns:minmax(0,1fr)}}
 .kcl-account-list li.empty{display:block;color:#5d5952}
 .kcl-account-check{display:flex;align-items:center;gap:7px;font-size:14px;min-height:44px;cursor:pointer}
 .kcl-account-dialog{

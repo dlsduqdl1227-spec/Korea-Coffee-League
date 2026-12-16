@@ -124,6 +124,8 @@
     get('account-current').textContent=own.name+' · '+(own.email||'이메일 아이디 미등록');
     get('account-enroll-link').hidden=own.enrolled||own.cutover;
     let state='pending',page=0,rows=[],serial=0,resetTarget=null,selected=new Map(),allSelected=false,selectingAll=false,approving=false;
+    let assignmentOptions={competitions:[],roles:[]};
+    const drafts=new Map();
     const list=get('account-list'),listStatus=get('account-list-status'),all=get('account-select-all'),approve=get('account-approve');
     const identity=get('account-identity-confirm'),reject=get('account-reject');
     const prev=get('account-prev'),next=get('account-next'),selection=get('account-selection');
@@ -135,6 +137,7 @@
       if(className)element.className=className;
       return element;
     }
+    function eligible(row){const grant=drafts.get(row.id);return row.canApprove||!!(row.canAssign&&grant?.competition&&grant.role);}
     function refreshSelection(){
       const blocked=[...selected.values()].filter(value=>!value).length;
       all.disabled=(!rows.length&&!selected.size)||approving;all.checked=allSelected||selectingAll;
@@ -145,12 +148,13 @@
       approve.textContent=selected.size?(allSelected?'전체 ':'선택 ')+selected.size+'건 승인':'선택 승인';
       removeBlocked.hidden=!blocked;removeBlocked.disabled=approving;recheck.disabled=approving;
       selectionSummary.hidden=state!=='pending'||(!rows.length&&!selected.size);
-      const steps=!selected.size?(rows.some(row=>row.canApprove)?'승인할 신청을 선택해주세요.':'승인할 수 없는 이유를 신청자 이름 아래에서 확인해주세요.'):
-        blocked?blocked+'건은 승인할 수 없습니다. 명단을 수정하거나 선택을 해제해주세요.':identity.checked?'승인할 준비가 됐습니다.':'아래에서 신청자 본인과 명단을 확인했음을 체크하면 승인할 수 있습니다.';
+      const steps=!selected.size?(rows.some(eligible)?'승인할 신청을 선택해주세요.':rows.some(row=>row.canAssign)?'신청의 담당 대회와 역할을 선택해주세요.':'신청별 승인 불가 사유를 확인해주세요.'):
+        blocked?blocked+'건의 대회·역할 또는 승인 불가 사유를 확인해주세요.':identity.checked?'승인할 준비가 됐습니다.':'아래에서 신청자 본인과 부여할 권한을 확인해주세요.';
       selectionSummary.textContent=(selected.size?(allSelected?'승인 가능한 신청 ':'선택한 신청 ')+selected.size+'건 · ':'')+steps;
       list.querySelectorAll('[data-account-check]').forEach(box=>{
         box.checked=selected.has(box.value);box.disabled=approving;
       });
+      list.querySelectorAll('.account-grant select').forEach(control=>{control.disabled=approving;});
     }
     function editPassword(row){
       resetTarget=row.id;resetForm.reset();statusAt(resetStatus);
@@ -168,6 +172,29 @@
         dialog.close();await loadList(result.message);
       },resetStatus);
     };
+    function grantFields(row){
+      const group=node('div','','account-grant');
+      const draft=drafts.get(row.id)||{competition:'',role:''};
+      const catalog=window.KCLCompetitions;
+      const competitions=assignmentOptions.competitions.filter(code=>!catalog||catalog.isListed({code})).map(code=>({value:code,label:catalog?.get(code)?.label?code+' · '+catalog.get(code).label:code}));
+      for(const [key,label,choices] of [['competition','담당 대회',competitions],['role','역할',assignmentOptions.roles]]){
+        const field=node('label'),caption=node('span',label),control=node('select');
+        caption.id='grant-'+key+'-'+row.id;
+        control.setAttribute('aria-labelledby',caption.id);
+        control.append(new Option('선택해주세요',''),...choices.map(item=>new Option(item.label,item.value)));
+        control.value=draft[key];
+        control.onchange=()=>{
+          draft[key]=control.value;drafts.set(row.id,draft);
+          if(selected.has(row.id)){
+            selected.set(row.id,eligible(row));
+            if(!eligible(row))allSelected=false;
+          }
+          identity.checked=false;refreshSelection();
+        };
+        field.append(caption,control);group.append(field);
+      }
+      return group;
+    }
     function render(){
       selection.hidden=state!=='pending';
       const content=rows.map(row=>{
@@ -181,8 +208,9 @@
         if(state==='pending'){
           const check=node('input');check.type='checkbox';check.value=row.id;check.id='approve-'+row.id;
           check.dataset.accountCheck='1';box.htmlFor=check.id;
-          check.onchange=()=>{if(check.checked)selected.set(row.id,row.canApprove);else selected.delete(row.id);allSelected=false;identity.checked=false;refreshSelection();};
+          check.onchange=()=>{if(check.checked)selected.set(row.id,eligible(row));else selected.delete(row.id);allSelected=false;identity.checked=false;refreshSelection();};
           li.append(check,box);
+          if(row.canAssign)li.append(grantFields(row));
         }else{
           li.append(box);
           if(row.canReset){
@@ -197,12 +225,14 @@
     }
     async function loadList(message,keepSelection=false){
       const generation=++serial;
-      if(!keepSelection){selected.clear();allSelected=false;identity.checked=false;}
+      if(!keepSelection){selected.clear();drafts.clear();allSelected=false;identity.checked=false;}
       rows=[];render();prev.disabled=next.disabled=true;statusAt(listStatus,'불러오는 중…');
       try{
         const result=await rpc('getOperatorAccountRequests',{state,page},actor);
         if(generation!==serial)return;
-        rows=result.rows;render();prev.disabled=page===0;next.disabled=!result.hasNext;
+        rows=result.rows;assignmentOptions=result.assignmentOptions||assignmentOptions;
+        for(const row of rows){if(!row.canAssign)drafts.delete(row.id);if(selected.has(row.id))selected.set(row.id,eligible(row));}
+        render();prev.disabled=page===0;next.disabled=!result.hasNext;
         statusAt(listStatus,message||((page+1)+'페이지 · '+rows.length+'개'));
       }catch(error){if(generation===serial)statusAt(listStatus,error.message,true);}
     }
@@ -219,10 +249,11 @@
       approving=true;selectingAll=true;identity.checked=false;refreshSelection();
       try{
         const result=await rpc('getOperatorAccountRequests',{state:'pending',all:true},actor);
-        selected=new Map(result.rows.filter(row=>row.canApprove).map(row=>[row.id,true]));
+        for(const row of result.rows)if(!row.canAssign)drafts.delete(row.id);
+        selected=new Map(result.rows.filter(eligible).map(row=>[row.id,true]));
         allSelected=selected.size>0;
         const excluded=result.rows.length-selected.size;
-        statusAt(listStatus,allSelected?'명단과 일치하는 '+selected.size+'건을 선택했습니다.'+(excluded?' 확인이 필요한 '+excluded+'건은 제외했습니다.':''):'지금 승인 가능한 신청이 없습니다.');
+        statusAt(listStatus,allSelected?'승인 가능한 '+selected.size+'건을 선택했습니다.'+(excluded?' 확인이 필요한 '+excluded+'건은 제외했습니다.':''):'담당 대회와 역할을 지정한 뒤 다시 선택해주세요.');
       }catch(error){statusAt(listStatus,error.message,true);}
       finally{selectingAll=false;approving=false;refreshSelection();}
     };
@@ -231,14 +262,15 @@
       for(const [id,eligible] of selected)if(!eligible)selected.delete(id);
       identity.checked=false;refreshSelection();
     };
-    recheck.onclick=()=>{if(!approving)void loadList('명단과 권한을 다시 확인했습니다.');};
+    recheck.onclick=()=>{if(!approving)void loadList('신청 목록을 새로 불러왔습니다.');};
     async function handleRequests(rejecting){
       if(rejecting?reject.disabled:approve.disabled)return;
       if(rejecting&&!window.confirm('선택한 가입 신청을 반려할까요? 승인된 계정과 대회 기록은 변경되지 않습니다.'))return;
       approving=true;const ids=[...selected.keys()],verifiedIdentity=identity.checked;
       const wasAll=allSelected;refreshSelection();statusAt(listStatus,rejecting?'반려 중…':'승인 중…');
       try{
-        const result=await rpc(rejecting?'rejectOperatorAccountRequests':'approveOperatorAccountRequests',{ids,verifiedIdentity},actor);
+        const assignments=ids.filter(id=>drafts.get(id)?.competition&&drafts.get(id)?.role).map(id=>({id,...drafts.get(id)}));
+        const result=await rpc(rejecting?'rejectOperatorAccountRequests':'approveOperatorAccountRequests',{ids,verifiedIdentity,...(!rejecting&&assignments.length?{assignments}:{})},actor);
         if(wasAll)page=0;
         else if(rows.length===ids.length&&page>0)page--;
         await loadList(result.message);

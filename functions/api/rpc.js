@@ -627,6 +627,7 @@ function resolveRpcHandler_(action,args,env,request){
       limit:async(key,count,seconds)=>(await authRateLimit_(env,key,count,seconds)).ok,
       getActor:arg=>getActor(env,arg),hydrate:(name,phone)=>hydrateActorFromOperators_(env,{name,phone}),
       isAdmin:hasAdmin,isTeam:hasTeamLead,isAdminRow:operatorIsAdminRow_,
+      competitionCodes:COMPETITION_CODES,
       isSystem:actor=>isSiteSystemAdmin_(env,actor),
       operatorType:row=>normalizeAccountType_(row.account_type,row.role),normalizePhone:normalizeSmsNumber,
       legacyCodeKey:LOGIN_SECURITY_SETTING_KEY,smsReady:provider.ready,
