@@ -5,7 +5,7 @@ import {auditOperatorAccess,changeOperatorIpBlock,operatorIpBlocked,readOperator
 import {OPERATOR_ACCOUNT_ONLY,OPERATOR_ACCOUNT_TABLE,OPERATOR_ACCOUNT_ACTIONS,accountSessionRecord,linkedOperatorAccount,operatorAccountOnly,runOperatorAccountAction} from '../../lib/operator-accounts.mjs';
 import {siteCopyScope,siteIconSettings,readSiteCopy,changeSiteIcon,changeSiteCopy} from '../../lib/site-appearance.mjs';
 import {isTrustedRequestOrigin,readBoundedJson} from '../../lib/http-security.mjs';
-import {COMPETITION_PLANNING_ACTIONS,runCompetitionPlanningAction,evaluationAt,evaluationPlanColumn} from '../../lib/competition-planning.mjs';
+import {COMPETITION_PLANNING_ACTIONS,runCompetitionPlanningAction,evaluationAt,evaluationPlanColumn,plannedFinalFormat} from '../../lib/competition-planning.mjs';
 
 const COMPETITION_CODES = ['KBC', 'KTCC', 'MOC', 'MOB', 'KCR', 'IKRC', 'KCAC'];
 const COMPETITION_NAMES = {
@@ -850,7 +850,7 @@ async function readEvaluationCompetition_(env,code){
   return effectiveCompetition_(row,row?.evaluation_plan?koreaDateKey_():'');
 }
 async function getConfig(env, actorArg) {
-  if(safeStr(actorArg?.judgeToken).startsWith('paper-entry-')){const actor=await getActor(env,{judgeToken:actorArg.judgeToken});if(!actor?._paperEntry)return {success:false,message:'수기 입력 권한을 다시 확인해주세요.'};const cfg=await env.DB.prepare('SELECT * FROM competitions WHERE code=?').bind(actor._paperEntry.code).first();return {success:true,configs:[rowToConfig(paperEntryConfig_(cfg,actor))]};}
+  if(safeStr(actorArg?.judgeToken).startsWith('paper-entry-')){const actor=await getActor(env,{judgeToken:actorArg.judgeToken});if(!actor?._paperEntry)return {success:false,message:'수기 입력 권한을 다시 확인해주세요.'};const cfg=await readEvaluationCompetition_(env,actor._paperEntry.code);return {success:true,configs:[rowToConfig(paperEntryConfig_(cfg,actor))]};}
   const rows = await env.DB.prepare(`SELECT competitions.*, ${evaluationPlanColumn},
     CASE WHEN code='IKRC' THEN EXISTS(SELECT 1 FROM system_settings WHERE setting_key=?) ELSE 0 END AS ikrc_final_roster_restricted
     FROM competitions ORDER BY id`).bind(IKRC_FINAL_JUDGE_ROSTER_KEY).all();
@@ -932,24 +932,27 @@ async function getPaperEntryRoster_(env,request,actorArg){
   const code=checked.code,manager=await paperEntryManager_(env,actorArg,code);if(manager.error)return manager.error;
   const rows=(await env.DB.prepare('SELECT * FROM operators ORDER BY name,id').all()).results||[];
   let mainDates=[];
+  const finalFormat=['IKRC','KTCC'].includes(code)?plannedFinalFormat(await readEvaluationCompetition_(env,code)):'';
   if(code==='KBC'){
     const cfg=await readEvaluationCompetition_(env,code);
     const registered=(await env.DB.prepare("SELECT * FROM participants WHERE competition_code='KBC' AND COALESCE(main_cup_no,'')<>''").all()).results||[];
     mainDates=[...new Set(registered.map(row=>kbcAssignedEvaluationDate_(row,cfg)).filter(Boolean))].sort();
   }
-  return {success:true,competitionCode:code,rounds:COMPETITION_ROUNDS[code],mainDates,judges:rows.filter(row=>paperEntryTargetAllowed_(row,code)).map(row=>({id:Number(row.id),name:safeStr(row.name),role:safeStr(row.role),team:safeStr(row.team_group),date:safeStr(row.effective_date)}))};
+  return {success:true,competitionCode:code,rounds:finalFormat==='seed'?['예선']:COMPETITION_ROUNDS[code],finalFormat,mainDates,judges:rows.filter(row=>paperEntryTargetAllowed_(row,code)).map(row=>({id:Number(row.id),name:safeStr(row.name),role:safeStr(row.role),team:safeStr(row.team_group),date:safeStr(row.effective_date)}))};
 }
 async function createPaperEntrySessions_(env,request,actorArg){
   const checked=strictCompetitionCode_(request&&request.competitionCode,'수기 입력');if(checked.error)return checked.error;
   const code=checked.code,manager=await paperEntryManager_(env,actorArg,code);if(manager.error)return manager.error;
   const round=safeStr(request.round),ids=request.operatorIds;
+  const format=round==='결선'&&['KTCC','IKRC'].includes(code)?plannedFinalFormat(await readEvaluationCompetition_(env,code)):'';
+  if(format==='seed')return {success:false,message:'IKRC 결선은 Seed to Cup 운영에서 입력해주세요.'};
   if(!COMPETITION_ROUNDS[code].includes(round)||!Array.isArray(ids)||!ids.length||ids.length>12||new Set(ids.map(Number)).size!==ids.length||request.paperConfirmed!==true)return {success:false,message:'평가 라운드와 심사위원(최대 12명)을 선택하고 종이 평가표 확인에 체크해주세요.'};
   let participant=null;
   if(request.workflow==='participant-first'||request.participantKey){
     const choices=await paperParticipantOptions_(env,{...request,competitionCode:code},manager.actor);if(choices.error)return choices.error;
     participant=choices.targets.find(item=>item.key===request.participantKey);
     if(!participant)return {success:false,stale:true,message:'선수를 먼저 선택해주세요. 선수 등록·배정이 변경되었다면 목록을 새로 확인해주세요.'};
-    if(code==='KTCC'&&round==='결선'&&!KTCC_MATCH_STAGES.includes(request.ktccStage))return {success:false,message:'KTCC 경기 단계를 선택해주세요.'};
+    if(code==='KTCC'&&round==='결선'&&format!=='points'&&!KTCC_MATCH_STAGES.includes(request.ktccStage))return {success:false,message:'KTCC 경기 단계를 선택해주세요.'};
   }
   const targets=[];
   for(const id of ids){const row=await env.DB.prepare('SELECT * FROM operators WHERE id=?').bind(Number(id)).first();if(!paperEntryTargetAllowed_(row,code))return {success:false,message:'선택한 심사위원 명단이 변경되었습니다. 다시 선택해주세요.'};targets.push(row);}
@@ -957,7 +960,7 @@ async function createPaperEntrySessions_(env,request,actorArg){
   const created=nowIso(),expires=new Date(Date.now()+6*60*60*1000).toISOString(),entries=[],statements=[];
   for(const target of targets){
     const token='paper-entry-'+uuid(),context={code,round,day:code==='KBC'&&round==='본선'?kbcMainDay_(request.day):'',replaceExisting:true,managerToken:manager.token,targetId:Number(target.id),targetFingerprint:paperEntryOperatorFingerprint_(target),managerName:safeStr(manager.actor.name),managerIdentity:operatorIdentityKey_(manager.actor.name,manager.actor.phone),createdAt:created};
-    if(participant){context.participant=participant;context.ktccStage=code==='KTCC'&&round==='결선'?request.ktccStage:'';}
+    if(participant){context.participant=participant;context.ktccStage=code==='KTCC'&&round==='결선'&&format!=='points'?request.ktccStage:'';}
     if(code==='KBC'&&round==='본선'&&participant)context.eventDate=normalizeEffectiveDate_(request.eventDate);
     const draftParts=[code,round,context.eventDate||context.day,context.targetId,context.managerIdentity];if(participant)draftParts.push([participant.row.id,participant.unit,context.ktccStage]);
     context.draftScope=await sha256Hex_(JSON.stringify(draftParts));
@@ -1009,6 +1012,7 @@ async function ktccFinalDecisionContext_(env, request, actorArg, action='진출 
   const auth=await requireActorForCode_(env,actorArg,'KTCC','KTCC '+action+' 권한이 없습니다.');
   if(!auth.ok)return {error:auth.res};
   if(!hasManageAccess(auth.actor,'KTCC'))return {error:{success:false,message:action+'은 KTCC 팀장·관리자만 변경할 수 있습니다.'}};
+  if(plannedFinalFormat(await readEvaluationCompetition_(env,'KTCC'))==='points')return {error:{success:false,message:'점수 순위 결선은 별도 진출 판정과 히든미션을 사용하지 않습니다.'}};
   const ref=parseReviewRowRef_(request&&request.rowIndex),row=ref.id?await env.DB.prepare("SELECT * FROM scores WHERE id=? AND competition_code='KTCC'").bind(ref.id).first():null;
   if(!row||!finalOfficialEvaluation_(row))return {error:{success:false,message:'KTCC 결선 공식 평가를 찾지 못했습니다.'}};
   const payload=parseJson(row.payload_json,{}),index=Number(ref.payloadRowIndex)||0;
@@ -1228,6 +1232,7 @@ function rowToConfig(r) {
     debriefingPhases: debriefPublicationPhases_(r),
     smsPrefix: r.sms_prefix || r.code,
     optionSettings: parseJson(r.option_settings, {}),
+    ...(plannedFinalFormat(r)?{finalFormat:plannedFinalFormat(r)}:{}),
     ...(r.evaluation ? {evaluationMode:r.evaluation.mode} : {}),
     ...(r.paper_event_date||r.evaluation?.eventDate ? {evaluationDate:r.paper_event_date||r.evaluation.eventDate} : {}),
     ...(r.ikrc_final_roster_restricted ? {ikrcFinalRosterRestricted:true} : {})
@@ -4800,6 +4805,28 @@ function isExplicitNonDisqualifiedValue_(v) {
   const s = safeStr(v).replace(/\s/g, '');
   return v === false || /^(N|NO|FALSE|0|정상|해제|비실격|없음|공란|-|)$/i.test(s);
 }
+// Optional original verdicts. Count-only sheets from paper transcription and
+// earlier seasons remain valid. Corrections never rewrite the signed O/X record.
+function placardError_(code,extra,round){
+  const marks=extra['제출 당시 O/X'];
+  if(marks==null)return '';
+  const error='O/X 판정과 정답수 또는 가산점이 다릅니다. 각 문제를 확인해주세요.';
+  if(typeof marks!=='string')return error;
+  const count=text=>text.split('O').length-1;
+  if(code==='MOC'){
+    if(!/^[OX]{4}$/.test(marks))return error;
+    const correct=count(marks),all=correct===4?1:0;
+    const bonus=Number(extra['가산점']);
+    if(correct!==Number(extra['정답수'])||!Number.isInteger(bonus)||bonus<all||bonus>all+(round==='예선'?0:2))return error;
+  }else{
+    if(!/^[OX-]{6}$/.test(marks))return error;
+    for(let s=1;s<=3;s++){
+      const pair=marks.slice(2*s-2,2*s),wrong=ktccSectionMarkedWrong_(extra,s);
+      if((wrong?pair!=='--':pair.includes('-'))||count(pair)!==Number(extra['Section'+s+' 정답수']))return error;
+    }
+  }
+  return '';
+}
 function ktccSectionMarkedWrong_(extra, n) {
   const raw = firstNonEmpty([
     extra && extra['Section' + n + ' 전체오답(Y/N)'],
@@ -6345,6 +6372,21 @@ async function submitScores(env, payload, signature, request = null) {
     ? normalizeRoundForCompetition_('KCR', initial.round || (cfg && cfg.current_round) || '예선')
     : safeStr(initial.round || (cfg && cfg.current_round) || '예선');
   if (initial.code === 'KCR') basePayload.round = submitRound;
+  if(['MOC','KTCC'].includes(initial.code))for(let i=0;i<rows.length;i++){
+    const error=placardError_(initial.code,extractExtraSingleRow_(basePayload,initial.code,i),submitRound);
+    if(error)return {success:false,message:error};
+  }
+  if(submitRound==='결선'&&plannedFinalFormat(cfg)==='seed'){
+    return {success:false,message:'IKRC 결선은 로스팅 평가 대신 Seed to Cup 운영에서 입력해주세요.'};
+  }
+  if(initial.code==='KTCC'&&submitRound==='결선'){
+    const points=plannedFinalFormat(cfg)==='points';
+    for(const [index,row] of rows.entries()){
+      const data=extractExtraSingleRow_(basePayload,'KTCC',index);
+      if(points!== (data['결선 방식']==='점수 순위')||points&&['토너먼트 단계','상대팀','상대팀ID','매치번호','진출판정'].some(key=>safeStr(data[key])))
+        return {success:false,message:'KTCC 결선 방식이 다릅니다. 평가표를 다시 열어주세요.'};
+    }
+  }
   if(initial.code==='KTCC'&&submitRound!=='예선')for(let i=0;i<rows.length;i++){const error=await ktccOpponentError_(env,basePayload,i);if(error)return {success:false,message:error};}
   if(initial.code==='KBC'&&submitRound==='결선'&&cfg?.evaluation&&!paperContext){
     const finalist=Number(basePayload.participantId)>0&&await env.DB.prepare("SELECT id FROM participants WHERE competition_code='KBC' AND id=? AND final_cup_no=?").bind(Number(basePayload.participantId),initial.unit).first();
@@ -7218,6 +7260,7 @@ async function updateReviewRow(env, competitionCode, rowIndex, updates, newStatu
     }
     // 2) 동적/추가 컬럼 호환을 위해 extraFields에도 최신값을 남긴다.
     // KCAC는 한 제출 안에 여러 잔이 들어 있으므로 반드시 해당 잔(row)의 extraFields만 갱신한다.
+    if(['MOC','KTCC'].includes(code)&&['제출 당시 O/X','결선 방식'].includes(header))return;
     row0.extraFields[header] = value;
     if ((code !== 'KCAC' && code !== 'IKRC') || payload.rows.length <= 1) payload.extraFields[header] = value;
   });
@@ -8022,13 +8065,40 @@ function ikrcFinalTimetableForRow_(row) {
 function canManageIkrcSeedToCup_(actor) {
   return hasManageAccess(actor, 'IKRC') || isStaffActorForCode_(actor, 'IKRC');
 }
+// A Seed-only result belongs to the registered finalist, never to a roasting
+// station or a blind code. Do not manufacture a judge sheet for this event.
+function ikrcSeedUnit_(row){return 'SEED-'+row.id;}
+function seedFinalRanking_(participants,results){
+  const ranks=[];
+  for(const row of ikrcParticipantsForRound_(participants,'결선')){
+    const result=results.get(ikrcSeedResultToken_('participantId',row.id));
+    if(!result||result.deleted||result.bonus==null)continue;
+    const score=ikrcSeedBonusFromValue_(result.bonus);
+    ranks.push({competitionCode:'IKRC',round:'결선',unit:ikrcSeedUnit_(row),unitDisplay:'Seed to Cup',
+      playerNameSummary:row.name,playerAffiliationSummary:participantIdentityFromRow_(row,'IKRC').affiliation,
+      seedOnly:true,rankingScore:score,totalScore:score,scoreBasis:'Seed to Cup',tieBreakRule:'동점 공동 순위',
+      headScoreIncluded:false,totalCount:1,reviewedCount:1,judgeCount:0});
+  }
+  ranks.sort((a,b)=>b.totalScore-a.totalScore);
+  ranks.forEach((item,i)=>{
+    item.rank=i&&ranks[i-1].totalScore===item.totalScore?ranks[i-1].rank:i+1;
+    item.sharedRank=ranks[i-1]?.totalScore===item.totalScore||ranks[i+1]?.totalScore===item.totalScore;
+    item.totalInRound=ranks.length;
+  });
+  return ranks;
+}
+function seedPublicResult_(rank){
+  return {round:'결선','라운드':'결선',unit:rank.unit,'샘플번호':rank.unit,seedOnly:true,
+    'Seed to Cup 점수':rank.totalScore,totalScore:rank.totalScore,'총점':rank.totalScore};
+}
 async function getIkrcSeedToCupConsole(env, actorArg) {
   const auth = await requireActorForCode_(env, actorArg, 'IKRC', 'IKRC Seed to Cup 조회 권한이 없습니다. 다시 로그인해주세요.');
   if (!auth.ok) return auth.res;
   if (!canManageIkrcSeedToCup_(auth.actor)) {
     return { success:false, message:'IKRC Seed to Cup은 관리자, 대회팀장 또는 운영진만 사용할 수 있습니다.' };
   }
-  const cfg = await env.DB.prepare('SELECT current_round FROM competitions WHERE code=?').bind('IKRC').first();
+  const cfg = await readEvaluationCompetition_(env,'IKRC');
+  const seedOnly = plannedFinalFormat(cfg)==='seed';
   const participants = await ikrcSeedParticipants_(env);
   const rawRows = await env.DB.prepare('SELECT * FROM scores WHERE competition_code=? AND round=? ORDER BY id ASC').bind('IKRC', '결선').all();
   const headers = mergeHeaders('IKRC', rawRows.results || []);
@@ -8043,8 +8113,8 @@ async function getIkrcSeedToCupConsole(env, actorArg) {
     const panel = ikrcOfficialPanelRows_(rows.filter(item => participantKey_(itemNumber_(item)) === participantKey_(unit)));
     const direct = resultMap.get(ikrcSeedResultToken_('participantId', row.id));
     return {targetType:'participantId',targetValue:String(row.id),participantNo:participantRoundNumber_(row,'IKRC','결선'),playerName:row.name,affiliation:participantIdentityFromRow_(row,'IKRC').affiliation,
-      sensoryRowCount:panel.sensoryCount,seedBonus:direct ? ikrcSeedBonusFromValue_(direct.bonus) : 0,seedMemo:direct && !direct.deleted ? safeStr(direct.memo) : '',seedSaved:!!direct && !direct.deleted,seedSavedAt:direct ? safeStr(direct.savedAt) : '',...ikrcFinalTimetableForRow_(row)};
-  }).sort((a,b)=>(a.seedSchedule.order||Number.MAX_SAFE_INTEGER)-(b.seedSchedule.order||Number.MAX_SAFE_INTEGER));
+      ...(!seedOnly?{sensoryRowCount:panel.sensoryCount,...ikrcFinalTimetableForRow_(row)}:{}),seedBonus:direct&&!direct.deleted ? ikrcSeedBonusFromValue_(direct.bonus) : 0,seedMemo:direct && !direct.deleted ? safeStr(direct.memo) : '',seedSaved:!!direct && !direct.deleted,seedSavedAt:direct ? safeStr(direct.savedAt) : ''};
+  }).sort((a,b)=>(a.seedSchedule?.order||Number.MAX_SAFE_INTEGER)-(b.seedSchedule?.order||Number.MAX_SAFE_INTEGER));
   const matchRows = await env.DB.prepare('SELECT token, payload_json FROM sessions WHERE kind=?').bind('IKRC_SEED_MATCH').all();
   const matches = (matchRows.results || []).map(r => parseJson(r.payload_json, {})).filter(Boolean).map(match => {
     const out = {...match};
@@ -8055,7 +8125,7 @@ async function getIkrcSeedToCupConsole(env, actorArg) {
     return out;
   }).sort((a,b) => safeStr(a.matchNo).localeCompare(safeStr(b.matchNo), 'ko', {numeric:true}));
   const results = finalists.filter(item=>item.seedSaved).map(item=>({targetType:item.targetType,targetValue:item.targetValue,bonus:item.seedBonus,memo:item.seedMemo,savedAt:item.seedSavedAt}));
-  return { success:true, isManager:true, currentRound:safeStr(cfg && cfg.current_round), finalists, matches, results, panel:{headCount:1,sensoryCount:5,sharedAcrossStations:true,headScoreIncluded:false} };
+  return { success:true, isManager:true, currentRound:safeStr(cfg && cfg.current_round), finalists, matches, results, seedOnly, panel:seedOnly?null:{headCount:1,sensoryCount:5,sharedAcrossStations:true,headScoreIncluded:false} };
 }
 async function saveIkrcSeedToCupMatch(env, match, actorArg) {
   const auth = await requireActorForCode_(env, actorArg, 'IKRC', 'IKRC Seed to Cup 매치 저장 권한이 없습니다.');
@@ -9012,8 +9082,11 @@ async function buildRankingData_(env, competitionCode, selectedRound='', summary
     return item;
   })).filter(item => !selectedRound || roundName_(item.round || item['라운드'], '') === selectedRound);
   const ktccStageCounts={};
+  const seedOnly=plannedFinalFormat(cfg)==='seed';
+  if(seedOnly)converted=converted.filter(item=>roundName_(item.round||item['라운드'],'')!=='결선');
   let ktccStageResults=[];
-  if(code==='KTCC'){
+  const pointsFinal=plannedFinalFormat(cfg)==='points';
+  if(code==='KTCC'&&!pointsFinal){
     await applyKtccHiddenMissions_(env,converted,true);
     for(const item of converted)if(roundName_(item.round||item['라운드'],'')==='결선')item.ktccStage=ktccMatchStage_(item);
     ktccStageResults=ktccTournamentStageResults_(converted);
@@ -9066,7 +9139,7 @@ async function buildRankingData_(env, competitionCode, selectedRound='', summary
     if (code === 'KTCC') {
       const latest = ktccLatestOfficialItem_(g.rows || []) || {};
       g.ktccHiddenMission=latest.ktccHiddenMission;
-      g.ktccStage=ktccMatchStage_(latest);
+      g.ktccStage=pointsFinal&&g.round==='결선'?'점수 순위':ktccMatchStage_(latest);
       g.checkerSummary = latest['심사위원명'] || latest.judgeName || '';
       g.endTimeDisplay = latest['종료시간'] || latest['경기시간'] || '';
       g.tournamentSummary = [
@@ -9085,7 +9158,7 @@ async function buildRankingData_(env, competitionCode, selectedRound='', summary
     const savedOverride = officialRankingOverrides.get(roundName_(g.round, '예선') + '::' + safeStr(g.unit).toUpperCase()) || null;
     // Live IKRC finals must follow current sensory scores, never an old frozen total/rank.
     // The saved override remains untouched for audit and other rounds/competitions.
-    const override = (code === 'IKRC' && g.round === '결선') || (code==='KTCC'&&ktccStage) ? null : savedOverride;
+    const override = (code === 'IKRC' && g.round === '결선') || (code==='KTCC'&&(ktccStage||pointsFinal&&g.round==='결선')) ? null : savedOverride;
     g.ignoredOfficialResultOverride = !!savedOverride && !override;
     g.calculatedRankingScore = calculatedRankingScore;
     g.rankingScore = override && override.officialScore !== null ? override.officialScore : calculatedRankingScore;
@@ -9136,7 +9209,7 @@ async function buildRankingData_(env, competitionCode, selectedRound='', summary
         if (hasOfficialRankA && hasOfficialRankB && officialRankA !== officialRankB) return officialRankA - officialRankB;
         if (hasOfficialRankA !== hasOfficialRankB) return hasOfficialRankA ? -1 : 1;
       }
-      if(code==='KTCC'&&round==='결선'&&!ktccStage){
+      if(code==='KTCC'&&round==='결선'&&!ktccStage&&!pointsFinal){
         const progress=ktccStageLevel_(b.ktccStage)-ktccStageLevel_(a.ktccStage);
         if(progress)return progress;
       }
@@ -9184,6 +9257,7 @@ async function buildRankingData_(env, competitionCode, selectedRound='', summary
     }));
   });
   if(code==='MOC')await applyMocManualFinalRanking_(env,ranking,participantRows,selectedRound);
+  if(seedOnly&&(!selectedRound||selectedRound==='결선'))ranking.push(...seedFinalRanking_(participantRows,ikrcSeedMap));
   const result={cfg,headers,rows:converted,ranking,participantRows,ktccStageCounts,ktccStageResults};
   if(forAdvancement){
     result.pending=converted.some(item=>!item.ikrcRankingSuppressed&&!isCalibrationMode_(item.mode||item['모드'])&&!shouldCountItemInRanking_(code,item));
@@ -9208,6 +9282,7 @@ async function getRanking(env, competitionCode, actorArg, requestedRound, reques
   if (selectedRound === null) return { success:false, message:'예선, 본선 또는 결선을 선택해주세요.' };
   const scope=ktccStageScope_(code,selectedRound,requestedKtccStage);if(scope.error)return scope.error;
   const data = await buildRankingData_(env, code, selectedRound, code === 'KCR',scope.stage);
+  if(scope.stage&&plannedFinalFormat(data.cfg)==='points')return {success:false,message:'점수 순위 결선은 경기 단계 없이 조회해주세요.'};
   const ranking = data.ranking.map(item => {
     if(code==='KBC' && item.round==='본선'){
       const participant=data.participantRows.find(row=>participantEvaluationCompletionUnitKey_('KBC',row.main_cup_no)===participantEvaluationCompletionUnitKey_('KBC',item.unit));
@@ -9215,7 +9290,7 @@ async function getRanking(env, competitionCode, actorArg, requestedRound, reques
     }
     return redactKcacIdentityForActor_(auth.actor, code, item, data.headers);
   });
-  return { success: true, compCode: code, compName: data.cfg ? data.cfg.name : code, currentRound: data.cfg ? data.cfg.current_round : '', selectedRound, ...(code==='KTCC'?{selectedKtccStage:scope.stage,ktccStageCounts:data.ktccStageCounts}:{}), unitLabel: code === 'KTCC' ? '팀번호' : '참가자번호', ranking, tieBreakRule: tieRuleLabel_(code, selectedRound || (data.cfg ? data.cfg.current_round : '')) };
+  return { success: true, compCode: code, compName: data.cfg ? data.cfg.name : code, currentRound: data.cfg ? data.cfg.current_round : '', selectedRound, ...(code==='KTCC'?{selectedKtccStage:scope.stage,ktccStageCounts:data.ktccStageCounts,finalFormat:plannedFinalFormat(data.cfg)}:{}), unitLabel: code === 'KTCC' ? '팀번호' : '참가자번호', ranking, tieBreakRule: selectedRound==='결선'&&plannedFinalFormat(data.cfg)==='seed'?'Seed to Cup 점수 · 동점 공동 순위':tieRuleLabel_(code, selectedRound || (data.cfg ? data.cfg.current_round : '')) };
 }
 
 // Read-only diagnostics: use the same fresh source records as the ranking API.
@@ -9236,7 +9311,7 @@ export async function runCompetitionAudit(env, competitionCode) {
   for(const row of data.ranking){
     const key=row.round+'::'+row.unit;if(keys.has(key))duplicateRank++;keys.add(key);
     if(!row.manualRankingOnly&&(!Number.isFinite(row.rankingScore)||!Number.isFinite(row.totalScore)))invalidRank++;
-    if(code==='IKRC'){
+    if(code==='IKRC'&&!row.seedOnly){
       if(row.headScoreIncluded!==false)headIncluded++;
       const group=rows.filter(r=>shouldCountItemInRanking_(code,r)&&roundName_(r.round||r['라운드'],'')===row.round&&itemNumber_(r)===row.unit&&!itemOfficialDq_(r));
       const sensory=ikrcOfficialPanelRows_(group).liveRows.filter(r=>!r.ikrcRankingExcluded&&!isHeadRole_(r['역할']||r.role));
@@ -9476,6 +9551,7 @@ async function getRankingDetail(env, competitionCode, unit, round, actorArg, req
   if (!auth.ok) return auth.res;
   const scope=ktccStageScope_(code,targetRound,requestedKtccStage);if(scope.error)return scope.error;
   const data = await buildRankingData_(env, code, targetRound,false,scope.stage);
+  if(scope.stage&&plannedFinalFormat(data.cfg)==='points')return {success:false,message:'점수 순위 결선은 경기 단계 없이 조회해주세요.'};
   const countableRows = officialScoreItemsForOutput_(code, data.rows.filter(item => shouldCountItemInRanking_(code, item)));
   const rawRows = countableRows.filter(item => itemNumber_(item) === targetUnit && roundName_(item.round || item['라운드'], '') === targetRound);
   const rawRankInfo = data.ranking.find(r => safeStr(r.unit) === targetUnit && (!targetRound || roundName_(r.round) === targetRound)) || null;
@@ -9483,6 +9559,12 @@ async function getRankingDetail(env, competitionCode, unit, round, actorArg, req
   const rankingRows = code === 'IKRC' ? rawRows.filter(item => !comparisonRows.includes(item)) : rawRows;
   const rows = rankingRows.map(item => redactKcacIdentityForActor_(auth.actor, code, item, data.headers));
   const rankInfo = redactKcacIdentityForActor_(auth.actor, code, rawRankInfo, data.headers);
+  if(rankInfo?.seedOnly){
+    const results=[seedPublicResult_(rankInfo)];
+    return {success:true,compCode:code,compName:data.cfg.name,round:targetRound,unit:targetUnit,unitDisplay:rankInfo.unitDisplay,
+      playerNameSummary:rankInfo.playerNameSummary,playerAffiliationSummary:rankInfo.playerAffiliationSummary,
+      rows:results,scores:results,rankInfo,rankInfos:[rankInfo],headers:[],comparisonRows:[],totalScore:rankInfo.totalScore,reviewedCount:1,totalCount:1};
+  }
   const ikrcSensoryOnly = code === 'IKRC';
   let totalScore = 0, count = 0, reviewedCount = 0, disqualified = false; const reasons = [];
   rows.forEach(item => {
@@ -9529,6 +9611,7 @@ async function getAdminDebriefPreviewOptions(env, competitionCode, actorArg) {
   if (!code || !COMPETITION_CODES.includes(code)) return { success:false, message:'대회를 선택해주세요.' };
   const data = await buildRankingData_(env, code);
   const publicCountByUnit = new Map();
+  for(const item of data.ranking)if(item.seedOnly)publicCountByUnit.set(item.round+'::'+item.unit,1);
   if(code==='MOC')for(const rank of data.ranking)if(rank.manualFinalResult)publicCountByUnit.set(rank.round+'::'+safeStr(rank.unit),1);
   officialScoreItemsForOutput_(code, (data.rows || []).filter(item =>
     shouldCountItemInRanking_(code, item) && (code === 'IKRC' || officialReviewCompleted_(code, item))
@@ -9608,6 +9691,7 @@ async function findDebriefPreviewOwner_(env, code, round, unit) {
   const key = debriefTargetKey_(code, round, unit);
   if (!key) return [];
   const rows = (await env.DB.prepare('SELECT * FROM participants WHERE competition_code=?').bind(code).all()).results || [];
+  await setDebriefFormat_(env,code,rows);
   const owners = rows.filter(p => participantDebriefTargets_(p, code).some(t => debriefTargetKey_(code, t.round, t.unit) === key));
   const identities = new Set(owners.map(p => safeStr(p.name) + '::' + normalizePhone(p.phone)));
   // Never join people by their name alone, or infer final numbers from prelims.
@@ -9873,8 +9957,13 @@ async function rateLimit_(env, key, limit, windowSeconds) {
   }
 }
 function maskPhone_(phone) { phone = normalizePhone(phone); return phone.length >= 7 ? phone.slice(0,3) + '-****-' + phone.slice(-4) : phone; }
+async function setDebriefFormat_(env,code,rows,cfg=null){
+  if(code!=='IKRC'||plannedFinalFormat(cfg||await readEvaluationCompetition_(env,code))!=='seed')return;
+  for(const p of rows)p.seedOnly=true;
+}
 async function findDebriefParticipants_(env, code, name, phone) {
   const result = await env.DB.prepare('SELECT * FROM participants WHERE competition_code=? AND phone=? ORDER BY id').bind(code, phone).all();
+  await setDebriefFormat_(env,code,result.results||[]);
   return (result.results || []).filter(p => {
     if (safeStr(p.name) === name) return true;
     if (code !== 'KTCC') return false;
@@ -9884,6 +9973,11 @@ async function findDebriefParticipants_(env, code, name, phone) {
   });
 }
 function participantDebriefTargets_(p, code) {
+  if(code==='IKRC'&&p.seedOnly){
+    const targets=ikrcParticipantBlindTargets_(p).filter(t=>t.round!=='결선');
+    if(ikrcParticipantsForRound_([p],'결선').length)targets.push({round:'결선',unit:ikrcSeedUnit_(p)});
+    return targets;
+  }
   if (code === 'IKRC') return ikrcParticipantBlindTargets_(p);
   return (COMPETITION_ROUNDS[code] || []).map(round => ({
     round,
@@ -9975,6 +10069,7 @@ async function buildPublicDebriefBundle_(env, code, targets) {
   if (!targetKeys.size) return empty;
   const data = await buildRankingData_(env, code);
   const owners = new Map();
+  await setDebriefFormat_(env,code,data.participantRows||[],data.cfg);
   for (const p of data.participantRows || []) for (const t of participantDebriefTargets_(p, code)) {
     const key = debriefTargetKey_(code, t.round, t.unit);
     if (!targetKeys.has(key)) continue;
@@ -10036,6 +10131,7 @@ async function buildIkrcPublicDebriefBundle_(env, blindTargets, rankingData=null
   const matchesTarget = item => targetKeys.has(ikrcDebriefTargetKey_(item && (item.round || item['라운드']), itemNumber_(item), fallbackRound));
   const scores = officialScoreItemsForOutput_('IKRC', (data.rows || []).filter(item => shouldCountItemInRanking_('IKRC', item) && matchesTarget(item)));
   const rankInfos = (data.ranking || []).filter(matchesTarget).map(rank => {
+    if(rank.seedOnly){scores.push(seedPublicResult_(rank));return rank;}
     const key = ikrcDebriefTargetKey_(rank.round, rank.unit, fallbackRound);
     const roundScores = scores.filter(item => ikrcDebriefTargetKey_(item.round || item['라운드'], itemNumber_(item), fallbackRound) === key);
     const averageRows=roundScores.filter(item=>!item.ikrcRankingExcluded&&!isHeadRole_(item['역할']||item.role||item.judgeRole)&&!itemOfficialDq_(item));
@@ -10059,7 +10155,7 @@ async function buildIkrcPublicDebriefBundle_(env, blindTargets, rankingData=null
     headers:data.headers || [],
     rankInfos,
     rankInfo:rankInfos[0] || null,
-    dataBasis:'IKRC 라운드별 블라인드코드 공식 제출 · 화면 표시 평가표 기준 평균',
+    dataBasis:rankInfos.some(item=>item.seedOnly)?'결선 · Seed to Cup 점수':'IKRC 라운드별 블라인드코드 공식 제출 · 화면 표시 평가표 기준 평균',
     targetKeys:Array.from(targetKeys)
   };
 }

@@ -1418,7 +1418,8 @@ function renderResult(res) {
 
   var body = document.getElementById('res-body');
   body.innerHTML = '';
-  if (isIkrcDebrief) {
+  var seedFinal=isIkrcDebrief&&(res.rankInfos||[res.rankInfo]).find(function(rank){return rank&&rank.seedOnly;});
+  if (isIkrcDebrief&&!seedFinal) {
     var scoreUnitNote = document.createElement('aside');
     scoreUnitNote.className = 'ikrc-score-unit-note';
     scoreUnitNote.setAttribute('role', 'note');
@@ -1449,6 +1450,16 @@ function renderResult(res) {
   document.body.classList.toggle('ikrc-debrief-print-mode', isIkrcDebrief);
   document.documentElement.classList.toggle('ikrc-debrief-print-mode', isIkrcDebrief);
   var screenOnlyNote = document.getElementById('screen-only-note'); if (screenOnlyNote) screenOnlyNote.style.display = scores.length ? 'block' : 'none';
+  if(seedFinal){
+    var seedBox=document.createElement('div');seedBox.className='rank-box';
+    seedBox.innerHTML='<div class="cell"><small>결선 순위</small><b>'+(seedFinal.sharedRank?'공동 ':'')+Number(seedFinal.rank)+'위</b></div>'+
+      '<div class="cell"><small>Seed to Cup</small><b>'+Number(seedFinal.totalScore)+'점</b></div>';
+    body.appendChild(seedBox);
+    if(scores.every(function(s){return s.seedOnly;}))return;
+    scores=scores.filter(function(s){return !s.seedOnly;});
+    var otherRanks=res.rankInfos.filter(function(r){return !r.seedOnly;});
+    res=Object.assign({},res,{rankInfos:otherRanks,rankInfo:otherRanks[0],scores:scores});
+  }
   if (scores.length === 0 && String(res.competition||'').toUpperCase()==='MOC' && (res.rankInfos||[]).some(function(r){return r.manualFinalResult;})) {
     var manualRankBox=buildRankBox(res);if(manualRankBox)body.appendChild(manualRankBox);
     var notice=document.createElement('div');notice.className='no-score';notice.textContent='공식 결선 최종 결과입니다.';body.appendChild(notice);return;
@@ -1542,7 +1553,7 @@ function renderResult(res) {
         kcacJudgeNumber = sensoryJudgeNumbers[sensoryKey];
       }
       var card = buildScoreCard(s, res.competition, kcacJudgeNumber);
-      if(isKtcc&&round==='결선'){
+      if(isKtcc&&round==='결선'&&s['결선 방식']!=='점수 순위'){
         var stage=ktccDebriefStage_(s),unit=String(s.unit||s['팀번호']||'');
         var key=stage+'::'+unit;
         if(!ktccMatches[key]){
@@ -1680,9 +1691,9 @@ function buildRankBox(res) {
     var ktccHtml='';
     ranks.forEach(function(r){
       ktccHtml+='<div class="cell"><small>'+escHtml(r.ktccSelectedStage?ktccDebriefStageLabel_(r.ktccSelectedStage)+' 순위':r.round==='결선'?'최종 순위':(r.round||'예선')+' 순위')+'</small><b>'+escHtml(adminPreviewRankLabel_(r.rank))+'</b>'+(r.totalInRound?'<small>전체 '+escHtml(r.totalInRound)+'팀 기준</small>':'')+'</div>';
-      if(r.round!=='결선')ktccHtml+='<div class="cell"><small>공식 점수</small><b>'+escHtml(fmtScore(r.totalScore||0,2))+'</b></div>';
+      if(r.round!=='결선'||r.ktccStage==='점수 순위')ktccHtml+='<div class="cell"><small>공식 점수</small><b>'+escHtml(fmtScore(r.totalScore||0,2))+'</b></div>';
     });
-    if(ranks.length===1&&main.round==='결선')box.classList.add('rank-only');
+    if(ranks.length===1&&main.round==='결선'&&main.ktccStage!=='점수 순위')box.classList.add('rank-only');
     box.innerHTML=ktccHtml;return box;
   }
   if (isKcr || isMob || isMoc || ranks.length > 1) {

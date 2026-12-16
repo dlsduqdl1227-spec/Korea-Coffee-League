@@ -32,7 +32,11 @@ test('mobile assessment steps find unopened sections without clearing fields or 
     assert.equal(score,'4.2');
     await kbc.locator('.evaluation-flow-next').tap();
     assert.equal(await title.textContent(),'에스프레소');
-    await kbc.locator('.evaluation-flow-next').tap();
+    for(let n=1;n<=4;n++){
+      assert.equal(await kbc.locator('#kbc-sensory-rows .score-row:visible').count(),1);
+      assert.equal(await kbc.locator('.evaluation-flow-detail').textContent(),n+'/4');
+      await kbc.locator('.evaluation-flow-next').tap();
+    }
     assert.equal(await title.textContent(),'시그니처');
     await kbc.locator('.evaluation-flow-toggle').tap();
     await kbc.getByRole('button',{name:/코멘트 미확인/}).tap();

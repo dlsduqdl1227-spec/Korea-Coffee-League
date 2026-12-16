@@ -38,7 +38,7 @@ function paperWorkspacePanel_(){
 function paperWorkspaceDay_(){
  var round=document.getElementById('paper-round').value;
  document.getElementById('paper-day-wrap').hidden=!(_paperWorkspace.code==='KBC'&&round==='본선');
- document.getElementById('paper-stage-wrap').hidden=!(_paperWorkspace.code==='KTCC'&&round==='결선');
+ document.getElementById('paper-stage-wrap').hidden=!(_paperWorkspace.code==='KTCC'&&round==='결선'&&_paperWorkspace.finalFormat!=='points');
 }
 function paperDateScope_(){
  var value=document.getElementById('paper-day').value;
@@ -79,6 +79,7 @@ async function openPaperEntry_(cfg){
  panel.querySelector('#paper-setup').hidden=false;panel.querySelector('#paper-editor').hidden=true;panel.querySelector('#paper-roster').textContent='';panel.querySelector('#paper-message').textContent='등록된 심사위원을 확인하는 중…';showPanel('pPaperEntry');
  panel.querySelector('#paper-participant').disabled=true;panel.querySelector('#paper-participant').innerHTML='<option value="">선수 목록을 확인하는 중…</option>';panel.querySelector('#paper-judge-step').disabled=true;panel.querySelector('#paper-round').disabled=true;
  try{var res=await paperRpc_('getPaperEntryRoster',[{competitionCode:cfg.code},{judgeToken:_judge.judgeToken}]);if(ticket!==_paperWorkspace.ticket)return;if(!res.success)throw new Error(res.message);
+  _paperWorkspace.finalFormat=res.finalFormat;
   var rounds=panel.querySelector('#paper-round');rounds.textContent='';res.rounds.forEach(function(round){var option=document.createElement('option');option.value=round;option.textContent=round;rounds.appendChild(option);});rounds.value=res.rounds.indexOf(cfg.currentRound)>=0?cfg.currentRound:res.rounds[0];rounds.disabled=false;
   var date=panel.querySelector('#paper-day'),dates=res.mainDates||[];date.replaceChildren();
   if(dates.length){dates.forEach(function(day){date.add(new Option(day,day));});if(dates.includes(cfg.evaluationDate))date.value=cfg.evaluationDate;}
@@ -96,9 +97,9 @@ async function paperWorkspaceStart_(){
  if(!participant){document.getElementById('paper-message').textContent='선수를 먼저 선택해주세요.';return;}
  if(!ids.length||ids.length>12||!document.getElementById('paper-confirm').checked){document.getElementById('paper-message').textContent='심사위원을 1~12명 선택하고 종이 평가표 확인에 체크해주세요.';return;}
  button.disabled=true;var ticket=_paperWorkspace.ticket,selectionTicket=_paperWorkspace.selectionTicket,actorToken=_judge.judgeToken;
- var selectedRound=document.getElementById('paper-round').value,stage=document.getElementById('paper-stage').value;
+ var selectedRound=document.getElementById('paper-round').value,stage=document.getElementById('paper-stage-wrap').hidden?'':document.getElementById('paper-stage').value;
  try{await paperWorkspaceFlush_();if(ticket!==_paperWorkspace.ticket||selectionTicket!==_paperWorkspace.selectionTicket||_judge.judgeToken!==actorToken)return;var res=await paperRpc_('createPaperEntrySessions',[{competitionCode:_paperWorkspace.code,round:selectedRound,...paperDateScope_(),workflow:'participant-first',participantKey:participant.key,ktccStage:stage,operatorIds:ids,paperConfirmed:true,replaceExisting:true},{judgeToken:actorToken}]);if(ticket!==_paperWorkspace.ticket||selectionTicket!==_paperWorkspace.selectionTicket||_judge.judgeToken!==actorToken)return;if(!res.success)throw new Error(res.message);
-  _paperWorkspace.participant=res.participant;document.getElementById('paper-player-summary').textContent=selectedRound+' · '+res.participant.display+(_paperWorkspace.code==='KTCC'&&selectedRound==='결선'?' · '+stage:'');
+  _paperWorkspace.participant=res.participant;document.getElementById('paper-player-summary').textContent=selectedRound+' · '+res.participant.display+(stage?' · '+stage:'');
   _paperWorkspace.entries=res.entries;_paperWorkspace.frames=[];document.getElementById('paper-frames').textContent='';var tabs=document.getElementById('paper-judge-tabs');tabs.textContent='';res.entries.forEach(function(entry,index){var tab=document.createElement('button');tab.type='button';tab.textContent=entry.name;var role=document.createElement('small');role.textContent=entry.role;tab.appendChild(role);tab.setAttribute('aria-pressed','false');tab.onclick=function(){paperWorkspaceSelect_(index);};tabs.appendChild(tab);});
   document.getElementById('paper-setup').hidden=true;document.getElementById('paper-editor').hidden=false;document.getElementById('paper-message').textContent='';paperWorkspaceSelect_(0);
  }catch(error){document.getElementById('paper-message').textContent=error.message||'입력 화면을 열지 못했습니다.';}finally{button.disabled=false;}

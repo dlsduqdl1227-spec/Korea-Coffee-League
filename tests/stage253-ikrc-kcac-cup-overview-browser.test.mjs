@@ -131,7 +131,16 @@ try {
         assert.equal(await page.locator('#kcac-previous-cup').isVisible(),false);
         assert.equal(await page.locator('#kcac-next-cup').isVisible(),false);
         assert.equal(await page.locator('#kcac-cup-title').textContent(),'패턴평가');
+        const menu=page.locator('#evalKcac .evaluation-flow-toggle');
+        if(await menu.isVisible()){
+          await menu.click();
+          await page.locator('#evalKcac .evaluation-flow-choice').filter({hasText:'코멘트·제출'}).click();
+        }
         assert.equal(await page.locator('#kcac-comment').isVisible(),true,'single pattern comment remains available');
+        if(await menu.isVisible()){
+          await page.locator('#kcac-submit-dock button').click();
+          assert.match(await page.locator('#evalKcac .evaluation-flow-message').textContent(),/아직 열지 않은/);
+        }
         assert.equal((await inspectPage(page)).pageOverflow,false);
       }
       assert.equal(await page.locator('#kcac-cup-nav > .submit-btn-nav').isVisible(),false,'final submission stays in existing submit dock');

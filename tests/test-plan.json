@@ -169,7 +169,8 @@
     "tests/stage351-evaluation-registration.test.mjs",
     "tests/stage352-operator-recovery.test.mjs",
     "tests/stage352-review-presence.test.mjs",
-    "tests/stage354-station-editor-scope.test.mjs"
+    "tests/stage354-station-editor-scope.test.mjs",
+    "tests/stage356-meeting-formats.test.mjs"
   ],
   "browser": [
     "tests/stage201-finals-browser.test.mjs",
@@ -270,7 +271,8 @@
     "tests/stage345-admin-flow-browser.test.mjs",
     "tests/stage351-evaluation-registration-browser.test.mjs",
     "tests/stage352-operator-recovery-browser.test.mjs",
-    "tests/stage352-review-presence-browser.test.mjs"
+    "tests/stage352-review-presence-browser.test.mjs",
+    "tests/stage356-mobile-judging-browser.test.mjs"
   ],
   "critical": [
     "tests/stage113-full-flow.test.mjs",

@@ -2039,7 +2039,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <link rel="stylesheet" href="/assets/operator-accounts.css?v=329">
 <script src="/assets/operator-login.js?v=352"></script>
 <script src="/assets/all-competition-backup.js?v=348"></script>
-<script src="/assets/final-evaluation-workflow.js?v=352"></script>
+<script src="/assets/final-evaluation-workflow.js?v=356"></script>
 <script src="/assets/review-presence.js?v=352"></script>
 <script defer src="/assets/ikrc-score-history.js?v=293"></script>
 <link rel="stylesheet" href="/assets/kcl-ui.css?v=258">
@@ -2059,16 +2059,18 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <link rel="stylesheet" href="/assets/operational-health.css?v=278">
 <link rel="stylesheet" href="/assets/evaluation-attribute-layout.css?v=20261214">
 <link rel="stylesheet" href="/assets/competition-planning.css?v=353">
-<script src="/assets/competition-planning.js?v=354"></script>
+<script src="/assets/competition-planning.js?v=356"></script>
 <script src="/assets/evaluation-navigation.js?v=328"></script>
-<link rel="stylesheet" href="/assets/mobile-score-flow.css?v=335">
-<script src="/assets/mobile-score-flow.js?v=337"></script>
+<link rel="stylesheet" href="/assets/mobile-score-flow.css?v=355">
+<script src="/assets/mobile-score-flow.js?v=355"></script>
+<link rel="stylesheet" href="/assets/cupping-placard.css?v=356">
+<script src="/assets/cupping-placard.js?v=356"></script>
 <script src="/assets/operational-health.js?v=345"></script>
 <link rel="stylesheet" href="/assets/kcl-appearance.css?v=327">
 <link rel="stylesheet" href="/assets/ktcc-finals.css?v=302">
 <script defer src="/assets/ktcc-finals.js?v=312"></script>
 <link rel="stylesheet" href="/assets/paper-entry.css?v=304">
-<script defer src="/assets/paper-entry.js?v=355"></script>
+<script defer src="/assets/paper-entry.js?v=356"></script>
 <link rel="stylesheet" href="/assets/kcl-refinement.css?v=327">
 <link rel="stylesheet" href="/assets/kcl-shell.css?v=331">
 <script defer src="/assets/kcl-page-motion.js?v=331"></script>
@@ -2523,6 +2525,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
     <button class="submit-btn-nav" type="button" onclick="kcacSubmitAll()">전체 제출완료</button>
   </div>
   <div class="eval-content">
+    <section data-eval-step="entry">
     <div class="eval-hero-logo" data-comp-logo="KCAC"></div>
     <p class="review-edit-help" id="kcac-final-entry-guide" hidden>참가자를 선택하면 결선 평가 항목과 제출 버튼이 표시됩니다.</p>
     <div class="section-label">참가자 정보</div>
@@ -2531,8 +2534,9 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
     <div id="kcac-participant-complete" class="participant-complete-badge">✓ 평가완료</div>
     <input type="number" id="kcac-num" placeholder="참가자 번호" inputmode="numeric" oninput="applyParticipantNumberInput_('KCAC','kcac-num','kcac-name')">
     <input type="text" id="kcac-name" placeholder="선수명 (선택)">
+    </section>
     <div id="kcac-evaluation-body" style="display:none">
-    <div id="kcac-milk-pattern-setup" class="kcac-milk-pattern-setup">
+    <div id="kcac-milk-pattern-setup" data-eval-step="entry" class="kcac-milk-pattern-setup">
       <div class="section-label" style="margin-bottom:6px">1번 컵 로제타 선택</div>
       <div class="participant-picker-help" style="display:block;margin-bottom:10px">먼저 제공된 1번 컵이 FAST인지 SLOW인지 선택하세요. 2번 컵은 반대 로제타로 자동 배정되며, 두 평가 데이터는 서로 섞이지 않습니다.</div>
       <div class="kcac-milk-pattern-grid">
@@ -2546,7 +2550,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
     <div id="kcac-jar-evaluation-panel">
     <div class="sub-section"><div class="sub-section-title" id="kcac-cup-title">현재: 일반우유</div></div>
 
-    <div class="kcac-cam-wrap" id="kcac-cam-wrap">
+    <div class="kcac-cam-wrap" id="kcac-cam-wrap" data-eval-step="guide">
       <div class="kcac-cam-empty" id="kcac-cam-empty">
         운영 제공 사진을 자동으로 불러옵니다<br>
         <span style="font-size:11px;color:var(--muted)">사진 저장은 선택 사항 · 원을 드래그해 위치 조정</span>
@@ -2574,7 +2578,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
         </div>
       </div>
     </div>
-    <div class="cam-controls kcac-media-controls">
+    <div class="cam-controls kcac-media-controls" data-eval-step="guide">
       <button class="cam-ctl-btn primary" onclick="triggerKcacMediaInput('capture')">촬영하기</button>
       <button class="cam-ctl-btn" onclick="triggerKcacMediaInput('album-photo')">앨범에서 사진 불러오기</button>
       <input type="file" id="kcac-file-capture" accept="image/*" capture="environment" style="display:none" onchange="onKcacImageInput(this,'capture')">
@@ -2582,21 +2586,21 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
       <button class="cam-ctl-btn save" onclick="saveKcacSnapshot()">가이드 함께 저장</button>
       <button class="cam-ctl-btn" onclick="resetKcacPhoto()">현재 사진 제거</button>
     </div>
-    <div class="kcac-media-help" id="kcac-media-help">사진은 선택 사항입니다. 저장하지 않아도 점수·스마트태그·코멘트를 제출할 수 있습니다.</div>
-    <div class="kcac-saved-wrap" id="kcac-saved-wrap">
+    <div class="kcac-media-help" id="kcac-media-help" data-eval-step="guide">사진은 선택 사항입니다. 저장하지 않아도 점수·스마트태그·코멘트를 제출할 수 있습니다.</div>
+    <div class="kcac-saved-wrap" id="kcac-saved-wrap" data-eval-step="guide">
       <div class="kcac-saved-title" id="kcac-saved-title">저장된 평가용 스냅샷 (0)</div>
       <div class="kcac-saved-list" id="kcac-saved-list"></div>
     </div>
-    <div id="kcac-pre-eval"></div>
-    <div id="kcac-leaf-rule-box" class="time-rule-guide" style="display:none"></div>
-    <div id="kcac-attrs"></div>
-    <div class="kcac-cup-save-actions" id="kcac-cup-save-actions" style="display:none">
+    <div id="kcac-pre-eval" data-eval-step="entry"></div>
+    <div id="kcac-leaf-rule-box" class="time-rule-guide" style="display:none" data-eval-step="attributes"></div>
+    <div id="kcac-attrs" data-eval-step="attributes"></div>
+    <div class="kcac-cup-save-actions" id="kcac-cup-save-actions" data-eval-step="save" style="display:none">
       <button type="button" class="btn" id="kcac-save-next-btn" onclick="saveKcacCurrentCupAndNext_()">현재 컵 임시저장 · 다음 컵</button>
       <div class="kcac-cup-save-status" id="kcac-cup-save-status">점수·잠금·스마트태그·리프 수를 이 컵에 독립 저장합니다.</div>
     </div>
     </div>
 
-    <div id="kcac-overall-comment-panel" style="display:none">
+    <div id="kcac-overall-comment-panel" data-eval-step="finish" style="display:none">
     <div class="divider"></div>
     <div class="section-label">시간초과 감점 (제출 단위 1회 적용)</div>
     <div class="pen-grid">
@@ -3078,6 +3082,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
     <input type="text" id="moc-player-name" placeholder="참가자 표기 (예: 참가자 1)">
     <input type="number" id="moc-player-num" placeholder="참가자 번호" inputmode="numeric" oninput="applyParticipantNumberInput_('MOC','moc-player-num','moc-player-name')">
 
+    <button type="button" class="btn" data-ox-start onclick="KCLPlacard.launch('MOC')">O/X 팻말 시작</button>
     <div class="sub-section"><div class="sub-section-title" id="moc-rule-title">예선: 10잔 중 4잔 감별</div></div>
     <p style="font-size:12px;color:var(--text-3);margin-bottom:12px;line-height:1.6" id="moc-rule-desc">
       Section1과 Section2 각각 5잔 중 지정 국가 2잔씩 총 4잔.<br>각 정답 +1점, 4개 모두 정답 시 가산점 +1점
@@ -3118,6 +3123,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
     </div>
 
     <section data-eval-step="finish">
+    <p data-ox-summary hidden></p>
     <div class="section-label">종료 시간</div>
     <div class="timer-box">
       <div class="timer-help">종료 시간을 직접 입력해주세요. 예: 04분 32.50초, 04:32.50</div>
@@ -3168,6 +3174,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
     <input type="text" id="ktcc-op-team-label" placeholder="담당 테이블 번호 (예: 1번 테이블)" style="margin-bottom:14px" onblur="this.value=ktccFormatTableLabel_(this.value)">
     <input type="text" id="ktcc-team-name" placeholder="팀 표기 (예: 1팀)">
     <input type="number" id="ktcc-team-num" placeholder="팀 번호" inputmode="numeric" oninput="applyParticipantNumberInput_('KTCC','ktcc-team-num','ktcc-team-name')">
+    <button type="button" class="btn" data-ox-start onclick="KCLPlacard.launch('KTCC')">O/X 팻말 시작</button>
     <div id="ktcc-tournament-block" style="display:none;margin-bottom:14px">
       <div class="section-label">결선 토너먼트 기록</div>
       <select id="ktcc-match-stage" style="margin-bottom:8px" onchange="saveCurrentKtccDraft_()">
@@ -3193,7 +3200,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
     </div>
     </section>
 
-    <section data-eval-step="sessions">
+    <section data-eval-step="session1">
     <div class="sub-section"><div class="sub-section-title" id="ktcc-rule-title">KTCC: Section 1·2·3 정답 개수 입력</div></div>
     <p style="font-size:12px;color:var(--text-3);margin-bottom:12px;line-height:1.6" id="ktcc-rule-desc">
       각 Section은 정답 컵 번호를 고르지 않고 맞힌 개수만 선택합니다. 선택값은 0개, 1개, 2개 중 하나입니다.<br>
@@ -3204,10 +3211,14 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
     <input type="text" id="ktcc-s1-theme" readonly placeholder="관리자/팀장 설정에서 등록">
     <div id="ktcc-section1-cups"></div>
 
+    </section>
+    <section data-eval-step="session2">
     <div class="section-label">Section 2 주제</div>
     <input type="text" id="ktcc-s2-theme" readonly placeholder="관리자/팀장 설정에서 등록">
     <div id="ktcc-section2-cups"></div>
 
+    </section>
+    <section data-eval-step="session3">
     <div class="section-label" id="ktcc-s3-label">Section 3 주제</div>
     <input type="text" id="ktcc-s3-theme" readonly placeholder="추후 등록">
     <div id="ktcc-section3-cups"></div>
@@ -3217,6 +3228,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
     </section>
 
     <section data-eval-step="finish">
+    <p data-ox-summary hidden></p>
     <div class="section-label">종료 시간 입력</div>
     <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:10px">
       <input type="number" id="ktcc-end-min" placeholder="00분" min="0" max="99" inputmode="numeric" oninput="onKtccSplitTimeInput_()">
@@ -5330,10 +5342,11 @@ function showEval(id) {
   if(window.KCLMobileScoreFlow)KCLMobileScoreFlow.install(evaluation);
   window.scrollTo(0, 0);
   if(motion)motion.reveal(evaluation,previousView);
+  if (id==='evalMoc'||id==='evalKtcc') kclMaybeRestoreDraftForActiveEval_();
   try {
     setTimeout(function(){
       if (viewGeneration !== _evaluationViewGeneration) return;
-      if (id !== 'evalKcac' && typeof kclMaybeRestoreDraftForActiveEval_ === 'function') kclMaybeRestoreDraftForActiveEval_();
+      if (!['evalKcac','evalMoc','evalKtcc'].includes(id) && typeof kclMaybeRestoreDraftForActiveEval_ === 'function') kclMaybeRestoreDraftForActiveEval_();
       if (typeof kclEnsureDraftBanner_ === 'function') kclEnsureDraftBanner_();
     }, 180);
   } catch(e) {}
@@ -5661,6 +5674,10 @@ function updateSelectReviewButton_() {
     var canManageSeed = isIkrcFinal && (isAdminRole() || isTeamLeaderForCode_('IKRC') || isStaffRoleForCode_('IKRC'));
     seedVoteBtn.textContent = 'Seed to Cup 운영 / 결과';
     seedVoteBtn.style.display = canManageSeed ? 'block' : 'none';
+    if(isIkrcFinal&&_selComp.finalFormat==='seed'){
+      [evalBtn,calStationBtn,calBtn,reviewBtn].forEach(function(btn){if(btn)btn.style.display='none';});
+      if(!canManageSeed&&selectedIdentity)selectedIdentity.append(' · 결선은 운영진이 Seed to Cup 결과를 입력합니다.');
+    }
   }
 }
 var _evalDisqualificationState = {};
@@ -6324,6 +6341,11 @@ function saveIkrcBlindAssignments_() {
   }).withFailureHandler(function(err){ hideOverlay(); toast('블라인드 배정 저장 실패: ' + ((err && err.message) || err || ''), true); })
     .saveIkrcBlindAssignments({currentRound:data.currentRound, assignments:assignments}, adminActorPayload_());
 }
+function isSeedOnlyFinal_(cfg){return isIkrcFinalConfig_(cfg)&&cfg.finalFormat==='seed';}
+function showSeedActions_(div,c){
+  if(!isSeedOnlyFinal_(c))return;
+  div.querySelectorAll('.ops-evaluation-actions [data-act]:not([data-act="ikrc-seed"]):not([data-act="judge-qr"])').forEach(function(btn){btn.style.display='none';});
+}
 function isIkrcFinalConfig_(cfg) {
   return !!cfg &&
     String(cfg.code || '').toUpperCase() === 'IKRC' &&
@@ -6442,13 +6464,13 @@ function adminRenderRunCards_(savedCode) {
         workflowAfter + extra +
         '<button data-act="judge-qr">심사 웹 QR</button>' +
       '</div>' +
-      stationWorkspaceHtml_(c,'admin-station')+
+      (isSeedOnlyFinal_(c)?'':stationWorkspaceHtml_(c,'admin-station'))+
       '<h3>결과 확인</h3><div class="admin-comp-actions ops-results">' +
         '<button data-act="rank">실시간 순위</button>' +
         '<a data-act="debrief-preview" href="'+escHtml(KCLAdminFlow.routes(code).debrief)+'">디브리핑 미리보기</a>' +
       '</div>' + debriefPublicationCardHtml_(c,'admin-debrief');
     bindDebriefPublicationCard_(div,c,'admin-debrief');
-    bindStationWorkspace_(div,c,'admin-station');
+    if(isSeedOnlyFinal_(c))showSeedActions_(div,c);else bindStationWorkspace_(div,c,'admin-station');
     var evaluateButton = div.querySelector('[data-act="eval"]');
     if (isKcacFinalConfig_(c)) evaluateButton.textContent = '결선 평가표';
     if (ikrcPreview) evaluateButton.textContent = '결선 평가표 미리보기';
@@ -6718,12 +6740,12 @@ function loadTeamPanel(keepSetupDrafts) {
               (cardCode === 'IKRC' ? '' : '<button data-act="review">' + (c.currentRound !== '예선' ? '평가 관리 · 반려' : '평가 검수/수정') + '</button>') +
               kcrCalibrationButtons + teamLeadHeadButtons + blindButton + seedButton + stationManageButton +
               '<button data-act="judge-qr">심사 웹 QR</button>' +
-            '</div>'+stationWorkspaceHtml_(c,'team-station')+
+            '</div>'+(isSeedOnlyFinal_(c)?'':stationWorkspaceHtml_(c,'team-station'))+
             '<h3>결과 확인</h3><div class="admin-comp-actions ops-results">'+
               '<button data-act="rank">실시간 순위</button><button data-act="score-backup">점수·검수 백업</button>'+
             '</div>'+debriefPublicationCardHtml_(c,'team-debrief')+'</section>';
           bindDebriefPublicationCard_(div,c,'team-debrief');
-          bindStationWorkspace_(div,c,'team-station');
+          if(isSeedOnlyFinal_(c))showSeedActions_(div,c);else bindStationWorkspace_(div,c,'team-station');
           var draft=drafts&&drafts.get(cardCode);
           if(draft&&draft.settings)div.querySelector('.kcl-team-settings')?.replaceWith(draft.settings);
           var saveBtn = div.querySelector('[data-act="save-cfg"]');
@@ -6919,6 +6941,7 @@ function updateCompetitionAnnouncement_(notice,code){
 function goEval() {
   if (!_selComp) { toast('대회를 선택해주세요', true); return; }
   var code = _selComp.code;
+  if(code==='IKRC'&&isSeedOnlyFinal_(_selComp))return openIkrcSeedToCup_(_selComp);
   if (!assertCanEvaluate(code)) return;
   var normalizedCode = String(code || '').toUpperCase();
   var mobHeadEntry = normalizedCode === 'MOB' && isHeadRoleForCode_('MOB') && !isTeamLeaderForCode_('MOB') && !isAdminRole();
@@ -10689,6 +10712,12 @@ function syncMocKtccReviewTotal_() {
   setReviewDerivedTotalDisplay_(totalIdx, total, {hiddenId:'review-derived-total-input', digits:1, dq:isDq, blankOnDq:code === 'MOC' || code === 'KTCC'});
 }
 function appendReviewMocKtccFields(wrap, scoreItems, resultReadonlyItems, resultTextItems, ynItems, commentItems) {
+  var marks=(_reviewState.current||{})['제출 당시 O/X'];
+  if(marks){
+    var original=document.createElement('p');
+    original.textContent='제출 당시 O/X · '+String(marks).split('').join(' ');
+    wrap.appendChild(original);
+  }
   var note = document.createElement('div');
   note.className = 'review-moc-ktcc-note';
   note.textContent = '평가 당시 입력한 정답수·가산점·종료시간만 불러왔습니다. 필요한 값만 수정한 뒤 저장하세요.';
@@ -10721,7 +10750,7 @@ function appendReviewMocKtccFields(wrap, scoreItems, resultReadonlyItems, result
   }
   if (commentItems && commentItems.length) {
     appendReviewGroupTitle(wrap, '기타 입력값 / 사유');
-    commentItems.sort(function(a,b){ return a.idx-b.idx; }).forEach(function(o){ if(_reviewState.code==='KTCC'&&o.h==='상대팀')ktccOpponentReviewField_(wrap,o);else appendReviewSimpleField(wrap, reviewFormatAttributeName(o.h), o.idx, o.val, o.editable); });
+    commentItems.sort(function(a,b){ return a.idx-b.idx; }).forEach(function(o){ if(_reviewState.current?.['결선 방식']==='점수 순위'&&/상대팀|매치번호|토너먼트 단계|진출판정/.test(o.h))return;if(_reviewState.code==='KTCC'&&o.h==='상대팀')ktccOpponentReviewField_(wrap,o);else appendReviewSimpleField(wrap, reviewFormatAttributeName(o.h), o.idx, o.val, o.editable); });
   }
   syncMocKtccReviewTotal_();
 }
@@ -11523,7 +11552,7 @@ function goRankingByCode(code, name, round, ktccStage) {
   var rankingLabel = rankingCode === 'KCR' ? '전체 순위' : '순위';
   // IKRC live results must never fall back to a cached head-inclusive snapshot.
   var cachedRanking = rankingCode === 'IKRC' ? null : rankingScopedResponse_(_rankingCacheByCode[rankingCacheKey], rankingCode, selectedRound,ktccStage);
-  if(typeof ktccRenderRankingStages_==='function')ktccRenderRankingStages_(rankingCode,selectedRound,ktccStage,cachedRanking&&cachedRanking.ktccStageCounts);
+  if(typeof ktccRenderRankingStages_==='function')ktccRenderRankingStages_(rankingCode,_selComp?.finalFormat==='points'?'':selectedRound,ktccStage,cachedRanking&&cachedRanking.ktccStageCounts);
   _ranking = cachedRanking;
   var reportActions = document.getElementById('ranking-report-actions');
   if (reportActions) reportActions.hidden = !canPrintRanking(code);
@@ -11624,7 +11653,7 @@ function renderRanking(res) {
   renderKbcFinalistEntry_(res);
   var list = (res.ranking || []).filter(function(item){ return !res.selectedRound || item.round === res.selectedRound; });
   var rankingCode = String(res.compCode || '').toUpperCase();
-  if(typeof ktccRenderRankingStages_==='function')ktccRenderRankingStages_(rankingCode,res.selectedRound,res.selectedKtccStage,res.ktccStageCounts);
+  if(typeof ktccRenderRankingStages_==='function')ktccRenderRankingStages_(rankingCode,res.finalFormat==='points'?'':res.selectedRound,res.selectedKtccStage,res.ktccStageCounts);
   document.getElementById('rank-summary-sub').textContent =
     (res.selectedRound ? res.selectedRound + ' · ' : '')+(res.selectedKtccStage?res.selectedKtccStage+' · ':rankingCode==='KTCC'&&res.selectedRound==='결선'?'진출 단계별 최종 순위 · ':'') + '총 ' + list.length + '개 항목' + (rankingCode === 'KCR' ? ' · 전체 순위 표시' : '') + ' · 단위: ' + (res.unitLabel || '-') + (res.tieBreakRule ? ' · 동점 기준: ' + res.tieBreakRule : '');
 
@@ -11669,7 +11698,7 @@ function renderRanking(res) {
       else if (!item.disqualified && item.rank === 3) rankClass = ' bronze';
 
       var isKtccRank = rankingCode === 'KTCC';
-      var isIkrcRank = rankingCode === 'IKRC';
+      var isIkrcRank = rankingCode === 'IKRC'&&!item.seedOnly;
       var tieText = item.tieBreakSummary && !item.disqualified ? '<br>동점항목: ' + escHtml(item.tieBreakSummary) : '';
       var dqText = item.disqualified ? '<br><span class="rank-dq">실격' + (item.disqualificationReason ? ' · ' + escHtml(item.disqualificationReason) : '') + '</span>' : '';
       var rankLabel = item.disqualified ? '실격' : item.rank;
@@ -11690,7 +11719,7 @@ function renderRanking(res) {
       var ikrcMeta = isIkrcRank
         ? ((item.finalized ? '최종확정' : '진행중') + ' · 반영 센서리 ' + Number(item.confirmedJudgeCount || 0) + (Number(item.expectedJudgeCount) > Number(item.confirmedJudgeCount) ? '/' + Number(item.expectedJudgeCount) : '') + '명 · 헤드 제외 · ')
         : '';
-      var reviewProgressMeta = item.manualFinalResult ? '주최측 수기 최종 결과' : isIkrcRank?'공식 제출 반영':('공식 제출 ' + item.totalCount + '건 반영');
+      var reviewProgressMeta = item.seedOnly?(item.sharedRank?'공동 순위':'단독 순위'):item.manualFinalResult ? '주최측 수기 최종 결과' : isIkrcRank?'공식 제출 반영':('공식 제출 ' + item.totalCount + '건 반영');
 
       row.innerHTML =
         '<div class="rank-num' + rankClass + '">' + escHtml(String(rankLabel)) + '</div>' +
@@ -12137,6 +12166,11 @@ function renderRankingDetail(res) {
   var detailUnitSubText = (res.unitLabel || '식별자') + ' ' + (res.unitDisplay || res.unit || '-') + (res.playerNameSummary ? ' · ' + res.playerNameSummary : '');
   document.getElementById('ranking-detail-sub').textContent = detailUnitSubText + ' · ' + (res.round || '-')+(res.selectedKtccStage?' · '+res.selectedKtccStage:'') + rankText;
   var body = document.getElementById('ranking-detail-body');
+  if (rankInfo.seedOnly) {
+    document.getElementById('ranking-detail-sub').textContent=res.playerNameSummary+' · 결선'+rankText;
+    body.innerHTML='<div class="detail-summary"><div class="detail-title">Seed to Cup · '+Number(rankInfo.totalScore)+'점</div><div class="detail-sub">'+(rankInfo.sharedRank?'공동 ':'')+Number(rankInfo.rank)+'위</div></div>';
+    return;
+  }
   if (rankInfo.manualFinalResult) {
     var enteredScore=rankInfo.rankingScore==null?'미입력':fmtScore(rankInfo.rankingScore,2),enteredTime=rankInfo.endTimeDisplay||'미입력';
     body.innerHTML='<div class="detail-summary"><div class="detail-title">결선 최종 순위: '+escHtml(String(rankInfo.rank))+'위 · 수기 확정</div><div class="detail-sub">점수: '+escHtml(enteredScore)+' · 경기시간: '+escHtml(enteredTime)+'</div></div>';
@@ -14030,6 +14064,7 @@ function openKcacOverallComment_() {
   refreshKcacCommentReference_();
   renderKcacCupNav();
   updateKcacFinal();
+  window.KCLMobileScoreFlow?.revealInput(ta);
 }
 
 function loadKcacJar(idx) {
@@ -17781,8 +17816,13 @@ function renderIkrcSeedConsole_() {
   var manual = document.getElementById('ikrc-seed-manual-tools');
   if (tools) tools.style.display = manager ? 'block' : 'none';
   if (manual) manual.style.display = manager ? 'block' : 'none';
-  if (help) help.textContent = '결선 진출자 '+_ikrcSeedFinalists.length+'명 · 이름과 소속으로 선수를 선택하세요. 최종점수는 센서리 평균 + Seed to Cup(+3·+2·+1·+0)이며 헤드 점수는 비교용입니다.';
-  if(typeof IkrcFinalTimetable!=='undefined')IkrcFinalTimetable.renderConsole(res);
+  if (help) help.textContent = res.seedOnly?'결선 진출자 '+_ikrcSeedFinalists.length+'명 · Seed to Cup 점수만 반영합니다.':'결선 진출자 '+_ikrcSeedFinalists.length+'명 · 이름과 소속으로 선수를 선택하세요. 최종점수는 센서리 평균 + Seed to Cup(+3·+2·+1·+0)이며 헤드 점수는 비교용입니다.';
+  if(manual){
+    manual.querySelector('.review-edit-help').textContent=res.seedOnly?'이름과 소속을 확인해 0~3점을 입력하세요. 같은 점수는 공동 순위입니다.':'선수별 결과를 선택해 저장하세요. 최종점수 = 로스팅평가 평균 + Seed to Cup 점수입니다.';
+    manual.querySelector('#ikrc-seed-selected + .section-label').textContent=res.seedOnly?'Seed to Cup 점수':'Seed to Cup 가산점';
+  }
+  if(res.seedOnly)document.getElementById('ikrc-final-timetable')?.remove();
+  else if(typeof IkrcFinalTimetable!=='undefined')IkrcFinalTimetable.renderConsole(res);
   if (manager) renderIkrcSeedMatchSelects_();
   renderIkrcSeedMatchList_();
 }
@@ -17870,8 +17910,8 @@ function renderIkrcSeedToCupFinalists_() {
     return '<button type="button" class="review-item" style="width:100%;text-align:left;min-height:64px;color:inherit" onclick="selectIkrcSeedFinalist_(' + idx + ')">' +
       '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px">' +
       '<div><div class="review-info-name">' + escHtml(ikrcSeedFinalistLabel_(item)) + '</div>' +
-      '<div class="review-info-sub">평가 제출 ' + Number(item.sensoryRowCount || 0) + '건' + escHtml(memo) + '</div>'+ (item.seedSchedule&&item.seedSchedule.date&&typeof IkrcFinalTimetable!=='undefined'?'<div class="review-info-sub">'+escHtml(IkrcFinalTimetable.summary(item.seedSchedule,'Seed to Cup'))+'</div>':'')+'</div>' +
-      '<span class="review-status-btn status-' + (item.seedSaved ? '검수완료' : '미검수') + '">' + (item.seedSaved ? '+'+Number(item.seedBonus || 0)+'점' : '미입력') + '</span>' +
+      '<div class="review-info-sub">' + (_ikrcSeedConsole.seedOnly?'Seed to Cup':'평가 제출 '+Number(item.sensoryRowCount || 0)+'건') + escHtml(memo) + '</div>'+ (item.seedSchedule&&item.seedSchedule.date&&typeof IkrcFinalTimetable!=='undefined'?'<div class="review-info-sub">'+escHtml(IkrcFinalTimetable.summary(item.seedSchedule,'Seed to Cup'))+'</div>':'')+'</div>' +
+      '<span class="review-status-btn status-' + (item.seedSaved ? '검수완료' : '미검수') + '">' + (item.seedSaved ? (_ikrcSeedConsole.seedOnly?'':'+')+Number(item.seedBonus || 0)+'점' : '미입력') + '</span>' +
       '</div></button>';
   }).join('');
 }
@@ -17896,7 +17936,7 @@ function renderIkrcSeedBonusButtons_() {
   var wrap = document.getElementById('ikrc-seed-bonus-buttons');
   if (!wrap) return;
   wrap.innerHTML = [0,1,2,3].map(function(score){
-    var label = score + '표 / +' + score + '점';
+    var label = _ikrcSeedConsole.seedOnly?score+'점':score + '표 / +' + score + '점';
     return '<button class="intensity-btn' + (_ikrcSeedSelectedBonus === score ? ' selected' : '') + '" onclick="setIkrcSeedBonus_(' + score + ')"><div>' + label + '</div></button>';
   }).join('');
 }
@@ -17911,7 +17951,7 @@ function saveIkrcSeedToCupResult_() {
   var item = _ikrcSeedFinalists[_ikrcSeedSelectedIndex];
   if (!item) { toast('결선 참가자를 선택해주세요.', true); return; }
   var memo = val_('ikrc-seed-memo').trim();
-  if (!confirm(ikrcSeedFinalistLabel_(item) + '의 Seed to Cup 결과를 +' + _ikrcSeedSelectedBonus + '점으로 저장할까요?')) return;
+  if (!confirm(ikrcSeedFinalistLabel_(item) + '의 Seed to Cup 결과를 ' + (_ikrcSeedConsole.seedOnly?'':'+') + _ikrcSeedSelectedBonus + '점으로 저장할까요?')) return;
   _ikrcSeedBusy=true;
   showOverlay();
   google.script.run
@@ -17936,6 +17976,7 @@ function saveIkrcSeedToCupResult_() {
 var _ikrcFinalEntryRequest = 0;
 var _ikrcPreviewOnly = false;
 function startIkrc() {
+  if(isSeedOnlyFinal_(_selComp))return openIkrcSeedToCup_(_selComp);
   var request = ++_ikrcFinalEntryRequest;
   var competition = _selComp;
   _ikrcPreviewOnly = false;
@@ -19505,7 +19546,7 @@ function saveCurrentMocDraft_() {
   } catch (e) {}
 }
 function switchMocTarget_(idx) {
-  if (idx === _moc.targetIdx) return;
+  if (idx === _moc.targetIdx || _moc.submitting) return;
   saveCurrentMocDraft_();
   _moc.targetIdx = idx;
   startMoc();
@@ -19615,6 +19656,7 @@ function startMoc() {
   writeTimerToUi_('MOC', true);
   updateMocTimeStatus_();
   showEval('evalMoc');
+  KCLPlacard.refresh('MOC');
   renderEvaluationDisqualification_('MOC', 'evalMoc', '#moc-submit-btn');
 }
 
@@ -19667,8 +19709,8 @@ function setMocCountryBonus(sectionNo, ok, force) {
 }
 
 function updateMocScore() {
-  var s1Correct = _moc.s1Cups.filter(function(c){ return c.isAnswer === 'O'; }).length;
-  var s2Correct = _moc.s2Cups.filter(function(c){ return c.isAnswer === 'O'; }).length;
+  var s1Correct = KCLPlacard.mocCorrect(1);
+  var s2Correct = KCLPlacard.mocCorrect(2);
   var totalCorrect = s1Correct + s2Correct;
   var allCorrectBonus = (totalCorrect === 4) ? 1 : 0;
   var countryBonus = (_moc.round !== 'qual') ? ((_moc.s1CountryOK ? 1 : 0) + (_moc.s2CountryOK ? 1 : 0)) : 0;
@@ -19684,6 +19726,7 @@ function updateMocScore() {
 }
 
 function mocRequestSign() {
+  if(!KCLPlacard.check('MOC'))return;
   var name = document.getElementById('moc-player-name').value.trim();
   var num  = document.getElementById('moc-player-num').value.trim();
   if (_moc.submitting) { toast('제출 처리 중입니다.', true); return; }
@@ -19703,7 +19746,9 @@ function mocRequestSign() {
 }
 
 function submitMocFinal(sigBase64) {
+  if(!KCLPlacard.check('MOC')||isCurrentMocLocked_())return;
   if (_moc.submitting) { toast('제출 처리 중입니다.', true); return; }
+  var mocSubmitted=currentMocTarget_();
   _moc.submitting = true;
   var submitBtn = document.getElementById('moc-submit-btn');
   if (submitBtn) submitBtn.disabled = true;
@@ -19716,8 +19761,8 @@ function submitMocFinal(sigBase64) {
   }
   var endTime = freezeTimerBeforeSubmit_('MOC') || document.getElementById('moc-end-time').value.trim();
 
-  var s1Correct = _moc.s1Cups.filter(function(c){ return c.isAnswer === 'O'; }).length;
-  var s2Correct = _moc.s2Cups.filter(function(c){ return c.isAnswer === 'O'; }).length;
+  var s1Correct = KCLPlacard.mocCorrect(1);
+  var s2Correct = KCLPlacard.mocCorrect(2);
   var totalCorrect = s1Correct + s2Correct;
   var allCorrectBonus = (totalCorrect === 4) ? 1 : 0;
   var countryBonus = (_moc.round !== 'qual') ? ((_moc.s1CountryOK ? 1 : 0) + (_moc.s2CountryOK ? 1 : 0)) : 0;
@@ -19735,7 +19780,11 @@ function submitMocFinal(sigBase64) {
       hideOverlay();
       if (res && res.success) {
         toast('제출 완료');
-        setTimeout(function(){ moveMocAfterSubmit_(); _moc.submitting = false; }, 800);
+        _moc.submitting=false;
+        if(currentMocTarget_()!==mocSubmitted||!document.getElementById('evalMoc').classList.contains('active'))return;
+        mocSubmitted.done=true;
+        setMocFormLocked_(true);KCLPlacard.refresh('MOC');kclSaveActiveEvalDraftNow_(true);
+        setTimeout(function(){if(currentMocTarget_()===mocSubmitted&&document.getElementById('evalMoc').classList.contains('active'))moveMocAfterSubmit_();},800);
       } else {
         _moc.submitting = false;
         if (submitBtn && !isCurrentMocLocked_()) submitBtn.disabled = false;
@@ -19763,6 +19812,7 @@ function submitMocFinal(sigBase64) {
         disqualified: mocDqInfo.disqualified ? 'Y' : 'N',
         disqualificationReason: mocDqInfo.reason,
         extraFields: {
+          ...KCLPlacard.fields('MOC'),
           'Section1 지정국가': document.getElementById('moc-s1-country').value.trim(),
           'Section2 지정국가': document.getElementById('moc-s2-country').value.trim(),
           'Section1 농장': document.getElementById('moc-s1-farm').value.trim(),
@@ -19822,6 +19872,8 @@ function ktccToggleSectionInvalid_(section) {
   renderKtccCups(section);
   updateKtccScore();
   saveCurrentKtccDraft_();
+  KCLPlacard.refresh('KTCC');
+  kclScheduleEvalDraftSave_();
 }
 function ktccSectionArray_(section) {
   return section === 'section1' ? _ktcc.s1Cups : section === 'section2' ? _ktcc.s2Cups : _ktcc.s3Cups;
@@ -19958,7 +20010,7 @@ function saveCurrentKtccDraft_(){
   if(!t||t.done)return;
   try{ t.snapshot=captureKtccState_(); t.scoreText=(t.snapshot&&t.snapshot.scoreText)||t.scoreText||'작성중'; }catch(e){}
 }
-function switchKtccTarget_(idx){ if(idx===_ktcc.targetIdx)return; saveCurrentKtccDraft_(); _ktcc.targetIdx=idx; startKtcc(); }
+function switchKtccTarget_(idx){ if(idx===_ktcc.targetIdx||_ktcc.submitting)return; saveCurrentKtccDraft_(); _ktcc.targetIdx=idx; startKtcc(); }
 function renderKtccTargetNav(){
   var nav=document.getElementById('ktcc-target-nav'); if(!nav)return;
   nav.innerHTML='';
@@ -20053,7 +20105,7 @@ function startKtcc() {
     'KTCC ' + (_ktcc.round === 'qual' ? '예선' : '결선') +
     ': Section 1·2·3 = ' + cupCounts.section1 + '잔 / ' + cupCounts.section2 + '잔 / ' + cupCounts.section3 + '잔';
   document.getElementById('ktcc-rule-desc').innerHTML =
-    '각 Section은 정답 컵 번호가 아니라 맞힌 개수만 선택합니다. 0개, 1개, 2개 중 하나를 선택하세요.<br>Section3은 정답 2개일 때만 가산 +2점이 자동 반영됩니다.';
+    '제출한 두 답을 순서대로 O/X 판정하거나, 세션별 정답 수를 선택하세요.<br>세션 3에서 두 답을 모두 맞히면 2점이 추가됩니다.';
   document.getElementById('ktcc-s3-label').textContent = 'Section 3 주제';
 
   renderKtccCups('section1');
@@ -20066,11 +20118,11 @@ function startKtcc() {
   document.getElementById('ktcc-team-num').value = t.num || '';
   document.getElementById('ktcc-team-num').style.display=_ktcc.round==='final'?'none':'';
   var tournamentBlock = document.getElementById('ktcc-tournament-block');
-  if (tournamentBlock) tournamentBlock.style.display = _ktcc.round === 'final' ? 'block' : 'none';
+  if (tournamentBlock) tournamentBlock.style.display = _ktcc.round === 'final' && _selComp.finalFormat!=='points' ? 'block' : 'none';
   setVal_('ktcc-match-stage', snap ? (snap.matchStage || '') : '');
   setVal_('ktcc-match-no', snap ? (snap.matchNo || '') : '');
   ktccSetOpponent_(document.getElementById('ktcc-opponent-team'),snap?(snap.opponentTeam||''):'',snap?(snap.opponentParticipantId||''):'',t.num);
-  if(_ktcc.round==='final')ktccLoadFinalTeams_();
+  if(_ktcc.round==='final'&&_selComp.finalFormat!=='points')ktccLoadFinalTeams_();
   setVal_('ktcc-advance-result', snap ? (snap.advanceResult || '') : '');
   document.getElementById('ktcc-s1-theme').value = snap ? (snap.s1Theme||themes.section1||'') : (themes.section1 || '동일 컵 제출');
   document.getElementById('ktcc-s2-theme').value = snap ? (snap.s2Theme||themes.section2||'') : (themes.section2 || '동일 컵 제출');
@@ -20083,6 +20135,7 @@ function startKtcc() {
   updateKtccScore();
   setKtccFormLocked_(!!t.done);
   showEval('evalKtcc');
+  KCLPlacard.refresh('KTCC');
   renderEvaluationDisqualification_('KTCC', 'evalKtcc', '#ktcc-submit-btn');
 }
 
@@ -20171,13 +20224,14 @@ function updateKtccScore() {
 }
 
 function ktccRequestSign() {
+  if(!KCLPlacard.check('KTCC'))return;
   var team = document.getElementById('ktcc-team-name').value.trim();
   var num  = document.getElementById('ktcc-team-num').value.trim();
   if (isCurrentKtccLocked_()) { toast('이미 제출 완료된 팀입니다.', true); return; }
   if (!team) { toast('팀명을 입력해주세요', true); return; }
   if (!num)  { toast('팀 번호를 입력해주세요', true); return; }
   var endTime = getKtccEndTimeValue_();
-  if (!endTime || parseKtccTimeSeconds_(endTime) == null) {
+  if (!endTime || !(parseKtccTimeSeconds_(endTime)>0)) {
     toast('KTCC 종료 시간을 입력해주세요', true);
     var minEl = document.getElementById('ktcc-end-min');
     if (minEl) minEl.focus();
@@ -20201,10 +20255,11 @@ function ktccRequestSign() {
 }
 
 function submitKtccFinal(sigBase64) {
+  if(!KCLPlacard.check('KTCC')||isCurrentKtccLocked_()||_ktcc.submitting)return;
   var team = document.getElementById('ktcc-team-name').value.trim();
   var num  = document.getElementById('ktcc-team-num').value.trim();
   var endTime = getKtccEndTimeValue_();
-  if (!endTime || parseKtccTimeSeconds_(endTime) == null) { toast('KTCC 종료 시간을 입력해주세요', true); return; }
+  if (!endTime || !(parseKtccTimeSeconds_(endTime)>0)) { toast('KTCC 종료 시간을 입력해주세요', true); return; }
   document.getElementById('ktcc-end-time').value = endTime;
   var autoDisq = isKtccTimeOverLimit_(endTime);
   setKtccDisqualified(autoDisq, true);
@@ -20227,6 +20282,7 @@ function submitKtccFinal(sigBase64) {
   var opponentTeam = ktccOpponentName_(document.getElementById('ktcc-opponent-team'));
   var opponentParticipantId = ktccOpponentId_(document.getElementById('ktcc-opponent-team'));
   var advanceResult = ktccCanDecide_()?val_('ktcc-advance-result').trim():'';
+  if(_selComp.finalFormat==='points')matchStage=matchNo=opponentTeam=opponentParticipantId=advanceResult='';
 
   var rowData = [
     num, team,
@@ -20237,6 +20293,7 @@ function submitKtccFinal(sigBase64) {
   ];
   var submittedTarget=currentKtccTarget_(),submittedTargets=_ktcc.targets,submittedToken=_judge.judgeToken,submittedRound=_selComp.currentRound;
   var submittedSnapshot=captureKtccState_();
+  _ktcc.submitting=true;
 
   showOverlay();
   google.script.run
@@ -20248,11 +20305,12 @@ function submitKtccFinal(sigBase64) {
         submittedTarget.scoreText=submittedSnapshot.scoreText||'완료';
         toast('제출 완료');
         function stillOnSubmittedTeam(){return _judge.judgeToken===submittedToken&&_ktcc.targets===submittedTargets&&currentKtccTarget_()===submittedTarget&&_selComp.code==='KTCC'&&_selComp.currentRound===submittedRound&&document.getElementById('evalKtcc').classList.contains('active');}
-        if(stillOnSubmittedTeam()){renderKtccTargetNav();setKtccFormLocked_(true);}
+        _ktcc.submitting=false;
+        if(stillOnSubmittedTeam()){renderKtccTargetNav();setKtccFormLocked_(true);KCLPlacard.refresh('KTCC');kclSaveActiveEvalDraftNow_(true);}
         setTimeout(function(){if(stillOnSubmittedTeam())moveKtccAfterSubmit_();},800);
-      } else { toast(res.message, true); }
+      } else { _ktcc.submitting=false;toast(res.message, true); }
     })
-    .withFailureHandler(function(){ hideOverlay(); toast('오류 발생', true); })
+    .withFailureHandler(function(){ _ktcc.submitting=false;hideOverlay(); toast('오류 발생', true); })
     .submitWithSignature({
       competitionCode: 'KTCC',
       judgeName: _judge.name,
@@ -20268,6 +20326,8 @@ function submitKtccFinal(sigBase64) {
         disqualified: ktccDqInfo.disqualified ? 'Y' : 'N',
         disqualificationReason: ktccDqInfo.reason,
         extraFields: {
+          ...KCLPlacard.fields('KTCC'),
+          ...(_ktcc.round==='final'&&_selComp.finalFormat==='points'?{'결선 방식':'점수 순위'}:{}),
           '토너먼트 단계': matchStage,
           '매치번호': matchNo,
           '상대팀': opponentTeam,
@@ -20531,6 +20591,8 @@ function kclDraftContextKey_(code) {
   if (code === 'IKRC' && typeof _ikrcStation !== 'undefined' && _ikrcStation) station = _ikrcStation.id || _ikrcStation.prefix || '';
   if (code === 'KBC') station = (kbcEvaluationDate_()?'date'+kbcEvaluationDate_():'day'+_kbcDraftDay)+'_player'+(_kbcDraftUnit||'unselected');
   if (code === 'KBC' && _selComp && _selComp.currentRound === '결선' && _kbcDraftParticipantId) station += '_entrant'+_kbcDraftParticipantId;
+  if (code==='KTCC'&&_selComp.currentRound==='결선'&&_selComp.finalFormat==='points')station='points';
+  if(code==='MOC'||code==='KTCC')station+='targets'+((code==='MOC'?_moc:_ktcc).targets||[]).map(function(t){return t.num;}).join('-');
   // 결선 패턴/센서리는 서로 다른 평가표입니다. 같은 헤드가 화면을 바꿔도 임시저장을 섞지 않습니다.
   if (code === 'KCAC' && typeof _kcac !== 'undefined' && _kcac && _kcac.jars && _kcac.jars[0] && _kcac.jars[0].type !== 'qual') station = _kcac.jars[0].type + (_kcac.finalArea ? '_' + _kcac.finalArea : '');
   return [type, scope, station].filter(Boolean).join('_') || 'competition';
@@ -20609,6 +20671,11 @@ function kclSaveActiveEvalDraftNow_(silent) {
       draft.form['kbc-main-day']={value:_kbcDraftDay};
       draft.state.kbcParticipantId=_kbcDraftParticipantId;
       localStorage.setItem(kbcLastDraftUnitKey_(_kbcDraftDay),_kbcDraftUnit);
+    }
+    if(code==='MOC'||code==='KTCC'){
+      var list=draft.state[code.toLowerCase()].targets;
+      if(list&&list.length&&list.every(function(t){return t.done;})){kclClearActiveEvalDraftAfterSubmit({competitionCode:code});return;}
+      _kclDraftPrompted[key]=true;
     }
     localStorage.setItem(key, JSON.stringify(draft));
     if (!silent) kclDraftStatus_('자동 임시저장 완료');
@@ -20759,13 +20826,13 @@ function kclRestoreDraftForCode_(code, draft) {
       if (typeof calcIkrcTotal === 'function') calcIkrcTotal();
     }
     if (code === 'MOC' && draft.state.moc) {
-      _moc = draft.state.moc;
+      _moc = draft.state.moc; _moc.submitting=false;
       if (typeof startMoc === 'function') startMoc();
       kclApplyFormValues_(draft.form);
       if (typeof updateMocScore === 'function') updateMocScore();
     }
     if (code === 'KTCC' && draft.state.ktcc) {
-      _ktcc = draft.state.ktcc;
+      _ktcc = draft.state.ktcc; _ktcc.submitting=false;
       if (typeof startKtcc === 'function') startKtcc();
       kclApplyFormValues_(draft.form);
       if (typeof updateKtccScore === 'function') updateKtccScore();

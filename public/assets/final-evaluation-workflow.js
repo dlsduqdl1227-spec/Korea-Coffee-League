@@ -47,7 +47,7 @@ function renderFinalEvaluationList_(list,code){
   document.getElementById('review-nav-summary').textContent='제출 즉시 순위 반영';
   var wrap=document.getElementById('review-list');wrap.innerHTML='';
   var stageNav=document.getElementById('ktcc-review-stages');if(stageNav)stageNav.remove();
-  if(code==='KTCC'&&round==='결선'&&typeof ktccRenderStageReview_==='function'){ktccRenderStageReview_(visible,wrap);return;}
+  if(code==='KTCC'&&round==='결선'&&_selComp?.finalFormat!=='points'&&!scoped.some(item=>item['결선 방식']==='점수 순위')&&typeof ktccRenderStageReview_==='function'){ktccRenderStageReview_(visible,wrap);return;}
   if(!visible.length){wrap.innerHTML='<p style="padding:24px;text-align:center;color:var(--muted)">이 회차에 제출된 평가가 없습니다.</p>';return;}
   if(code==='KCR'){
     renderKcrOfficialReviewOverview_(visible,code,_reviewState.headers,0,renderFinalEvaluationRows_);
@@ -70,7 +70,7 @@ function renderFinalEvaluationRows_(visible,code,wrap){
       openFinalCorrection_(target);
     };
     var button=row.querySelector('.final-return-btn');if(button)button.onclick=function(){returnFinalEvaluationUi_(group.filter(function(x){return x.status!=='반려';}),button);};
-    if(code==='KTCC'&&typeof ktccAddFinalDecisionAction_==='function')ktccAddFinalDecisionAction_(row,item);
+    if(code==='KTCC'&&item['결선 방식']!=='점수 순위'&&typeof ktccAddFinalDecisionAction_==='function')ktccAddFinalDecisionAction_(row,item);
     if(code==='IKRC'&&typeof appendIkrcHistoryButton_==='function')appendIkrcHistoryButton_(row,item);
     window.KCLReviewPresence?.attach(row,group,code);
     wrap.appendChild(row);
