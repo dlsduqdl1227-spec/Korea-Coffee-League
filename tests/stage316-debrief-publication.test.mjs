@@ -15,6 +15,30 @@ async function otpView(api,c,phase){
 }
 const snapshot=api=>JSON.stringify(['scores','participants'].map(table=>api.db.prepare('SELECT * FROM '+table+' ORDER BY id').all()));
 
+test('a rejected debrief SMS preserves a previous code and permits retry without an extra cooldown',async()=>{
+  const api=await createAllDebriefFixture(),originalFetch=globalThis.fetch;
+  let accepted=true,sends=0;
+  try{
+    Object.assign(api.env,{SMS_PROVIDER:'solapi',SOLAPI_API_KEY:'fake-test-key',SOLAPI_API_SECRET:'fake-test-secret',SOLAPI_FROM:'01031600999',KCL_ALLOW_FAST_OTP:'false'});
+    globalThis.fetch=async(url,init)=>{
+      assert.equal(url,'https://api.solapi.com/messages/v4/send-many/detail');assert.equal(init.method,'POST');sends++;
+      return accepted?Response.json({groupInfo:{count:{registeredSuccess:1}}}):Response.json({errorCode:'OverseasAccessBlocked'},{status:403});
+    };
+    const c=api.cases.find(x=>x.code==='KCR');defaultRelease(api,c.code);
+    const send=()=>raw(api,'sendOTP',c.name,c.phone,c.code,'결선');
+    const otps=()=>api.db.prepare('SELECT id,otp FROM otps WHERE phone=? ORDER BY id DESC').all(c.phone);
+    assert.equal((await send()).success,true);
+    const before=otps();assert.equal(before.length,1);
+    assert.equal((await send()).success,false);assert.equal(sends,1,'successful sends still have their original cooldown');
+    api.db.prepare('UPDATE otps SET created_at=? WHERE id=?').run(new Date(Date.now()-61000).toISOString(),before[0].id);
+    accepted=false;
+    assert.equal((await send()).success,false);assert.equal(sends,2);assert.deepEqual(otps(),before);
+    const verified=await raw(api,'verifyOTP',c.name,c.phone,c.code,before[0].otp,'결선');
+    assert.equal(verified.success,true,'the previously sent code remains usable');
+    accepted=true;assert.equal((await send()).success,true);assert.equal(sends,3);
+  }finally{globalThis.fetch=originalFetch;api.close();}
+});
+
 test('all seven existing event-wide releases default to post-prelim only, including legacy clients and old tokens',async()=>{
   const api=await createAllDebriefFixture();
   try{

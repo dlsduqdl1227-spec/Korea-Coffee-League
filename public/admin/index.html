@@ -161,7 +161,13 @@ async function checkSmsConnection(){
     var res=await KCLAccount.rpc('getSmsDiagnostics',[readActor()]);
     if(!res?.success){status.textContent=res?.message||'연결 확인 실패';return;}
     var rows=['발신번호: '+res.senderMessage+detail(res.responses?.sender),'잔액: '+res.balanceMessage+detail(res.responses?.balance)];
-    if(res.last){var date=new Date(res.last.at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'});rows.push('최근 요청 ('+date+'): '+res.last.message+(res.last.httpStatus&&!res.last.accepted?' (HTTP '+res.last.httpStatus+')':''));}
+    if(res.channels?.length){
+      rows.push('', '인증·테스트별 최근 발송 기록 (24시간 · 최대 256건에서 확인)');
+      for(var channel of res.channels){
+        var last=channel.last,date=last?new Date(last.at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}):'';
+        rows.push(channel.label+': '+(last?last.message+detail(last)+' · '+date:'발송 기록 없음'));
+      }
+    }
     status.textContent=rows.join('\n');
   }catch{status.textContent='연결 상태를 확인하지 못했습니다. 잠시 후 다시 시도해주세요.';}
   finally{button.disabled=false;}

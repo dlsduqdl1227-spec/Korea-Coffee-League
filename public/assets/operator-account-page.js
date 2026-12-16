@@ -127,7 +127,7 @@
     const list=get('account-list'),listStatus=get('account-list-status'),all=get('account-select-all'),approve=get('account-approve');
     const identity=get('account-identity-confirm'),reject=get('account-reject');
     const prev=get('account-prev'),next=get('account-next'),selection=get('account-selection');
-    const selectionSummary=get('account-selection-summary');
+    const selectionSummary=get('account-selection-summary'),removeBlocked=get('account-remove-blocked'),recheck=get('account-recheck');
     const dialog=get('account-reset-dialog'),resetForm=get('account-reset-form'),resetStatus=get('account-reset-status');
     function node(tag,textValue,className){
       const element=document.createElement(tag);
@@ -136,14 +136,18 @@
       return element;
     }
     function refreshSelection(){
+      const blocked=[...selected.values()].filter(value=>!value).length;
       all.disabled=(!rows.length&&!selected.size)||approving;all.checked=allSelected||selectingAll;
       all.indeterminate=!all.checked&&selected.size>0;
-      identity.disabled=approving||!selected.size||[...selected.values()].some(value=>!value);
+      identity.disabled=approving||!selected.size||blocked>0;
       approve.disabled=identity.disabled||!identity.checked;
       reject.disabled=approving||!selected.size||allSelected;
       approve.textContent=selected.size?(allSelected?'전체 ':'선택 ')+selected.size+'건 승인':'선택 승인';
-      selectionSummary.hidden=state!=='pending'||!selected.size;
-      selectionSummary.textContent=selected.size?(allSelected?'전체 페이지에서 승인 가능한 신청 ':'선택한 신청 ')+selected.size+'건':'';
+      removeBlocked.hidden=!blocked;removeBlocked.disabled=approving;recheck.disabled=approving;
+      selectionSummary.hidden=state!=='pending'||(!rows.length&&!selected.size);
+      const steps=!selected.size?(rows.some(row=>row.canApprove)?'승인할 신청을 선택해주세요.':'승인할 수 없는 이유를 신청자 이름 아래에서 확인해주세요.'):
+        blocked?blocked+'건은 승인할 수 없습니다. 명단을 수정하거나 선택을 해제해주세요.':identity.checked?'승인할 준비가 됐습니다.':'아래에서 신청자 본인과 명단을 확인했음을 체크하면 승인할 수 있습니다.';
+      selectionSummary.textContent=(selected.size?(allSelected?'승인 가능한 신청 ':'선택한 신청 ')+selected.size+'건 · ':'')+steps;
       list.querySelectorAll('[data-account-check]').forEach(box=>{
         box.checked=selected.has(box.value);box.disabled=approving;
       });
@@ -172,7 +176,7 @@
         const contact=node('small','','account-row-contact');
         contact.append(node('span',row.email),node('span',KCLPhone.format(row.phone),'account-row-phone'));
         box.append(node('strong',row.name||'명단 연결 필요'),contact);
-        if(state==='pending')box.append(node('small',row.canApprove?'명단 일치 · '+({member:'심사·운영',team:'팀장',admin:'관리자'}[row.kind]||'')+' · '+row.access:'이름·연락처·명단 또는 시스템 관리자 권한을 확인해주세요.'));
+        if(state==='pending')box.append(node('small',row.canApprove?'명단 일치 · '+({member:'심사·운영',team:'팀장',admin:'관리자'}[row.kind]||'')+' · '+row.access:row.approvalMessage||'이름·연락처와 등록 권한을 확인해주세요.'));
         else if(row.mustChange)box.append(node('small','다음 로그인에서 비밀번호 변경 필요'));
         if(state==='pending'){
           const check=node('input');check.type='checkbox';check.value=row.id;check.id='approve-'+row.id;
@@ -223,6 +227,11 @@
       finally{selectingAll=false;approving=false;refreshSelection();}
     };
     identity.onchange=refreshSelection;
+    removeBlocked.onclick=()=>{
+      for(const [id,eligible] of selected)if(!eligible)selected.delete(id);
+      identity.checked=false;refreshSelection();
+    };
+    recheck.onclick=()=>{if(!approving)void loadList('명단과 권한을 다시 확인했습니다.');};
     async function handleRequests(rejecting){
       if(rejecting?reject.disabled:approve.disabled)return;
       if(rejecting&&!window.confirm('선택한 가입 신청을 반려할까요? 승인된 계정과 대회 기록은 변경되지 않습니다.'))return;

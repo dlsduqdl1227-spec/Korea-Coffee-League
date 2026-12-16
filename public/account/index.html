@@ -57,19 +57,21 @@
     </section>
     <section class="kcl-account-card" aria-labelledby="account-list-title">
       <h2 id="account-list-title">가입 요청</h2>
-      <p>가입 때 문자를 보내지 않습니다. 신청자 본인인지 직접 확인하고, <a href="/registry/">등록·데이터 관리</a>의 이름·연락처·대회 권한과 대조한 뒤 승인해주세요.</p>
+      <p>회원가입에는 인증 문자를 보내지 않습니다. 팀장 승인은 <a href="/registry/?tab=operators">팀장 명단·권한 등록</a>에서 이름·연락처·담당 대회를 등록한 뒤 진행하세요.</p>
       <div class="kcl-account-tabs" role="group" aria-label="계정 상태">
         <button type="button" data-account-tab="pending" aria-pressed="true">승인 대기</button>
         <button type="button" data-account-tab="active" aria-pressed="false">사용 중</button>
       </div>
       <ul class="kcl-account-list" id="account-list" aria-label="운영 계정 목록"></ul>
+      <p class="kcl-account-status" id="account-selection-summary" aria-live="polite" hidden></p>
       <div class="kcl-account-actions" id="account-selection">
         <label class="kcl-account-check"><input type="checkbox" id="account-select-all">승인 가능한 신청 전체 선택</label>
         <label class="kcl-account-check"><input type="checkbox" id="account-identity-confirm" disabled>신청자 본인과 명단을 확인했습니다</label>
         <button type="button" id="account-approve" disabled>선택 승인</button>
         <button type="button" class="kcl-account-secondary" id="account-reject" disabled>선택 반려</button>
+        <button type="button" class="kcl-account-secondary" id="account-remove-blocked" hidden>승인할 수 없는 신청 선택 해제</button>
+        <button type="button" class="kcl-account-secondary" id="account-recheck">명단 다시 확인</button>
       </div>
-      <p class="kcl-account-status" id="account-selection-summary" aria-live="polite" hidden></p>
       <div class="kcl-account-actions">
         <button type="button" class="kcl-account-secondary" id="account-prev" disabled>이전</button>
         <button type="button" class="kcl-account-secondary" id="account-next" disabled>다음</button>
@@ -96,6 +98,6 @@
 <script src="/assets/kcl-api-shim.js?v=stage351"></script>
 <script src="/assets/account-security.js?v=321"></script>
 <script src="/assets/kcl-phone.js?v=328"></script>
-<script src="/assets/operator-account-page.js?v=353"></script>
+<script src="/assets/operator-account-page.js?v=354"></script>
 </body>
 </html>

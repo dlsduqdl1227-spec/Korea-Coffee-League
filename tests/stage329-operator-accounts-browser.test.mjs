@@ -67,7 +67,6 @@ test('mobile and desktop email accounts: one signup form, identity-confirmed app
   }
   try{
     for(const [i,phone] of phones.entries())await api.rpc('upsertOperatorAccount',{accountType:'JUDGE',name:'심사 계정 '+(i+1),phone,access:'MOB',role:'센서리 심사위원'},api.actor);
-    await api.rpc('upsertOperatorAccount',{accountType:'TEAMLEAD',name:'기존 팀장',phone:teamPhone,access:'MOB',role:'대회팀장'},api.actor);
     await api.rpc('updateCompetitionAdminSettings',{code:'MOB',isActive:true,currentRound:'예선'},api.actor);
     await api.rpc('updateCompetitionAdminSettings',{code:'KTCC',isActive:false,debriefing:false},api.actor);
     await api.rpc('setLoginSecurityCode',{code:'8329',confirmCode:'8329'},api.actor);
@@ -108,7 +107,7 @@ test('mobile and desktop email accounts: one signup form, identity-confirmed app
       await route.continue();
     });
     await admin.locator('#account-select-all').check();
-    await admin.getByText('전체 페이지에서 승인 가능한 신청 26건',{exact:true}).waitFor();
+    await admin.getByText('승인 가능한 신청 26건 · 아래에서',{exact:false}).waitFor();
     await admin.locator('#account-identity-confirm').check();
     await admin.locator('#account-approve').click();
     await admin.locator('#account-list-status').getByText('26건을 승인했습니다.',{exact:true}).waitFor();
@@ -136,7 +135,25 @@ test('mobile and desktop email accounts: one signup form, identity-confirmed app
     await login(team,teamEmail,password);
     await team.getByText('가입 승인 대기 중입니다.',{exact:false}).waitFor();
     await admin.reload();
-    await admin.locator('#account-list li').filter({hasText:teamEmail}).getByRole('checkbox').check();
+    const leadRow=admin.locator('#account-list li').filter({hasText:teamEmail});
+    await leadRow.getByText('운영 명단에 없습니다.',{exact:false}).waitFor();
+    await leadRow.getByRole('checkbox').check();
+    assert.equal(await admin.locator('#account-approve').isDisabled(),true);
+    await admin.getByRole('button',{name:'승인할 수 없는 신청 선택 해제'}).click();
+    assert.equal(await leadRow.getByRole('checkbox').isChecked(),false);
+    await admin.getByRole('link',{name:'팀장 명단·권한 등록'}).click();
+    await admin.locator('#tabbtn-operators[aria-selected=true]').waitFor();
+    await admin.locator('#comp').selectOption('MOB');
+    await admin.getByRole('button',{name:'심사위원·팀장 추가'}).click();
+    await admin.locator('#opType').selectOption('TEAMLEAD');
+    await admin.locator('#opName').fill('기존 팀장');
+    await admin.locator('#opPhone').fill(teamPhone);
+    await admin.locator('#operatorSaveBtn').click();
+    await admin.waitForFunction(()=>document.querySelector('#opName').value==='');
+    await admin.goBack();
+    await admin.getByRole('button',{name:'명단 다시 확인'}).click();
+    await leadRow.getByText('명단 일치 · 팀장 · MOB').waitFor();
+    await leadRow.getByRole('checkbox').check();
     await admin.locator('#account-identity-confirm').check();
     await admin.locator('#account-approve').click();
     await admin.getByText('1건을 승인했습니다.',{exact:true}).waitFor();

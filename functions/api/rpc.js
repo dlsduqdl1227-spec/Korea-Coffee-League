@@ -9654,12 +9654,16 @@ async function sendOTP(env, name, phone, competitionCode, request = null, reques
 
   const otp = String(Math.floor(100000 + Math.random() * 900000));
   const expires = new Date(Date.now() + 5 * 60 * 1000).toISOString();
-  await env.DB.prepare('INSERT INTO otps (competition_code, name, phone, otp, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+  const saved = await env.DB.prepare('INSERT INTO otps (competition_code, name, phone, otp, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?)')
     .bind(code, name, phone, otp, expires, nowIso()).run();
 
   const text = smsTemplate_(env, code, otp);
   const smsRes = await sendSms_(env, phone, text, { competition_code: code, recipient_name: name, purpose: 'otp' });
   if (!smsRes.success && !smsRes.devMode) {
+    // A definite rejection must not supersede a previously delivered code or
+    // trigger its own resend cooldown. Keep uncertain sends: they may arrive.
+    const id=saved.meta?.last_row_id;
+    if(smsRes.state!=='UNKNOWN'&&Number.isSafeInteger(id))await env.DB.prepare('DELETE FROM otps WHERE id=?').bind(id).run();
     return { success: false, message: smsUserFailure_(smsRes) };
   }
 
@@ -9788,16 +9792,29 @@ async function getSystemStatus(env, actorArg) {
     note:settings.ready?'설정이 저장되어 있습니다. SOLAPI 연결과 실제 수신 여부는 별도로 확인합니다.':SMS_DIAGNOSTIC_MESSAGES.CONFIG
   };
 }
+const SMS_DIAGNOSTIC_CHANNELS_=Object.freeze({'operator-account-otp':'아이디·비밀번호 찾기','otp':'선수 디브리핑','class-login-otp':'KCR 이론시험','mfa-otp':'운영 로그인 2단계 인증','test':'운영센터 테스트'});
+function smsDiagnosticLog_(row){
+  const accepted=row.status==='SENT',reason=accepted?'':row.status==='DEV'?'DEV':Object.hasOwn(SMS_DIAGNOSTIC_MESSAGES,safeStr(row.reason))?row.reason:'LEGACY';
+  return {accepted,at:row.created_at,reason,message:accepted?'SOLAPI 접수 확인 · 실제 수신은 별도 확인':SMS_DIAGNOSTIC_MESSAGES[reason],httpStatus:Number.isInteger(row.http_status)&&row.http_status>=100&&row.http_status<=599?row.http_status:null};
+}
 async function getSmsDiagnostics_(env,actorArg){
   const actor=await getActor(env,actorArg);
   if(!hasAdmin(actor)||actor._paperEntry)return {success:false,message:'전체 관리자만 문자 연결을 점검할 수 있습니다.'};
   if(!memoryRateLimit_('sms-diagnostics:'+await mfaPrincipal_(actor),4,60).ok)return {success:false,message:'연결을 너무 자주 점검했습니다. 1분 후 다시 시도해주세요.'};
-  const [checks,row]=await Promise.all([
+  const [checks,log]=await Promise.all([
     inspectSolapiConnection(env),
-    env.DB.prepare("SELECT status, purpose, created_at, CASE WHEN json_valid(response_json) THEN json_extract(response_json,'$.reason') END AS reason, CASE WHEN json_valid(response_json) THEN json_extract(response_json,'$.httpStatus') END AS http_status FROM sms_logs WHERE id>(SELECT coalesce(max(id),0)-256 FROM sms_logs) AND created_at>=? ORDER BY id DESC LIMIT 1").bind(new Date(Date.now()-86400000).toISOString()).first()
+    env.DB.prepare(`WITH recent AS (
+      SELECT id,status,purpose,created_at,CASE WHEN json_valid(response_json) THEN json_extract(response_json,'$.reason') END AS reason,
+        CASE WHEN json_valid(response_json) THEN json_extract(response_json,'$.httpStatus') END AS http_status,
+        ROW_NUMBER() OVER (PARTITION BY purpose ORDER BY id DESC) AS latest
+      FROM sms_logs WHERE id>(SELECT coalesce(max(id),0)-256 FROM sms_logs) AND created_at>=?
+        AND purpose IN (SELECT value FROM json_each(?))
+    ) SELECT status,purpose,created_at,reason,http_status FROM recent WHERE latest=1 ORDER BY id DESC`)
+      .bind(new Date(Date.now()-86400000).toISOString(),JSON.stringify(Object.keys(SMS_DIAGNOSTIC_CHANNELS_))).all()
   ]);
-  const reason=row&&Object.hasOwn(SMS_DIAGNOSTIC_MESSAGES,safeStr(row.reason))?row.reason:'LEGACY';
-  return {success:true,checks:{sender:checks.sender,balance:checks.balance},responses:checks.responses,senderMessage:checks.sender==='ACTIVE'?'등록한 발신번호가 SOLAPI에서 활성 상태입니다.':SMS_DIAGNOSTIC_MESSAGES[checks.sender],balanceMessage:checks.balance==='BALANCE_PRESENT'?'잔액이 확인됩니다. 발송 한도와 실제 수신은 별도입니다.':SMS_DIAGNOSTIC_MESSAGES[checks.balance],last:row?{accepted:row.status==='SENT',at:row.created_at,reason:row.status==='SENT'?'':reason,message:row.status==='SENT'?'SOLAPI 접수 확인 · 수신 여부 별도 확인':SMS_DIAGNOSTIC_MESSAGES[reason],httpStatus:Number.isInteger(row.http_status)&&row.http_status>=100&&row.http_status<=599?row.http_status:null}:null};
+  const rows=log.results||[],byPurpose=new Map(rows.map(row=>[row.purpose,smsDiagnosticLog_(row)]));
+  return {success:true,checks:{sender:checks.sender,balance:checks.balance},responses:checks.responses,senderMessage:checks.sender==='ACTIVE'?'등록한 발신번호가 SOLAPI에서 활성 상태입니다.':SMS_DIAGNOSTIC_MESSAGES[checks.sender],balanceMessage:checks.balance==='BALANCE_PRESENT'?'잔액이 확인됩니다. 발송 한도와 실제 수신은 별도입니다.':SMS_DIAGNOSTIC_MESSAGES[checks.balance],last:rows.length?smsDiagnosticLog_(rows[0]):null,
+    channels:Object.entries(SMS_DIAGNOSTIC_CHANNELS_).map(([purpose,label])=>({purpose,label,last:byPurpose.get(purpose)||null}))};
 }
 function smsUserFailure_(sent){
   if(sent?.reason==='RECIPIENT')return '문자를 받을 등록 휴대폰 번호를 확인해주세요.';
@@ -9812,7 +9829,7 @@ async function sendSms_(env, to, text, meta = {}) {
     return { success: true, devMode: true, provider: 'dev' };
   }
   if (provider !== 'solapi') {
-    await logSms_(env, { provider, phone, text, status: 'UNSUPPORTED', response: { provider }, ...meta });
+    await logSms_(env, { provider, phone, text, status: 'UNSUPPORTED', reason: 'CONFIG', ...meta });
     return {success:false,provider,state:'NOT_SENT',reason:'CONFIG',message:SMS_DIAGNOSTIC_MESSAGES.CONFIG};
   }
   const res=await submitSolapiMessage(env,phone,text);

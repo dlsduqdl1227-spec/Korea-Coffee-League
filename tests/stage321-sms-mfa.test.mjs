@@ -119,3 +119,30 @@ test('a provider outage still permits a one-use recovery code and concurrent res
     const count=api.messages.length;await Promise.all([1,2].map(()=>api.call('resendMfaLoginSms',{challengeToken:next.challengeToken})));assert.equal(api.messages.length,count+1);
   }finally{api.close();}
 });
+
+test('diagnoses overseas blocking and distinguishes phone authentication channels without sending or disclosing personal data',async()=>{
+  const api=await createSmsFixture();try{
+    const insert=api.db.prepare('INSERT INTO sms_logs(provider,competition_code,recipient_name,phone,purpose,status,message,response_json,created_at) VALUES (?,?,?,?,?,?,?,?,?)');
+    const log=(purpose,status,details)=>insert.run('solapi','ALL','PRIVATE_QA_NAME','01032100999',purpose,status,'QA OTP 321729',JSON.stringify(details),new Date().toISOString());
+    log('operator-account-otp','FAILED',{reason:'OVERSEAS_IP_BLOCKED',httpStatus:403});
+    log('class-login-otp','DEV',{});
+    log('otp','UNKNOWN',{reason:'NETWORK'});
+    log('test','FAILED',{reason:'KEY_INACTIVE'});
+    log('test','SENT',{httpStatus:200});
+    log('class-result-2027-Q1','FAILED',{reason:'LIMIT'});
+    api.setMode('overseas');
+    const d=await api.ok('getSmsDiagnostics',api.actor);
+    assert.deepEqual(d.checks,{sender:'OVERSEAS_IP_BLOCKED',balance:'OVERSEAS_IP_BLOCKED'});
+    assert.deepEqual(d.responses.sender,{httpStatus:403,providerCode:'OverseasAccessBlocked'});
+    const by=Object.fromEntries(d.channels.map(c=>[c.purpose,c.last]));
+    assert.deepEqual(Object.keys(by),['operator-account-otp','otp','class-login-otp','mfa-otp','test']);
+    assert.equal(by['operator-account-otp'].reason,'OVERSEAS_IP_BLOCKED');
+    assert.equal(by.otp.reason,'NETWORK');assert.equal(by['class-login-otp'].reason,'DEV');
+    assert.equal(by['mfa-otp'],null);assert.equal(by.test.accepted,true);
+    assert.doesNotMatch(JSON.stringify(d),/PRIVATE_QA_NAME|01032100999|321729|Synthetic private provider text/);
+    assert.equal(api.messages.length,0,'checking diagnostics never sends a message');
+    assert.equal((await api.call('beginSmsMfaEnrollment',{useRecentLogin:true},api.actor)).body.success,false);
+    assert.equal((await api.ok('getSmsDiagnostics',api.actor)).channels.find(c=>c.purpose==='mfa-otp').last.reason,'OVERSEAS_IP_BLOCKED');
+    assert.equal(api.messages.length,1,'provider rejection is not automatically retried');
+  }finally{api.close();}
+});
