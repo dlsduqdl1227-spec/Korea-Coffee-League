@@ -44,8 +44,10 @@ const D1_USAGE_DEFAULT_ACCOUNT_ID = '8a36d483451bf789cbd72a724f6a842a';
 const D1_USAGE_DEFAULT_KCL_DATABASE_ID = '503c0f26-389c-480c-b109-d5e53de8fc71';
 const D1_USAGE_DEFAULT_THECUP_DATABASE_ID = '40d049eb-3cf2-4906-a5ce-c40d2dd63c34';
 
-let __schemaReadyPromise = null;
-let __defaultDataReadyPromise = null;
+// Cache only completed checks. A second Pages request must never inherit an
+// outstanding D1 operation (or the cancellation of the first request).
+let schemaChecked = false;
+let defaultsChecked = false;
 const __readRateLimits = new Map();
 let __readLimitSweepAt=0;
 const __d1UsageMemoryCache = new Map();
@@ -57,30 +59,27 @@ const RUNTIME_SCHEMA_OBJECTS = [
   'trg_participants_registry_revision_insert', 'trg_participants_registry_revision_update', 'trg_participants_registry_revision_delete',
   'trg_operators_registry_revision_insert', 'trg_operators_registry_revision_update', 'trg_operators_registry_revision_delete'
 ];
-function memoOnce_(keyName, factory) {
-  if (keyName === 'schema') {
-    if (!__schemaReadyPromise) __schemaReadyPromise = Promise.resolve().then(factory).catch(err => { __schemaReadyPromise = null; throw err; });
-    return __schemaReadyPromise;
-  }
-  if (!__defaultDataReadyPromise) __defaultDataReadyPromise = Promise.resolve().then(factory).catch(err => { __defaultDataReadyPromise = null; throw err; });
-  return __defaultDataReadyPromise;
+// A failed read is not evidence of a missing schema or missing accounts.
+// Only retry the read, never an account write or a submitted evaluation.
+async function startupRead_(read) {
+  try { return await read(); }
+  catch { return read(); }
 }
 async function runtimeSchemaReady_(db) {
-  try {
+  return startupRead_(async () => {
     const placeholders = RUNTIME_SCHEMA_OBJECTS.map(() => '?').join(',');
     const found = await db.prepare(`SELECT name FROM sqlite_master WHERE name IN (${placeholders})`)
       .bind(...RUNTIME_SCHEMA_OBJECTS).all();
     const names = new Set((found.results || []).map(row => safeStr(row && row.name)));
     if (RUNTIME_SCHEMA_OBJECTS.some(name => !names.has(name))) return false;
     // sqlite_master에는 열 정보가 없으므로 현장 권한 날짜 필드까지 한 번 더 확인합니다.
-    await db.prepare('SELECT effective_date FROM operators LIMIT 0').all();
+    const info = await db.prepare('PRAGMA table_info(operators)').all();
+    if (!(info.results||[]).some(column=>column.name==='effective_date')) return false;
     return true;
-  } catch (_) {
-    return false;
-  }
+  });
 }
 async function runtimeDefaultDataReady_(env) {
-  try {
+  return startupRead_(async () => {
     const count = await env.DB.prepare('SELECT COUNT(*) AS n FROM competitions').first();
     if (!count || Number(count.n || 0) < COMPETITION_CODES.length) return false;
     const adminName = safeStr(env.KCL_ADMIN_NAME);
@@ -92,20 +91,20 @@ async function runtimeDefaultDataReady_(env) {
       WHERE name=? AND phone=? AND account_type='ADMIN' AND access='ALL' AND role='관리자' AND affiliation=? LIMIT 1`)
       .bind(adminName, adminPhone, adminAffiliation).first();
     return !!(admin && admin.id);
-  } catch (_) {
-    return false;
-  }
+  });
 }
 async function ensureRuntimeReady_(env) {
   // Cloudflare의 새 Worker isolate마다 CREATE TABLE/INDEX를 반복하면 대회 동시 접속 시
   // D1 쓰기 잠금과 초기 응답 지연이 생길 수 있습니다. 완성된 스키마는 읽기 확인만 하고,
   // 실제 누락이 있을 때에만 안전한 IF NOT EXISTS 마이그레이션을 수행합니다.
-  await memoOnce_('schema', async () => {
+  if (!schemaChecked) {
     if (!await runtimeSchemaReady_(env.DB)) await ensureSchema(env.DB);
-  });
-  await memoOnce_('defaultData', async () => {
+    schemaChecked=true;
+  }
+  if (!defaultsChecked) {
     if (!await runtimeDefaultDataReady_(env)) await ensureDefaultData(env);
-  });
+    defaultsChecked=true;
+  }
 }
 
 function normalizeRoundForCompetition_(code, round) {
@@ -147,6 +146,7 @@ export async function onRequestPost(context) {
   const { request } = context;
   const env = {...context.env,__kclCookieSession:readOperationalCookie_(request),__kcrClassCookie:readOperationalCookie_(request,'__Host-kcr_class_session'),
     __kclWaitUntil:typeof context.waitUntil==='function'?promise=>context.waitUntil(promise):null};
+  let stage='R1';
   try {
     if (!isTrustedRequestOrigin(request)) {
       return json({ success: false, message: '허용되지 않은 요청 출처입니다.' }, 403, request);
@@ -170,12 +170,15 @@ export async function onRequestPost(context) {
     // Invalid actions cannot create arbitrary D1 rate-limit rows or trigger
     // initialization. The same resolver selects and runs known actions.
     if(!handler)return json({success:false,message:'지원하지 않는 요청입니다.'},400,request);
+    stage='R2';
     await ensureRuntimeReady_(env);
 
+    stage='R3';
     if (await operatorIpBlocked(env.DB,request)) {
       await auditOperatorAccess(env.DB,request,'ACCESS_IP_BLOCKED','DENIED','',{sample:true});
       return json({success:false,code:'ACCESS_BLOCKED',message:'이 접속 주소는 일시 차단되었습니다. 운영 담당자에게 문의해주세요.'},403,request);
     }
+    stage='R4';
     const ip = clientIp_(request);
     const generalKey = 'api:' + action + ':' + await sha256Hex_(ip || 'unknown');
     // Live review/ranking screens poll frequently. A D1 write for every safe read
@@ -187,7 +190,9 @@ export async function onRequestPost(context) {
       : await rateLimit_(env, generalKey, 240, 60);
     if (!generalLimit.ok) return json({ success: false, message: '요청이 너무 많습니다. 잠시 후 다시 시도해주세요.' }, 429, request);
 
+    stage='R5';
     const result = await handler();
+    stage='R6';
     const response=json(result,200,request,new Set([env.__kclCookieSession,env.__kclSetSession].filter(Boolean)));
     if(env.__kclSetSession)response.headers.set('Set-Cookie',operationalSessionCookie_(env.__kclSetSession));
     if(env.__kclClearSession)response.headers.set('Set-Cookie',operationalSessionCookie_('',0));
@@ -195,8 +200,13 @@ export async function onRequestPost(context) {
     if(env.__kcrClassClearSession)response.headers.append('Set-Cookie',operationalSessionCookie_('',0,'__Host-kcr_class_session'));
     return response;
   } catch (err) {
-    try { console.error('KCL_RPC_ERROR', ['TypeError','RangeError','SyntaxError','AbortError'].includes(err?.name)?err.name:'RequestFailure'); } catch (_) {}
-    return json({ success: false, message: '서버 처리 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.' }, 500, request);
+    // Never log error text, request bodies, login identifiers or SQL.
+    const cause=String(err?.message||'');
+    const reason=/different request|I\/O on behalf|request context/i.test(cause)?'CONTEXT':
+      /D1_|SQLITE/i.test(cause)?'DATABASE':/limit|too many/i.test(cause)?'LIMIT':
+      ['TypeError','RangeError','SyntaxError','AbortError'].includes(err?.name)?err.name:'RequestFailure';
+    try { console.error('KCL_RPC_ERROR','KCL-'+stage,reason); } catch (_) {}
+    return json({ success: false, code:'KCL-'+stage, message:'서버 처리 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요. ('+stage+')' }, 500, request);
   }
 }
 

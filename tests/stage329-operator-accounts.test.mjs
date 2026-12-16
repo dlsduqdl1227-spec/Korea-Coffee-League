@@ -2,6 +2,25 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {createRpcFixture} from './helpers/rpc-fixture.mjs';
 import {OPERATOR_ACCOUNT_ONLY} from '../lib/operator-accounts.mjs';
+import {readFileSync} from 'node:fs';
+
+test('a transient startup read cannot initiate schema writes or block the login page',async()=>{
+  const source=readFileSync(new URL('../functions/api/rpc.js',import.meta.url),'utf8').replace('let stage=','if(request.headers.has("X-Cold")){schemaChecked=false;defaultsChecked=false;}let stage=');
+  const api=await createRpcFixture({source});
+  try{
+    const prepare=api.env.DB.prepare;
+    let reads=0,writes=0;
+    api.env.DB.prepare=sql=>{
+      if(/FROM sqlite_master|COUNT\(\*\) AS n FROM competitions/i.test(sql)&&++reads%2===1)throw Error('temporary read');
+      if(/^\s*(CREATE|ALTER|INSERT|UPDATE|DELETE)/i.test(sql))writes++;
+      return prepare(sql);
+    };
+    const response=await api.handle({action:'getOperatorAccountMode',args:[]},{headers:{'X-Cold':'1'}});
+    assert.equal((await response.json()).success,true);
+    assert.equal(reads,4);
+    assert.equal(writes,0);
+  }finally{api.close();}
+});
 
 test('direct and preassigned approvals can be mixed; a roster conflict aborts the complete batch',async()=>{
   let race=false,api;
