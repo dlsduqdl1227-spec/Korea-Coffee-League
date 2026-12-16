@@ -1,3 +1,4 @@
+import {openFullSheet} from './helpers/browser-fixture.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createRpcFixture} from './helpers/rpc-fixture.mjs';
@@ -23,6 +24,7 @@ try{
  await judge.evaluate(a=>{_judge=a;_selComp={code:'KBC',name:'KBC',currentRound:'결선',isActive:true};startKbc();},api.actor);
  await judge.waitForFunction(()=>participantListForCode_('KBC').length===2);
  await judge.locator('#kbc-participant-select').selectOption('0');
+ await openFullSheet(judge);
  await judge.locator('#kbc-comment').fill('원래 선수의 의견 보존');
  await judge.evaluate(()=>{document.getElementById('kbc-presentation').value='4.2';kclSaveActiveEvalDraftNow_(true);});
  const oldKey=await judge.evaluate(()=>kclDraftKey_('KBC'));

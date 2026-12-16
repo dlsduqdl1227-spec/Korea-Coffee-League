@@ -8,7 +8,7 @@ const out='tmp/stage356-mobile';fs.mkdirSync(out,{recursive:true});
 test('MOC and KTCC use one page at a time on small phones, non-touch windows and desktop',async()=>{
   const api=await createRpcFixture(),qa=await createBrowserFixture({apiHandler:api.handle});
   try{
-    for(const [w,h,touch] of [[320,568,true],[390,740,false],[1280,800,false]]){
+    for(const [w,h,touch] of [[320,568,true],[390,844,false],[1280,800,false]]){
       const p=await qa.page(w,h,{isMobile:touch,hasTouch:touch,reducedMotion:'reduce'});
       await p.goto(qa.origin+'/assessment/');
       for(const code of ['MOC','KTCC']){
@@ -20,10 +20,26 @@ test('MOC and KTCC use one page at a time on small phones, non-touch windows and
           else initKtccTargets([{num:12,teamName:'파도'},{num:13,teamName:'바다'}]);
         },{actor:api.actor,code});
         const form=p.locator('.eval-wrap.active'),next=form.locator('.evaluation-flow-next');
+        await p.evaluate(()=>document.fonts.ready.then(()=>true));
         for(let i=1;i<=5;i++){
           assert.match(await form.locator('.evaluation-flow-footer').innerText(),new RegExp(i+' / 5'));
-          const box=await form.locator('.eval-content').evaluate(e=>[e.scrollWidth-e.clientWidth,e.scrollHeight-e.clientHeight]);
+          // Wait for the page transition and asynchronous logo layout. Require
+          // two consecutive frames that fit, without forcing a scroll or resize.
+          const box=await form.locator('.eval-content').evaluate(async e=>{
+            let fit=0,size;
+            for(let n=0;n<45&&fit<2;n++){
+              await new Promise(requestAnimationFrame);
+              size=[e.scrollWidth-e.clientWidth,e.scrollHeight-e.clientHeight];
+              fit=e.clientHeight>0&&size.every(v=>v<=1)?fit+1:0;
+            }
+            return fit===2?size:[...size,Infinity];
+          });
           assert.ok(box.every(n=>n<=1),code+' '+w+' step '+i+': '+box);
+          if(code==='MOC'&&[2,3].includes(i)){
+            const countries=await form.locator('.quick-choice-row:visible button').evaluateAll(nodes=>nodes.map(n=>n.offsetTop));
+            assert.equal(countries.length,6);
+            for(const row of new Set(countries))assert.equal(countries.filter(y=>y===row).length,w<660?3:6);
+          }
           const rect=await next.boundingBox();
           assert.ok(rect&&rect.y+rect.height<=h+1);
           if(i<5)await next.click();

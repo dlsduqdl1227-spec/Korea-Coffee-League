@@ -108,6 +108,7 @@ test('IKRC admin can preview both stations and manage a judge record without sub
   assert.equal(await page.locator('#ikrc-score-slider').isDisabled(),true);
   await page.getByRole('button',{name:'다음 컵',exact:true}).click();
   assert.equal(await page.locator('#ikrc-current-number').innerText(),'Cup A-2');
+  await page.getByRole('button',{name:'기준·설정',exact:true}).click();
   await page.getByRole('button',{name:'컵 설정으로',exact:true}).click();
   await page.locator('#ikrc-station-grid button').filter({hasText:'B조'}).click();
   await page.locator('#evalIkrc.active').waitFor();

@@ -1,3 +1,4 @@
+import {openFullSheet} from './helpers/browser-fixture.mjs';
 import assert from 'node:assert/strict';
 import {createBrowserFixture} from './helpers/browser-fixture.mjs';
 import {createRpcFixture} from './helpers/rpc-fixture.mjs';
@@ -35,6 +36,7 @@ try{
  assert.equal(invalid.success,false,'once finalists are assigned, main-only numbers cannot enter final scoring');
  assert.equal(JSON.stringify(api.db.prepare('SELECT * FROM scores ORDER BY id').all()),beforeInvalid);
  await page.locator('#kbc-num').fill('6');
+ await openFullSheet(page);
  await page.locator('#kbc-end-time').fill('1005');
  await page.locator('#kbc-comment').fill('재접속 후에도 보존할 직접 작성 의견');
  const draftKey=await page.evaluate(()=>{
@@ -46,6 +48,7 @@ try{
  await page.evaluate(a=>{_judge=a;_selComp={code:'KBC',name:'KBC',currentRound:'결선',isActive:true};kclMaybeRestoreDraftForActiveEval_=()=>{};startKbc();},api.actor);
  await page.waitForFunction(()=>participantListForCode_('KBC').length===6);
  await page.evaluate(key=>kclRestoreDraftForCode_('KBC',JSON.parse(localStorage.getItem(key))),draftKey);
+ await openFullSheet(page);
  assert.equal(await page.evaluate(()=>kbcCollectTagPayload_().service['Service Professionalism'].length),12);
  assert.match(await page.locator('#evalKbc .kcl-tag-launch').first().innerText(),/12개/,'restored notes must be visible in the picker count');
  await page.locator('#evalKbc .kcl-tag-launch').first().click();
@@ -66,6 +69,7 @@ try{
  await page.reload();
  await page.evaluate(a=>{_judge=a;_selComp={code:'MOB',name:'MOB',currentRound:'예선'};kclMaybeRestoreDraftForActiveEval_=()=>{};startMob();},api.actor);
  await page.evaluate(key=>kclRestoreDraftForCode_('MOB',JSON.parse(localStorage.getItem(key))),mobDraftKey);
+ await openFullSheet(page);
  assert.match(await page.locator('#evalMob .kcl-tag-launch').first().innerText(),/12개/);
  await page.locator('#evalMob .kcl-tag-launch').first().click();
  assert.equal(await page.locator('#kcl-smart-tag-picker .kcl-tag-picker-chip').count(),12);
