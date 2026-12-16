@@ -203,7 +203,7 @@
       <footer>
         <button type="button" data-prev>이전</button>
         <button type="button" data-edit>판정 변경</button>
-        <button type="button" data-next>다음 문제</button>
+        <button type="button" data-next>다음</button>
       </footer>`;
     document.body.append(dialog);
     dialog.querySelector('[data-close]').onclick=()=>dialog.close();
@@ -225,6 +225,14 @@
     dialog.querySelector('[data-incident]').onclick=()=>{if(valid())incident('section'+(1+Math.floor(active.index/2)));};
     dialog.querySelector('[data-prev]').onclick=()=>draw(active.index-1);
     dialog.querySelector('[data-edit]').onclick=()=>draw(active.index,true);
+    // Only swipe an already displayed verdict. A gesture must never mark an
+    // answer, change targets, or complete the round on the last question.
+    window.KCLMobileScoreFlow?.swipe?.(dialog.querySelector('.ox-verdict'),step=>{
+      if(!dialog.open||!valid()||active.edit)return;
+      const {index,code}=active;
+      const next=step<0?index-1:invalid(code,index)?(Math.floor(index/2)+1)*2:index+1;
+      if(next>=0&&next<count(code))draw(next);
+    });
     dialog.querySelector('[data-next]').onclick=()=>{
       if(!valid())return;
       const {code,index}=active;
@@ -276,7 +284,7 @@
     get('[data-edit]').disabled=!sign||voided;
     get('[data-next]').disabled=!sign;
     const more=voided?section*2<marks.length:index+1<marks.length;
-    get('[data-next]').textContent=more?(voided?'다음 세션':'다음 문제'):missingIndex(code)>=0?'미판정 보기':needsCountry(code)?'국가 판정':'입력 확인';
+    get('[data-next]').textContent=more?'다음':missingIndex(code)>=0?'미판정 보기':needsCountry(code)?'국가 판정':'입력 확인';
   }
   const needsCountry=code=>finalMoc(code)&&target(code).countries?.some(v=>!v);
   function finish(code){

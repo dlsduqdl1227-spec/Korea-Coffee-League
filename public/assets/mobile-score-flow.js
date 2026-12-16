@@ -49,7 +49,8 @@
     let start;
     content.addEventListener('touchstart',event=>{
       start=null;
-      if(event.touches.length!==1||event.target.closest('input,select,textarea,button,label,a,canvas,video,details,dialog,[contenteditable],[role="slider"],.score-row-slider-wrap,.slider-wrap,.cup-nav'))return;
+      if(event.touches.length!==1||event.target.closest('input,select,textarea,button,label,a,canvas,video,details,[contenteditable],[role="slider"],.score-row-slider-wrap,.slider-wrap,.cup-nav'))return;
+      if(event.target.closest('dialog')!==content.closest('dialog'))return;
       const {clientX:x,clientY:y,identifier:id}=event.touches[0];
       if(x>24&&x<innerWidth-24)start={x,y,id,scroll:content.scrollTop};
     },{passive:true});
@@ -79,6 +80,50 @@
     state.list.hidden=true;
     state.toggle.setAttribute('aria-expanded','false');
   }
+  const compactNames={brewing:'브루잉',finish:'제출',guide:'가이드',answers:'답안지'};
+  // A mark means the judge has opened a page. Default slider values are not proof of scoring.
+  function drawMap(state){
+    const count=state.available.length;
+    state.map.style.setProperty('--columns',count<=3?count+1:Math.ceil(count/2));
+    state.map.toggleAttribute('data-side',count>=4&&count%2===0);
+    for(const part of state.parts){
+      const pages=state.pages.filter(page=>page.part===part);
+      part.tab.hidden=!pages.length;
+      if(!pages.length)continue;
+      const selected=part===state.current.part;
+      const seen=pages.filter(page=>state.opened.has(page.key)).length;
+      const status=!seen?'미확인':(selected?'현재':'열어봄')+(pages.length>1?' '+seen+'/'+pages.length:'');
+      part.tab.setAttribute('aria-label',part.title+' · '+status);
+      if(selected)part.tab.setAttribute('aria-current','step');
+      else part.tab.removeAttribute('aria-current');
+      part.button.toggleAttribute('data-current',selected);
+      part.status.textContent=status;
+      part.marks.replaceChildren(...pages.map(page=>{
+        const mark=make('i');
+        mark.toggleAttribute('data-seen',state.opened.has(page.key));
+        mark.toggleAttribute('data-current',page===state.current);
+        return mark;
+      }));
+    }
+  }
+  function showList(state){
+    for(const part of state.parts){
+      const pages=state.pages.filter(page=>page.part===part);
+      part.group.hidden=!pages.length;
+      part.jumps.replaceChildren(...pages.filter(page=>page.count>1).map(page=>{
+        const name=page.row.querySelector('.score-row-name')?.textContent.trim()||'항목 '+(page.i+1);
+        const jump=makeButton('evaluation-page-jump',name);
+        if(page===state.current)jump.setAttribute('aria-current','step');
+        jump.dataset.seen=state.opened.has(page.key)?'열어봄':'미확인';
+        jump.addEventListener('click',()=>{select(state,page);state.toggle.focus({preventScroll:true});});
+        return jump;
+      }));
+    }
+    state.list.hidden=false;
+    state.toggle.setAttribute('aria-expanded','true');
+    state.list.scrollTop=0;
+    (state.list.querySelector('[aria-current=step]')||state.list.querySelector('[data-current]'))?.scrollIntoView({block:'nearest'});
+  }
   function update(state,reset=false){
     const enabled=canUse(state);
     state.nav.hidden=!enabled;
@@ -106,26 +151,18 @@
     state.position.textContent=index<0?'':(index+1)+' / '+state.pages.length;
     state.title.textContent=state.current?.part.title||'평가 항목';
     state.detail.textContent=state.current?.count>1?(state.current.i+1)+'/'+state.current.count:'';
-    state.toggle.textContent='항목 목록';
     state.previous.disabled=index<=0;
     const next=state.pages[index+1];
     state.next.disabled=index<0||(!next&&!submitButton(state));
-    state.next.textContent=next?(next.part===state.current.part?'다음 항목 →':'다음 · '+next.part.title):(unopened(state).length?'미확인 항목 보기':'제출 확인');
+    state.next.textContent=next?'다음':(unopened(state).length?'미확인 보기':'제출 확인');
     if(!next&&state.current?.part.key==='finish'&&state.form.querySelector('[data-ox-start]')){
       const original=state.form.querySelector(state.plan.submit);
       if(original?.disabled)state.next.textContent=original.textContent;
       else if(!unopened(state).length)state.next.textContent='확인 서명 후 제출';
     }
     if(state.current?.part.key==='save'&&!next&&!unopened(state).length)state.next.textContent='컵 저장 · 다음';
-    for(const part of state.parts){
-      part.button.hidden=!state.available.includes(part);
-      const current=part===state.current?.part;
-      part.button.toggleAttribute('data-current',current);
-      if(current)part.button.setAttribute('aria-current','step');
-      else part.button.removeAttribute('aria-current');
-      const pages=state.pages.filter(page=>page.part===part),seen=pages.filter(page=>state.opened.has(page.key)).length;
-      part.status.textContent=!seen?'미확인':(current?'현재':'열어봄')+(pages.length>1?' '+seen+'/'+pages.length:'');
-    }
+    drawMap(state);
+    if(!state.list.hidden)showList(state);
     if(selectedBefore?.key!==state.current?.key)state.content.scrollTop=0;
   }
   function select(state,page){
@@ -165,47 +202,72 @@
       if(node)state.content.scrollTop=Math.max(0,state.content.scrollTop+node.getBoundingClientRect().top-state.content.getBoundingClientRect().top-10);
     }else state.content.scrollTop=0;
   }
+  function prepareReferences(content){
+    const references=content.querySelectorAll('#kbc-comment-reference,#mob-comment-reference,#kcac-comment-reference,.attr-card>.kcr-comment-reference');
+    for(const ref of references){
+      if(ref.previousElementSibling?.classList.contains('evaluation-ref-toggle'))continue;
+      const toggle=makeButton('evaluation-ref-toggle','항목별 평가 보기');
+      toggle.setAttribute('aria-expanded','false');
+      toggle.onclick=()=>{
+        const expand=toggle.getAttribute('aria-expanded')!=='true';
+        toggle.setAttribute('aria-expanded',String(expand));
+        toggle.textContent=expand?'항목별 평가 접기':'항목별 평가 보기';
+      };
+      ref.before(toggle);
+    }
+  }
   function build(form,plan){
     const content=form.querySelector('.eval-content');
     if(!content)return null;
+    prepareReferences(content);
     const state={form,plan,content,target:document.getElementById(plan.target),opened:new Set(),available:[],parts:[],all:false};
     const nav=make('nav','evaluation-flow');nav.setAttribute('aria-label','단계별 평가');
-    const strip=make('div','evaluation-flow-strip');
+    const map=make('div','evaluation-flow-map');
     const location=make('div','evaluation-flow-location');location.setAttribute('role','status');
     const position=make('span','evaluation-flow-position'),title=make('strong',null);
     const detail=make('span','evaluation-flow-detail'),track=make('div','evaluation-progress');
-    location.append(position,title,detail);
-    const toggle=makeButton('evaluation-flow-toggle','항목 목록');
+    location.append(title,detail,position,track);
+    const toggle=makeButton('evaluation-flow-toggle','전체');
+    toggle.setAttribute('aria-label','전체 항목 목록');
     const toSteps=makeButton('evaluation-flow-to-steps','단계별 보기');
     const list=make('div','evaluation-flow-list');list.id=form.id+'-flow-list';
     toggle.setAttribute('aria-controls',list.id);closeList({list,toggle});
     const message=make('p','evaluation-flow-message');message.setAttribute('role','status');message.hidden=true;
-    strip.append(location,toggle,toSteps);
-    nav.append(strip,track,list,message);
+    map.append(toggle);
+    nav.append(map,toSteps,list,message);
     const footer=make('nav','evaluation-flow-footer');footer.setAttribute('aria-label','이전·다음 평가 단계');
     const previous=makeButton('evaluation-flow-previous','이전'),next=makeButton('evaluation-flow-next','다음');
-    footer.append(previous,next);
-    Object.assign(state,{nav,list,toggle,position,title,message,footer,previous,next,detail,track});
+    footer.append(previous,location,next);
+    Object.assign(state,{nav,map,list,toggle,position,title,message,footer,previous,next,detail,track});
     for(const [key,partTitle] of plan.steps){
       const nodes=Array.from(content.querySelectorAll('[data-eval-step="'+key+'"]'));
       if(!nodes.length)continue;
       const button=makeButton('evaluation-flow-choice','');
       const status=make('small',null,'미확인');
       button.append(make('strong',null,partTitle),status);
-      const part={key,title:partTitle,nodes,button,status};
-      button.addEventListener('click',()=>{select(state,unopened(state).find(page=>page.part===part)||state.pages.find(page=>page.part===part));toggle.focus({preventScroll:true});});
-      state.parts.push(part);list.appendChild(button);
+      const group=make('div','evaluation-flow-group'),jumps=make('div','evaluation-flow-jumps');
+      group.append(button,jumps);
+      const tab=makeButton('evaluation-flow-tab',key==='entry'&&form.id==='evalKtcc'?'대상 팀':compactNames[key]||partTitle);
+      const marks=make('span','evaluation-flow-marks');marks.setAttribute('aria-hidden','true');tab.append(marks);
+      map.insertBefore(tab,toggle);
+      const part={key,title:partTitle,nodes,button,status,group,jumps,tab,marks};
+      function jump(){
+        select(state,unopened(state).find(page=>page.part===part)||state.pages.find(page=>page.part===part));
+      }
+      tab.addEventListener('click',jump);
+      button.addEventListener('click',()=>{jump();tab.focus({preventScroll:true});});
+      state.parts.push(part);list.appendChild(group);
     }
     const toAll=makeButton('evaluation-flow-to-all','전체 평가표 보기');list.appendChild(toAll);
     toAll.addEventListener('click',()=>changeView(state,true));
     toSteps.addEventListener('click',()=>changeView(state,false));
     toggle.addEventListener('click',()=>{
-      list.hidden=!list.hidden;
-      toggle.setAttribute('aria-expanded',String(!list.hidden));
+      if(list.hidden)showList(state);else closeList(state);
     });
     nav.addEventListener('keydown',event=>{
       if(event.key==='Escape'&&!list.hidden){closeList(state);toggle.focus({preventScroll:true});event.stopPropagation();}
     });
+    form.addEventListener('pointerdown',event=>{if(!list.hidden&&!nav.contains(event.target))closeList(state);});
     const move=direction=>{
       if(!canUse(state)||state.all||!list.hidden)return;
       select(state,state.pages[state.pages.indexOf(state.current)+direction]);
@@ -249,27 +311,46 @@
     const tabs=form.querySelector('.sensory-attribute-switcher'),content=form.querySelector('.eval-content');
     const footer=make('nav','evaluation-flow-footer cup-step-footer');
     footer.setAttribute('aria-label','현재 컵의 평가 항목 이동');
-    const prev=makeButton('evaluation-flow-previous','‹ 이전'),next=makeButton('evaluation-flow-next','다음 ›');
+    const prev=makeButton('evaluation-flow-previous','이전'),next=makeButton('evaluation-flow-next','다음');
     const status=make('div','cup-step-status'),label=make('span'),track=make('div','evaluation-progress');
     status.setAttribute('role','status');
-    const tags=makeButton('cup-step-tags','태그 선택');
-    tags.hidden=true;
-    tags.onclick=()=>content.querySelector('.kcl-tag-launch:not(:disabled)')?.click();
-    status.append(label,track);footer.append(prev,status,tags,next);form.append(footer);
-    function tagShortcut(){
-      const trigger=content.querySelector('.kcl-tag-launch');
-      tags.hidden=!trigger||trigger.disabled||trigger.hidden||!!trigger.closest('[hidden]');
-      if(!tags.hidden)tags.setAttribute('aria-label',trigger.textContent);
-      footer.classList.toggle('with-tags',!tags.hidden);
+    status.append(label,track);footer.append(prev,status,next);form.append(footer);
+    const submit=content.querySelector('button[onclick="cuppingSubmitAll()"]');
+    const originalSlot=submit&&document.createComment('desktop-submit');
+    if(submit)submit.before(originalSlot);
+    const tools=makeButton('cup-flow-tools','기준·설정');
+    tools.setAttribute('aria-expanded','false');
+    form.append(tools);
+    function options(open){
+      form.toggleAttribute('data-cup-tools',open);
+      tools.setAttribute('aria-expanded',String(open));
+      tools.textContent=open?'평가로':'기준·설정';
+      content.scrollTop=0;
     }
-    new MutationObserver(tagShortcut).observe(content,{childList:true,subtree:true,attributes:true,attributeFilter:['disabled']});
-    tagShortcut();
+    tools.onclick=()=>options(!form.hasAttribute('data-cup-tools'));
+    form.addEventListener('click',event=>{
+      if(form.hasAttribute('data-cup-tools')&&event.target.closest('.attr-tab,.cup-nav,.multi-cup-navigation,.kcr-current-cup'))options(false);
+    },true);
+    function prepareCard(){
+      content.querySelector('.kcl-tag-launch')?.classList.add('cup-step-tags');
+      prepareReferences(content);
+    }
+    new MutationObserver(prepareCard).observe(content,{childList:true,subtree:true});
+    prepareCard();
     const buttons=()=>Array.from(tabs.querySelectorAll('.attr-tab'));
     let last=-1;
     function sync(reset=false){
       const all=buttons(),i=all.findIndex(btn=>btn.classList.contains('active'));
       footer.hidden=!canUse({form})||i<0;
+      tools.hidden=footer.hidden;
+      if(submit&&footer.hidden&&submit.parentNode===tabs)originalSlot.after(submit);
+      if(submit&&!footer.hidden&&submit.parentNode!==tabs)tabs.append(submit);
+      if(reset||footer.hidden)options(false);
       if(footer.hidden){last=-1;return;}
+      all.forEach((button,index)=>{
+        if(i===index)button.setAttribute('aria-current','step');
+        else button.removeAttribute('aria-current');
+      });
       if(i===last&&!reset)return;
       if(!reset&&last!==-1)animate(content,i-last);
       last=i;
@@ -279,6 +360,7 @@
     }
     function move(step){
       if(footer.hidden||!form.classList.contains('active'))return;
+      if(form.hasAttribute('data-cup-tools'))options(false);
       const all=buttons(),i=all.findIndex(btn=>btn.classList.contains('active'));
       if(i>=0)all[i+step]?.click();
     }
@@ -323,5 +405,5 @@
       if(message)toast(message,true);
     }
   }
-  window.KCLMobileScoreFlow=Object.freeze({install,revealInput,completeSessions,go});
+  window.KCLMobileScoreFlow=Object.freeze({install,revealInput,completeSessions,go,swipe});
 })();

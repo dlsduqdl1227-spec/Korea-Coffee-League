@@ -41,7 +41,10 @@
   function source() {
     var anchor = active && document.getElementById(active.id);
     var root = anchor && anchor.closest(sectionSelector);
-    if (!root || !root.getClientRects().length) return null;
+    // Compact grids use display:contents so the tag launcher shares a row
+    // with the score lock. Only its rendered button can stand in for that box.
+    if (!root || (!root.getClientRects().length &&
+        !(getComputedStyle(root).display === 'contents' && root.querySelector('.kcl-tag-launch')?.getClientRects().length))) return null;
     var current = context(root);
     if (active.context && (active.context.key !== current.key || active.context.owner !== current.owner)) return null;
     return root;

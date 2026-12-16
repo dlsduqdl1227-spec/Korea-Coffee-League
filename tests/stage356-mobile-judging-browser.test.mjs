@@ -175,6 +175,79 @@ test('mobile horizontal gestures keep sliders, cup selection, vertical scroll an
     assert.deepEqual(page.qaErrors,[]);
   }finally{await qa.close();api.close();}
 });
+test('balanced mobile maps keep the current attribute, controls and both directions visible',async()=>{
+  const api=await createRpcFixture(),qa=await createBrowserFixture({apiHandler:api.handle});
+  try{
+    const page=await qa.page(360,640,{hasTouch:true,isMobile:true,reducedMotion:'reduce'});
+    await page.goto(qa.origin+'/assessment/');
+    await page.evaluate(actor=>{_judge=actor;refreshParticipantAssignmentsForActiveComp_=()=>{};},api.actor);
+    for(const code of ['KBC','MOB','KCR','IKRC']){
+      await page.evaluate(code=>{
+        _selComp={code,currentRound:code==='KCR'?'예선':'결선',isActive:true,optionSettings:{}};
+        setEvaluationPurpose_('competition');
+        if(code==='KBC')startKbc();
+        if(code==='MOB')startMob();
+        if(code==='KCR')initCuppingEval([1,2,3,4,5,6,7,8,9],'예선평가','Blending',false,false,{id:'qa',label:'스테이션 1',start:1,end:9});
+        if(code==='IKRC')initIkrcSamples(['A-1','A-2','A-3'],{id:'qa',label:'A'});
+      },code);
+      const form=page.locator('.eval-wrap.active'),cup=['KCR','IKRC'].includes(code);
+      const map=form.locator(cup?'.sensory-attribute-switcher':'.evaluation-flow-map');
+      const next=form.locator('.evaluation-flow-next'),prev=form.locator('.evaluation-flow-previous');
+      assert.equal(await prev.textContent(),'이전');assert.equal(await next.textContent(),'다음');
+      await page.evaluate(()=>document.fonts.ready);
+      const geometry=await map.evaluate(el=>{
+        const cells=[...el.children].filter(b=>b.offsetHeight).map(b=>b.getBoundingClientRect());
+        const rows=[...new Set(cells.map(b=>b.top))];
+        return {counts:rows.map(y=>cells.filter(b=>b.top===y).length),fits:el.scrollWidth<=el.clientWidth+1&&cells.every(b=>b.height>=44)};
+      });
+      assert.deepEqual(geometry.counts,code==='IKRC'?[3,3]:[4,4],code);
+      assert.ok(geometry.fits,code);
+      const pages=cup?await map.locator('.attr-tab').count():Number((await form.locator('.evaluation-flow-position').innerText()).split('/')[1]);
+      let testedTag=false;
+      for(let index=0;index<pages;index++){
+        if(index)await next.evaluate(b=>b.click());
+        assert.equal(await map.locator('[aria-current=step]').count(),1,code+' '+index);
+        if(!cup)assert.equal(await map.locator('.evaluation-flow-marks i[data-current]').count(),1);
+        const content=form.locator('.eval-content');
+        if(!await content.locator('.score-row:visible,.score-display:visible').count())continue;
+        // Quick tags bind on the next animation frame, including after a cup change.
+        await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
+        const overflow=await content.evaluate(el=>Math.max(el.scrollHeight-el.clientHeight,el.scrollWidth-el.clientWidth));
+        assert.ok(overflow<=1,code+' step '+(index+1)+' overflow '+overflow);
+        const tag=content.locator('.kcl-tag-launch:visible').first();
+        if(!testedTag&&await tag.count()){
+          await tag.tap();
+          const dialog=page.locator('#kcl-smart-tag-picker[open]');
+          const field=dialog.locator('.kcl-tag-picker-custom input');
+          await field.fill('청사과 향',{timeout:3500});
+          await field.press('Enter');
+          assert.match(await dialog.locator('.kcl-tag-picker-selected').innerText(),/청사과 향/);
+          await dialog.locator('.kcl-tag-picker-done').tap();
+          testedTag=true;
+        }
+      }
+      assert.ok(testedTag,code);
+      if(cup){
+        await form.locator('.cup-flow-tools').tap({timeout:2500});
+        assert.ok(await form.locator('.evaluation-rubric').isVisible());
+        await form.locator('.cup-flow-tools').tap();
+        await prev.tap();
+        assert.ok(await form.locator('.attr-card .score-display').isVisible());
+      }else{
+        await form.locator('.evaluation-flow-toggle').tap();
+        await form.locator('.evaluation-page-jump').first().tap();
+        assert.equal(await form.locator('.score-row:visible').count(),1);
+        const range=form.locator('.score-row:visible input[type=range]').first();
+        await range.fill('4');
+        const score=await range.inputValue();
+        await next.tap();await prev.tap();
+        assert.equal(await range.inputValue(),score);
+        assert.ok(await form.locator('.evaluation-flow-list').isHidden());
+      }
+    }
+    assert.deepEqual(page.qaErrors,[]);
+  }finally{await qa.close();api.close();}
+});
 test('mobile O/X placard: individual target, explicit verdict, original verdict persisted only after sign-off',async()=>{
  const api=await createRpcFixture(),qa=await createBrowserFixture({apiHandler:api.handle});
  try{
@@ -208,6 +281,11 @@ test('mobile O/X placard: individual target, explicit verdict, original verdict 
    await modal.locator('[data-answer=O]').tap();
    assert.equal(await modal.locator('.ox-verdict b').innerText(),'O');
    await page.screenshot({path:out+'/'+code+'-placard.png'});
+   await swipe(modal.locator('.ox-verdict b'));
+   assert.match(await modal.locator('.ox-position').innerText(),/2번 문제/);
+   assert.ok(await modal.locator('[data-next]').isDisabled(),'a swipe cannot decide a new question');
+   await modal.locator('[data-prev]').tap();
+   assert.equal(await modal.locator('.ox-verdict b').innerText(),'O');
    await modal.locator('[data-close]').tap();
    await page.locator('#'+prefix+'-target-nav button').nth(1).tap();
    assert.equal(await begin.textContent(),'O/X 팻말 시작');

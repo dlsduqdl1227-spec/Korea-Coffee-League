@@ -2058,17 +2058,17 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <script defer src="/assets/station-manager.js?v=355"></script>
 <link rel="stylesheet" href="/assets/touch-controls.css?v=252">
 <link rel="stylesheet" href="/assets/smart-tag-picker.css?v=260">
-<script defer src="/assets/smart-tag-picker.js?v=260"></script>
+<script defer src="/assets/smart-tag-picker.js?v=359"></script>
 <link rel="stylesheet" href="/assets/multi-cup-navigation.css?v=253">
 <link rel="stylesheet" href="/assets/operational-health.css?v=278">
 <link rel="stylesheet" href="/assets/evaluation-attribute-layout.css?v=20261214">
 <link rel="stylesheet" href="/assets/competition-planning.css?v=353">
 <script src="/assets/competition-planning.js?v=356"></script>
 <script src="/assets/evaluation-navigation.js?v=328"></script>
-<link rel="stylesheet" href="/assets/mobile-score-flow.css?v=355">
-<script src="/assets/mobile-score-flow.js?v=357"></script>
+<link rel="stylesheet" href="/assets/mobile-score-flow.css?v=359">
+<script src="/assets/mobile-score-flow.js?v=359"></script>
 <link rel="stylesheet" href="/assets/cupping-placard.css?v=357">
-<script src="/assets/cupping-placard.js?v=357"></script>
+<script src="/assets/cupping-placard.js?v=359"></script>
 <script src="/assets/operational-health.js?v=345"></script>
 <link rel="stylesheet" href="/assets/kcl-appearance.css?v=327">
 <link rel="stylesheet" href="/assets/ktcc-finals.css?v=302">
@@ -3124,10 +3124,12 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
       <div class="yn-row"><div class="yn-label">Section 1 국가 답안 정답</div><div class="yn-btns"><button class="yn-btn" id="mocS1CountryY" onclick="setMocCountryBonus(1,true)">O</button><button class="yn-btn on-n" id="mocS1CountryN" onclick="setMocCountryBonus(1,false)">X</button></div></div>
       <div class="yn-row"><div class="yn-label">Section 2 국가 답안 정답</div><div class="yn-btns"><button class="yn-btn" id="mocS2CountryY" onclick="setMocCountryBonus(2,true)">O</button><button class="yn-btn on-n" id="mocS2CountryN" onclick="setMocCountryBonus(2,false)">X</button></div></div>
       <div class="section-label">답안 메모 · 선택</div>
-      <input type="text" id="moc-s1-farm" placeholder="Section 1 농장명 메모 (선택)">
-      <input type="text" id="moc-s1-process" placeholder="Section 1 발효방식 메모 (선택)">
-      <input type="text" id="moc-s2-farm" placeholder="Section 2 농장명 메모 (선택)">
-      <input type="text" id="moc-s2-process" placeholder="Section 2 발효방식 메모 (선택)">
+      <div class="answer-notes">
+        <input type="text" id="moc-s1-farm" aria-label="세션 1 농장명 메모" placeholder="세션 1 농장명">
+        <input type="text" id="moc-s1-process" aria-label="세션 1 발효방식 메모" placeholder="세션 1 발효방식">
+        <input type="text" id="moc-s2-farm" aria-label="세션 2 농장명 메모" placeholder="세션 2 농장명">
+        <input type="text" id="moc-s2-process" aria-label="세션 2 발효방식 메모" placeholder="세션 2 발효방식">
+      </div>
     </div>
 
     <section data-eval-step="finish">
@@ -5741,7 +5743,9 @@ function renderEvaluationDisqualification_(code, evalId, anchorSelector) {
     '<div class="review-edit-help" style="margin-top:10px;margin-bottom:0">관리자 또는 해당 대회 팀장만 수동 실격을 저장할 수 있습니다. 시간초과 실격은 대회별 기준으로 자동 반영됩니다.</div>';
   if (!old) {
     var anchor = anchorSelector ? content.querySelector(anchorSelector) : null;
-    content.insertBefore(panel, anchor || null);
+    // A step's submit button can be nested in its own section.
+    if (anchor) anchor.before(panel);
+    else content.appendChild(panel);
   }
 }
 function rerenderCurrentEvaluationDisqualification_(code) {
