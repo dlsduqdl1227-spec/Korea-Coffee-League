@@ -84,6 +84,35 @@
 .eval-wrap[data-eval-view="steps"] .eval-content{padding-block:10px}
 .eval-wrap[data-eval-view="steps"] .eval-content .score-row{padding-block:10px}
 .eval-wrap[data-eval-view="steps"] .eval-content .score-row-name{letter-spacing:-.02em;line-height:1.35}
+/* In short landscape viewports the original stacked header alone can fill
+   the screen. Let the left controls scroll independently of the score. */
+@media (orientation:landscape) and (min-width:540px) and (max-height:540px){
+  .eval-wrap.active:is([data-eval-view="steps"],:has(>.cup-step-footer:not([hidden]))){
+    --rail:clamp(240px,39vw,370px);
+    --dock:calc(66px + var(--safe-bot));
+    padding-right:calc(100% - var(--rail))!important;
+    padding-left:0!important;
+    overflow-y:auto!important;overflow-x:hidden!important;
+    .eval-header{padding-inline:12px!important;gap:8px}
+    .eval-title{font-size:16px}
+    .eval-header>div:first-child{min-width:0}
+    .eval-header>div:last-child{flex-shrink:0}
+    .eval-total-val{white-space:nowrap}
+    &#evalMob .eval-header{display:grid!important;grid-template-columns:minmax(0,1fr);gap:6px}
+    &#evalMob .eval-header>div{width:100%!important;min-width:0!important}
+    .eval-content,.evaluation-flow-footer{
+      box-sizing:border-box;position:fixed;left:var(--rail);right:0;width:auto;
+      max-width:none;max-height:none;margin:0;border-left:1px solid var(--border);
+    }
+    .eval-content{top:var(--safe-top);bottom:var(--dock);height:auto!important;padding-inline:12px max(12px,var(--safe-right))}
+    .evaluation-flow-footer{bottom:0;min-height:var(--dock);padding-right:max(8px,var(--safe-right))}
+    .evaluation-flow-footer.with-tags .cup-step-status{font-size:12px}
+    .evaluation-flow-list{max-height:none}
+    .sensory-attribute-switcher{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+    #cupping-attr-tabs,#ikrc-attr-tabs{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+    .target-quick-panel,.evaluation-flow,.multi-cup-navigation,.cup-nav{width:100%!important}
+  }
+}
 @media(prefers-reduced-motion:no-preference){
   .evaluation-progress::before{transition:width .18s ease-out}
 }

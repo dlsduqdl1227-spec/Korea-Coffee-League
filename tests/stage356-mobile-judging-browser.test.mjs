@@ -46,6 +46,10 @@ test('mobile horizontal gestures keep sliders, cup selection, vertical scroll an
         assert.equal(await status.textContent(),next);
       }
       assert.equal((await inspectPage(page)).pageOverflow,false,code);
+      await page.setViewportSize({width:844,height:390});
+      assert.ok(await content.evaluate(el=>el.clientHeight>=280),'usable landscape scoring area: '+code);
+      assert.equal(await status.textContent(),next);
+      await page.setViewportSize({width:375,height:730});
       await swipe(content,150);
       assert.equal(await status.textContent(),start,code);
     }
@@ -70,6 +74,11 @@ test('mobile O/X placard: individual target, explicit verdict, original verdict 
    },{actor:api.actor,cfg});
    const form=page.locator('.eval-wrap.active'),modal=page.locator('.kcl-placard');
    const begin=form.locator('[data-ox-start]');
+   await page.setViewportSize({width:320,height:568});
+   assert.ok(await begin.evaluate(btn=>btn.getBoundingClientRect().bottom<=btn.closest('.eval-content').getBoundingClientRect().bottom),'placard starts above fold');
+   await page.setViewportSize({width:844,height:390});
+   assert.ok(await form.locator('.eval-content').evaluate(el=>el.clientHeight>=280));
+   await page.setViewportSize({width:360,height:740});
    if(!isMoc)assert.equal(await form.locator('#ktcc-tournament-block').isVisible(),false);
    await begin.tap();
    await modal.locator('[data-answer=X]').tap();
@@ -85,6 +94,11 @@ test('mobile O/X placard: individual target, explicit verdict, original verdict 
    assert.equal(await begin.textContent(),'O/X 팻말 시작');
    await page.locator('#'+prefix+'-target-nav button').first().tap();
    assert.match(await begin.textContent(),/1\//);
+   await page.evaluate(code=>{
+     hideEval();
+     if(code==='MOC')initMocTargets([12,13]);else initKtccTargets([{num:12,teamName:'파도'},{num:13,teamName:'바다'}]);
+   },code);
+   assert.match(await begin.textContent(),/1\//,'resume original roster after leaving');
    await page.evaluate(code=>code==='MOC'?mocRequestSign():ktccRequestSign(),code);
    assert.match(await modal.locator('.ox-position').textContent(),/2번 문제/,'signing too early reopens the missing question');
    const marks=isMoc?'OOXO':'OXXOOO';

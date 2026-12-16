@@ -3077,12 +3077,12 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
   <div class="eval-content">
     <section data-eval-step="entry">
     <div class="eval-hero-logo" data-comp-logo="MOC"></div>
+    <button type="button" class="btn" data-ox-start onclick="KCLPlacard.launch('MOC')">O/X 팻말 시작</button>
     <div class="section-label">개인 참가자 정보 / 운영 팀 설정</div>
     <input type="text" id="moc-team-label" placeholder="운영 팀 구분 (예: 1팀, A조)" style="margin-bottom:14px">
     <input type="text" id="moc-player-name" placeholder="참가자 표기 (예: 참가자 1)">
     <input type="number" id="moc-player-num" placeholder="참가자 번호" inputmode="numeric" oninput="applyParticipantNumberInput_('MOC','moc-player-num','moc-player-name')">
 
-    <button type="button" class="btn" data-ox-start onclick="KCLPlacard.launch('MOC')">O/X 팻말 시작</button>
     <div class="sub-section"><div class="sub-section-title" id="moc-rule-title">예선: 10잔 중 4잔 감별</div></div>
     <p style="font-size:12px;color:var(--text-3);margin-bottom:12px;line-height:1.6" id="moc-rule-desc">
       Section1과 Section2 각각 5잔 중 지정 국가 2잔씩 총 4잔.<br>각 정답 +1점, 4개 모두 정답 시 가산점 +1점
@@ -3166,6 +3166,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 
     <div class="section-label">평가 대상 팀</div>
     <div class="cup-nav quick-target-nav" id="ktcc-target-nav" style="margin-bottom:14px"></div>
+    <button type="button" class="btn" data-ox-start onclick="KCLPlacard.launch('KTCC')">O/X 팻말 시작</button>
     <p style="font-size:12px;color:var(--text-3);line-height:1.6;margin-bottom:16px">
       KTCC는 운영진이 1팀씩 평가합니다. 4테이블 운영 시 각 운영진이 담당 테이블 번호를 기준으로 팀을 순서대로 입력하고, 최종 검수는 KTCC 팀장이 진행합니다.
     </p>
@@ -3174,7 +3175,6 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
     <input type="text" id="ktcc-op-team-label" placeholder="담당 테이블 번호 (예: 1번 테이블)" style="margin-bottom:14px" onblur="this.value=ktccFormatTableLabel_(this.value)">
     <input type="text" id="ktcc-team-name" placeholder="팀 표기 (예: 1팀)">
     <input type="number" id="ktcc-team-num" placeholder="팀 번호" inputmode="numeric" oninput="applyParticipantNumberInput_('KTCC','ktcc-team-num','ktcc-team-name')">
-    <button type="button" class="btn" data-ox-start onclick="KCLPlacard.launch('KTCC')">O/X 팻말 시작</button>
     <div id="ktcc-tournament-block" style="display:none;margin-bottom:14px">
       <div class="section-label">결선 토너먼트 기록</div>
       <select id="ktcc-match-stage" style="margin-bottom:8px" onchange="saveCurrentKtccDraft_()">
@@ -5324,6 +5324,7 @@ function installBrowserBackGuard_() {
   });
 }
 var _evaluationViewGeneration = 0;
+var _openedCuppingRosters = new WeakSet();
 function showEval(id) {
   var motion=window.KCLPageMotion,previousView=motion&&motion.activeView();
   var viewGeneration = ++_evaluationViewGeneration;
@@ -5342,7 +5343,18 @@ function showEval(id) {
   if(window.KCLMobileScoreFlow)KCLMobileScoreFlow.install(evaluation);
   window.scrollTo(0, 0);
   if(motion)motion.reveal(evaluation,previousView);
-  if (id==='evalMoc'||id==='evalKtcc') kclMaybeRestoreDraftForActiveEval_();
+  if (id==='evalMoc'||id==='evalKtcc') {
+    // Only the first entry for a selected roster prompts, never a switch
+    // between contestants in that roster or a delayed tap on the placard.
+    var roster=(id==='evalMoc'?_moc:_ktcc).targets;
+    if(roster&&!_openedCuppingRosters.has(roster)){
+      _openedCuppingRosters.add(roster);
+      if(!_kclDraftApplying){
+        delete _kclDraftPrompted[kclDraftKey_()];
+        kclMaybeRestoreDraftForActiveEval_();
+      }
+    }
+  }
   try {
     setTimeout(function(){
       if (viewGeneration !== _evaluationViewGeneration) return;
@@ -20848,7 +20860,7 @@ function kclRestoreDraftForCode_(code, draft) {
   } catch(e) {
     toast('임시저장 복원 중 오류가 발생했습니다: ' + (e && e.message ? e.message : e), true);
   } finally {
-    if(code==='KBC'){
+    if(['KBC','MOC','KTCC'].includes(code)){
       _kclDraftApplying=false;
       if(restored)kclSaveActiveEvalDraftNow_(true);
     }else setTimeout(function(){ _kclDraftApplying = false; if (restored) kclSaveActiveEvalDraftNow_(true); }, 250);
@@ -20886,6 +20898,30 @@ function kclMaybeRestoreDraftForActiveEval_() {
   if (!code || !key || _kclDraftPrompted[key]) return;
   var raw = null, draft = null;
   try { if(code==='KBC')draft=kbcReadDraft_();else{raw = localStorage.getItem(key); if (raw) draft = JSON.parse(raw);} } catch(e) { draft = null; }
+  if(code==='MOC'||code==='KTCC'){
+    var roster=(code==='MOC'?_moc:_ktcc).targets||[];
+    var matchesRoster=function(value){
+      var targets=value?.state?.[code.toLowerCase()]?.targets;
+      return Array.isArray(targets)&&targets.length===roster.length&&targets.every(function(t,i){
+        var current=roster[i];
+        return String(t.num)===String(current.num)&&String(t.playerName||t.teamName||'')===String(current.playerName||current.teamName||'');
+      });
+    };
+    if(!draft){
+      // A pre-upgrade draft used only the round and actor. Migrate it only
+      // when every number and name matches in exactly the same order.
+      var oldKey=key.replace(/_targets[0-9-]+::/,'::');
+      if(oldKey!==key)try{
+        var previous=JSON.parse(localStorage.getItem(oldKey)||'null');
+        if(matchesRoster(previous)){
+          localStorage.setItem(key,JSON.stringify(previous));
+          draft=previous;
+          localStorage.removeItem(oldKey);
+        }
+      }catch(e){}
+    }
+    if(draft&&!matchesRoster(draft))return;
+  }
   if (code==='KBC'&&draft&&!kbcDraftMatchesEntrant_(draft,participantAssignmentByNumber_('KBC',_kbcDraftUnit)))draft=null;
   if (!draft || !draft.updatedAt) {if(code==='KBC'){_kbcDraftUnit=previousKbcUnit;_kbcDraftParticipantId=previousKbcId;}return;}
   _kclDraftPrompted[key] = true;
