@@ -97,6 +97,15 @@ try{
   });
   // Let startKcac's existing delayed initial-render callback finish before acting.
   await page.evaluate(()=>new Promise(resolve=>setTimeout(resolve,100)));
+  async function openFirstScore(){
+    const menu=page.locator('#evalKcac .evaluation-flow-toggle');
+    if(await menu.isVisible()){
+      await menu.click();
+      await page.locator('#evalKcac .evaluation-flow-choice').filter({hasText:'점수·태그'}).click();
+      assert.equal(await page.locator('#kcac-attrs .score-row:visible').count(),1);
+    }
+  }
+  await openFirstScore();
   await openPicker(page,'#kcac-attrs');
   assert.ok(await page.locator(picker+' nav button').count()>=2);
   await page.locator(picker+' .kcl-tag-picker-option').first().click();
@@ -109,8 +118,11 @@ try{
   await page.evaluate(()=>switchKcacJar(1));await page.evaluate(()=>switchKcacJar(0));
   assert.equal(await page.evaluate(()=>JSON.stringify(_kcac.jars[0].smartTags)),kcacState);
   if(width===390){
-   await page.setViewportSize({width:390,height:250});
+   await openFirstScore();
    await openPicker(page,'#kcac-attrs');
+   // A software keyboard reduces the viewport after opening the search field.
+   await page.setViewportSize({width:390,height:250});
+   await page.waitForSelector('#kcl-smart-tag-picker.kcl-tag-short',{timeout:2500});
    assert.equal(await page.locator(picker).evaluate(el=>el.classList.contains('kcl-tag-short')),true);
    await page.locator(picker+' .kcl-tag-picker-done').scrollIntoViewIfNeeded();
    assert.equal(await page.locator(picker+' .kcl-tag-picker-done').evaluate(el=>{const r=el.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight;}),true,'landscape/keyboard height must not clip confirmation');
