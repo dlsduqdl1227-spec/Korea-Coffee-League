@@ -77,10 +77,20 @@ try{
  assert.equal(await home.locator('.home-competitions, [data-kcl-code], a[href^="/competition/"]').count(),0);
  assert.equal(await home.getByRole('link',{name:'KCR 이론시험 응시',exact:true}).count(),0);
  await check(home,'home');
+ // Chromium can resolve setViewportSize before the new vw-based grid
+ // track is painted. Sample all aligned edges in a single layout pass.
+ async function measureHome(page,width,height){
+  await page.setViewportSize({width,height});
+  await page.waitForFunction(w=>innerWidth===w,width);
+  return page.evaluate(async()=>{
+   await document.fonts.ready;
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
+   const box=sel=>document.querySelector(sel).getBoundingClientRect().toJSON();
+   return {hero:box('.home-welcome'),heading:box('#home-title'),logo:box('.home-welcome-brand'),nav:box('.home-role-nav')};
+  });
+ }
  for(const width of [768,1440]){
-  await home.setViewportSize({width,height:900});
-  const hero=await welcome.boundingBox(),heading=await home.locator('#home-title').boundingBox();
-  const logo=await home.locator('.home-welcome-brand').boundingBox(),nav=await home.locator('.home-role-nav').boundingBox();
+  const {hero,heading,logo,nav}=await measureHome(home,width,900);
   assert.ok(logo.y+logo.height<=heading.y&&hero.y+hero.height<nav.y,'horizontal branding sits above the title and menu');
   assert.ok(Math.abs(logo.x-heading.x)<1&&Math.abs(logo.width-heading.width)<1,'the logo and headline share the same horizontal bounds');
   const tops=await home.locator('.home-role-nav a:visible').evaluateAll(cards=>cards.map(card=>card.getBoundingClientRect().top));
@@ -92,7 +102,7 @@ try{
  const phone=await qa.page(320,568,{isMobile:true,hasTouch:true,reducedMotion:'reduce'});
  await phone.goto(qa.origin+'/');
  for(const [width,height] of [[320,568],[360,720],[390,844],[620,740]]){
-  await phone.setViewportSize({width,height});
+  const {logo,heading}=await measureHome(phone,width,height);
   const list=await phone.locator('.home-role-nav').evaluate(el=>{
    const {left,width,bottom}=el.getBoundingClientRect();
    const rows=Array.from(el.querySelectorAll('a')).filter(a=>a.getClientRects().length).map(a=>{
@@ -113,7 +123,6 @@ try{
    assert.ok(row.height>=(i<2?68:44)&&row.nameSize>=(i<2?16:14)&&row.nameFits&&row.hasArrow,'readable role links at '+width);
   });
   assert.ok(list.bottom<=height,'all three entrances are visible at '+width+'×'+height);
-  const logo=await phone.locator('.home-welcome-brand').boundingBox(),heading=await phone.locator('#home-title').boundingBox();
   assert.ok(logo.y+logo.height<=heading.y&&heading.y+heading.height<=list.rows[0].top,'mobile branding sits above the menu');
   assert.ok(Math.abs(logo.x-heading.x)<1&&Math.abs(logo.width-heading.width)<1,'logo and title align on a '+width+'px phone');
   const compactGuide=await phone.locator('.home-guide-item').evaluateAll(rows=>rows.map(row=>{
