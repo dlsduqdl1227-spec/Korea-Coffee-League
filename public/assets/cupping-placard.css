@@ -77,3 +77,8 @@
 .kcl-placard .ox-verdict b{font-size:min(98vw,calc(100dvh - 352px))}
 @media(max-height:520px){.kcl-placard[open]{gap:3px;padding-block:4px}.kcl-placard .ox-verdict b{font-size:34dvh}.kcl-placard .ox-choices b{font-size:22dvh}}
 @media(max-height:520px){.kcl-placard[open]{grid-template-rows:auto auto auto auto minmax(90px,1fr) auto}.kcl-placard .ox-points{padding:2px 12px;font-size:13px}.kcl-placard .ox-verdict{display:flex;justify-content:center;align-items:center;gap:16px}.kcl-placard .ox-verdict b{font-size:min(38dvh,calc(100dvh - 230px))}.kcl-placard .ox-choices b{font-size:18dvh}.kcl-placard button{min-height:40px}.ox-sheet{padding:12px 18px}.ox-sheet h3{margin:0}.ox-sheet footer{margin-top:6px}}
+@media(max-height:360px) and (orientation:landscape){
+  .kcl-placard .ox-choices{min-height:0}
+  .kcl-placard .ox-choices button{padding-block:2px;line-height:1.2}
+  .kcl-placard .ox-choices b{font-size:16dvh}
+}

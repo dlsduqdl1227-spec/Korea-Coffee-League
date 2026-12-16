@@ -346,6 +346,13 @@ test('mobile O/X placard: individual target, explicit verdict, original verdict 
    await page.setViewportSize({width:360,height:740});
    if(!isMoc)assert.equal(await form.locator('#ktcc-tournament-block').isVisible(),false);
    await begin.tap();
+   await page.setViewportSize({width:568,height:320});
+   assert.ok(await modal.evaluate(d=>{
+     const buttons=d.querySelector('.ox-choices').getBoundingClientRect();
+     return buttons.top>=d.querySelector('.ox-points').getBoundingClientRect().bottom&&
+       buttons.bottom<=d.querySelector('footer').getBoundingClientRect().top&&d.scrollHeight<=d.clientHeight+1;
+   }),code+' landscape verdict choices clear the score and navigation');
+   await page.setViewportSize({width:360,height:740});
    await modal.locator('[data-answer=X]').tap();
    await page.screenshot({path:out+'/'+code+'-first.png'});
    assert.deepEqual(page.qaErrors,[]);
