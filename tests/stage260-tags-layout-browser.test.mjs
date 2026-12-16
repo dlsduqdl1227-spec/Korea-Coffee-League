@@ -1,3 +1,4 @@
+import {openFullSheet} from './helpers/browser-fixture.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createBrowserFixture,inspectPage} from './helpers/browser-fixture.mjs';
@@ -45,9 +46,11 @@ try{
   assert.equal(await page.evaluate(()=>_cupping.cups[0].flavorTagIds[0]),id);
   await page.screenshot({path:`tmp/stage260-qa/kcr-${width}.png`});
   await page.evaluate(()=>{hideEval();_selComp={code:'KBC',name:'KBC',currentRound:'예선'};startKbc();});
+  await openFullSheet(page);
   await custom(page,'#evalKbc','직접 기록 향미');
   assert.match(await page.evaluate(()=>JSON.stringify(kbcCollectTagPayload_())),/직접 기록 향미/);
   await page.evaluate(()=>{hideEval();_selComp={code:'MOB',name:'MOB',currentRound:'예선'};startMob();});
+  await openFullSheet(page);
   await custom(page,'#evalMob','은은한 꽃향');
   assert.equal((await inspectPage(page)).pageOverflow,false);
   assert.deepEqual(page.qaErrors,[]);assert.deepEqual(page.qaMissing,[]);await page.close();

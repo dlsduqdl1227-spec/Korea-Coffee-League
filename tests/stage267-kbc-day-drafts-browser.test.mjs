@@ -1,3 +1,4 @@
+import {openFullSheet} from './helpers/browser-fixture.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createRpcFixture} from './helpers/rpc-fixture.mjs';
@@ -16,6 +17,7 @@ try {
   await page.locator('#admin-section-planning #admin-config-card-KBC').waitFor({state:'attached'});
   await page.evaluate(a=>{hideOverlay();_judge=a;_selComp={code:'KBC',name:'KBC',currentRound:'본선',optionSettings:{kbcMainDay:'1'},isActive:true};startKbc();},api.actor);
   await page.waitForFunction(()=>participantListForCode_('KBC').length===20);
+  await openFullSheet(page);
   assert.deepEqual(await page.locator('#kbc-main-day option').allTextContents(),['본선 1일차','본선 2일차']);
   assert.equal(await page.locator('#kbc-participant-select option').count(),11);
   await page.locator('#kbc-participant-select').selectOption('0');

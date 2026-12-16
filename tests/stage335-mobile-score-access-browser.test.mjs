@@ -22,7 +22,7 @@ test('mobile assessment steps find unopened sections without clearing fields or 
     assert.deepEqual(await kbc.locator('.evaluation-flow-choice:visible strong').allTextContents(),
       ['참가자','서비스','에스프레소','시그니처','기물 운용','코멘트','시간·제출']);
     await kbc.getByRole('button',{name:/시간·제출 미확인/}).tap();
-    await kbc.locator('button[onclick="kbcSubmit()"]').tap();
+    await kbc.locator('.evaluation-flow-next').tap();
     assert.equal(await title.textContent(),'서비스');
     assert.match(await kbc.locator('.evaluation-flow-message').textContent(),/아직 열지 않은/);
     await kbc.locator('#kbc-service-rows input[type=range]').first().evaluate(slider=>{

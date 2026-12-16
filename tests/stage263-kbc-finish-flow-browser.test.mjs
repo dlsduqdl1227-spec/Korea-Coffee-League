@@ -1,3 +1,4 @@
+import {openFullSheet} from './helpers/browser-fixture.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createBrowserFixture,inspectPage} from './helpers/browser-fixture.mjs';
@@ -27,6 +28,7 @@ try {
     });
     for(const round of ['예선','본선','결선']) {
       await page.evaluate(round=>{hideOverlay();hideEval();_selComp={code:'KBC',name:'KBC',currentRound:round,isActive:true};startKbc();},round);
+      await openFullSheet(page);
       assert.equal(await page.locator('#kbc-auto-comment-reset').count(),0);
       const order=await page.evaluate(()=>{
         const ids=['kbc-machine-rows','kbc-comment','kbc-end-time','kbc-final-big'];

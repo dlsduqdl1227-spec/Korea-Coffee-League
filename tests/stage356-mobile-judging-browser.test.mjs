@@ -5,6 +5,37 @@ import {createRpcFixture} from './helpers/rpc-fixture.mjs';
 import {createBrowserFixture,inspectPage} from './helpers/browser-fixture.mjs';
 
 const out='tmp/stage356-mobile';fs.mkdirSync(out,{recursive:true});
+test('MOC and KTCC use one page at a time on small phones, non-touch windows and desktop',async()=>{
+  const api=await createRpcFixture(),qa=await createBrowserFixture({apiHandler:api.handle});
+  try{
+    for(const [w,h,touch] of [[320,568,true],[390,740,false],[1280,800,false]]){
+      const p=await qa.page(w,h,{isMobile:touch,hasTouch:touch,reducedMotion:'reduce'});
+      await p.goto(qa.origin+'/assessment/');
+      for(const code of ['MOC','KTCC']){
+        await p.evaluate(({actor,code})=>{
+          _judge=actor;refreshParticipantAssignmentsForActiveComp_=()=>{};
+          _selComp={code,currentRound:'결선',isActive:true,optionSettings:{},finalFormat:code==='MOC'?'direct':'points'};
+          setEvaluationPurpose_('competition');
+          if(code==='MOC')initMocTargets([12,13,14]);
+          else initKtccTargets([{num:12,teamName:'파도'},{num:13,teamName:'바다'}]);
+        },{actor:api.actor,code});
+        const form=p.locator('.eval-wrap.active'),next=form.locator('.evaluation-flow-next');
+        for(let i=1;i<=5;i++){
+          assert.match(await form.locator('.evaluation-flow-footer').innerText(),new RegExp(i+' / 5'));
+          const box=await form.locator('.eval-content').evaluate(e=>[e.scrollWidth-e.clientWidth,e.scrollHeight-e.clientHeight]);
+          assert.ok(box.every(n=>n<=1),code+' '+w+' step '+i+': '+box);
+          const rect=await next.boundingBox();
+          assert.ok(rect&&rect.y+rect.height<=h+1);
+          if(i<5)await next.click();
+        }
+        await form.locator('.evaluation-flow-previous').click();
+        assert.match(await form.locator('.evaluation-flow-footer').innerText(),/4 \/ 5/);
+      }
+      assert.deepEqual(p.qaErrors,[]);
+      await p.close();
+    }
+  }finally{await qa.close();api.close();}
+});
 test('field flow: separate stopwatch, unanswered countries, reversible section void and team changes',async()=>{
   const api=await createRpcFixture(),qa=await createBrowserFixture({apiHandler:api.handle});
   try{

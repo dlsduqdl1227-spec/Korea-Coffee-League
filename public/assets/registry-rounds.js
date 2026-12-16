@@ -10,7 +10,7 @@
  var dateSelect=document.getElementById('kbc-roster-date');
  dateSelect.onchange=function(){choose('finals','본선',dateSelect.value||'main');};
  function has(value){return String(value==null?'':value).trim()!=='';}
- function separateMain(code){return ['MOC','KBC'].includes(code);}
+ function separateMain(code){return registryHasMainRound_(code);}
  function code(){return selectedCompetitionCode_();}
  function assigned(row,round){if(round==='예선')return (row.extra||{}).kcrPrelimPending!==true&&has(participantPrimaryNumber_(row.competitionCode||code(),row));return has(round==='본선'?row.mainCupNo:row.finalCupNo);}
  function round(){return phase==='prelim'?'예선':phase==='all'?'':finalRound;}

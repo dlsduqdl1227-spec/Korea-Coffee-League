@@ -17,7 +17,6 @@
       ['entry','평가 대상 팀'],['session1','세션 1'],['session2','세션 2'],['session3','세션 3'],['finish','시간·서명 제출']]}
   };
   const states=new WeakMap();
-  const media=window.matchMedia('(max-width:1024px) and (any-pointer:coarse)');
   const make=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text)el.textContent=text;return el;};
   const makeButton=(cls,text)=>{const el=make('button',cls,text);el.type='button';return el;};
   const visibleByRole=(node,form)=>{
@@ -34,7 +33,7 @@
   };
   const stepsFor=state=>state.parts.filter(part=>part.nodes.some(node=>visibleByRole(node,state.form)));
   const unopened=state=>state.pages.filter(page=>!state.opened.has(page.key));
-  const canUse=state=>(media.matches||(window.KCLRolePreviewFrame&&innerWidth<=760))&&state.form.classList.contains('active');
+  const canUse=state=>state.form.classList.contains('active');
   const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
   function animate(content,direction){
     content.scrollTop=0;
@@ -174,7 +173,7 @@
     if(direction)animate(state.content,direction);
   }
   function submitButton(state){
-    if(state.form.dataset.evalView==='steps'&&state.current?.part.key==='finish'&&state.form.querySelector('[data-ox-start]')){
+    if(state.form.dataset.evalView==='steps'&&state.current?.part.key==='finish'&&state.form.id!=='evalKcac'){
       // The dock is the single visible action. Reuse the normal button handler
       // so it still respects locks, field checks and confirmation signatures.
       const btn=state.form.querySelector(state.plan.submit);
@@ -258,7 +257,7 @@
       button.addEventListener('click',()=>{jump();tab.focus({preventScroll:true});});
       state.parts.push(part);list.appendChild(group);
     }
-    const toAll=makeButton('evaluation-flow-to-all','전체 평가표 보기');list.appendChild(toAll);
+    const toAll=makeButton('evaluation-flow-to-all','전체 평가표 보기');list.prepend(toAll);
     toAll.addEventListener('click',()=>changeView(state,true));
     toSteps.addEventListener('click',()=>changeView(state,false));
     toggle.addEventListener('click',()=>{
@@ -304,7 +303,6 @@
     if(signature)observer.observe(signature,{subtree:true,attributes:true,attributeFilter:['style']});
     const attrs=form.querySelector('#kcac-attrs');
     if(attrs)observer.observe(attrs,{childList:true});
-    media.addEventListener('change',()=>update(state));
     return state;
   }
   function cupControls(form){
@@ -367,11 +365,9 @@
     prev.onclick=()=>move(-1);next.onclick=()=>move(1);
     swipe(content,move);
     new MutationObserver(()=>sync()).observe(tabs,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
-    media.addEventListener('change',()=>sync(true));
     return ()=>sync(true);
   }
   function install(form){
-    if(new URLSearchParams(location.search).get('paperEntry')==='1')return;
     if(form.querySelector('.sensory-attribute-switcher')){
       if(!states.has(form))states.set(form,cupControls(form));
       states.get(form)();return;
@@ -379,7 +375,7 @@
     if(!plans[form.id])return;
     let state=states.get(form);
     if(!state){state=build(form,plans[form.id]);if(!state)return;states.set(form,state);}
-    closeList(state);update(state,true);
+    state.all=false;closeList(state);update(state,true);
   }
   function revealInput(node){
     const section=node?.closest('[data-eval-step]'),state=section&&states.get(section.closest('.eval-wrap'));

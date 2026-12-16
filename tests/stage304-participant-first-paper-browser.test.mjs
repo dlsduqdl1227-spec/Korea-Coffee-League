@@ -1,3 +1,4 @@
+import {openFullSheet} from './helpers/browser-fixture.mjs';
 import assert from 'node:assert/strict';
 import {createPaperEntryFixture} from './helpers/paper-entry-fixture.mjs';
 import {createBrowserFixture,inspectPage} from './helpers/browser-fixture.mjs';
@@ -32,16 +33,19 @@ try{
  assert.equal(await page.locator('#paper-roster input').first().isDisabled(),true,'judges cannot be selected before the player');
  let first=await begin(page,'KBC','1');await first.waitForFunction(()=>document.getElementById('kbc-num').value==='1');
  assert.equal(await first.locator('#kbc-participant-select').isDisabled(),true);assert.equal(await first.locator('#kbc-num').getAttribute('readonly'),'');
+ await openFullSheet(first);
  await first.locator('#kbc-comment').fill('선수1 심사위원1 초안');const firstScope=await first.evaluate(()=>_paperEntryFrameContext.draftScope);
  await page.locator('#paper-judge-tabs button').nth(1).click();
  await page.waitForFunction(()=>_paperWorkspace.frames[1]?.contentWindow._paperEntryFrameContext);
  let second=page.frames().find(f=>f!==page.mainFrame()&&f!==first&&f.url().includes('paperEntry=1'));
+ await openFullSheet(second);
  await second.waitForFunction(()=>document.getElementById('kbc-num').value==='1');await second.locator('#kbc-comment').fill('선수1 심사위원2 초안');
  // Simulate the short draft-restore window and immediately switch athletes.
  await second.evaluate(()=>{_kclDraftApplying=true;setTimeout(()=>{_kclDraftApplying=false;},250);});
  await page.locator('#paper-reselect').click();first=await begin(page,'KBC','2');await first.waitForFunction(()=>document.getElementById('kbc-num').value==='2');
  assert.equal(await first.locator('#kbc-comment').inputValue(),'');assert.notEqual(await first.evaluate(()=>_paperEntryFrameContext.draftScope),firstScope);
  assert.match(await page.locator('#paper-player-summary').innerText(),/두 번째 선수/);
+ await openFullSheet(first);
  await first.locator('#kbc-comment').fill('선수2 심사위원1 초안');
  await page.locator('#paper-reselect').click();first=await begin(page,'KBC','1');
  await first.waitForFunction(()=>document.getElementById('kbc-comment').value==='선수1 심사위원1 초안');

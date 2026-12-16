@@ -1,5 +1,20 @@
 #pPaperEntry{max-width:1100px!important;margin:auto;padding:72px 16px 24px!important}
 #pPaperEntry [hidden]{display:none!important}
+#pPaperEntry.active:has(#paper-editor:not([hidden])){
+  box-sizing:border-box;height:100dvh;display:flex!important;flex-direction:column;
+  padding:calc(env(safe-area-inset-top,0px) + 6px) 8px max(4px,env(safe-area-inset-bottom))!important;
+}
+#pPaperEntry:has(#paper-editor:not([hidden])) .paper-title-row{justify-content:flex-end;margin:0 0 4px}
+#pPaperEntry:has(#paper-editor:not([hidden])) .paper-title-row h2,
+#paper-message:empty,#paper-editor>.paper-message{display:none}
+#pPaperEntry #paper-editor{display:flex;flex-direction:column;flex:1;min-height:0}
+#paper-editor #paper-player-summary{padding:5px 10px;line-height:1.35;font-size:14px;margin:0 0 4px}
+#paper-editor .paper-actions{gap:4px;margin-bottom:4px}
+#paper-editor .paper-actions button{font-size:14px;padding:4px 2px;line-height:1.25}
+#paper-editor #paper-judge-tabs{max-height:20dvh;overflow:auto;gap:4px;margin-bottom:4px;flex-shrink:0}
+#paper-editor #paper-judge-tabs button{padding:3px;line-height:1.25}
+#paper-frames{flex:1;min-height:0}
+#paper-editor #paper-frames iframe{box-sizing:border-box;height:100%;min-height:0}
 #paper-judge-step{border:0;border-top:1px solid #48484a;margin:20px 0 0;padding:20px 0 0;min-width:0}#paper-judge-step legend,.paper-target-label{font-size:16px;font-weight:700;color:#f5f5f7}.paper-target-label{display:block;margin:20px 0 8px}#paper-judge-step:disabled{opacity:.55}
 .paper-player-summary{background:#163451;border:1px solid #80bdff;color:#f5f5f7;border-radius:12px;padding:14px;margin-bottom:14px;font-size:16px;font-weight:700;line-height:1.6;overflow-wrap:anywhere}
 .paper-entry-frame .participant-picker:disabled{opacity:1;color:#f5f5f7;-webkit-text-fill-color:#f5f5f7}.paper-entry-frame input[readonly]{cursor:default}

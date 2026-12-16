@@ -3,10 +3,42 @@ import test from 'node:test';
 import {createRpcFixture} from './helpers/rpc-fixture.mjs';
 import {competitionCodes} from './helpers/round-ranking-fixture.mjs';
 import {addPlanningScore,planningPlayers} from './helpers/planning-fixture.mjs';
+import {evaluationAt} from '../lib/competition-planning.mjs';
 
 const call=(api,action,input,actor=api.actor)=>api.handle({action,args:[input,actor]}).then(r=>r.json());
 const table=(api,name)=>api.db.prepare(`SELECT * FROM ${name} ORDER BY id`).all();
 const read=(api,code,actor)=>call(api,'getCompetitionPlanning',{competitionCode:code},actor);
+test('Dec 15 schedule: direct MOC, day-specific KBC, no reserve week, no KCR or KCAC dates',async()=>{
+  const api=await createRpcFixture();
+  try{
+    for(const [code,start,end,final,limit,format] of [
+      ['MOB','06-03','06-04','09-24',12],['KBC','06-08','06-09','09-25',6],
+      ['IKRC','06-16','06-18','09-23',12,'seed'],['MOC','06-23','06-25','09-22',24,'direct'],
+      ['KTCC','06-29','07-02','09-22',8,'points']
+    ]){
+      const {meeting,revision}=await read(api,code);
+      const saved=await call(api,'saveCompetitionPlanning',{competitionCode:code,revision,plan:meeting.plan});
+      assert.equal(saved.success,true,code+': '+saved.message);
+      const {plan,rounds}=await read(api,code);
+      assert.deepEqual(plan,saved.plan);
+      assert.deepEqual(plan.dates.예선,{start:'2027-'+start,end:'2027-'+end});
+      assert.deepEqual(plan.dates.결선,{start:'2027-'+final,end:''});
+      assert.equal(plan.finalFormat||undefined,format);
+      assert.equal(plan.advancement.결선.limit,limit);
+      assert.equal(rounds.includes('본선'),code==='KBC');
+      const at=date=>evaluationAt(JSON.stringify(plan),code,'2027-'+date);
+      assert.ok(at(start).open&&at(end).open&&at(final).open);
+      assert.equal(at('07-07').open,false);
+      if(code==='KBC')for(const day of ['06-10','06-11']){
+        assert.equal(at(day).round,'본선');assert.equal(at(day).eventDate,'2027-'+day);
+      }
+    }
+    const advance=targetRound=>call(api,'getCompetitionAdvancement',{competitionCode:'MOC',targetRound});
+    assert.equal((await advance('결선')).sourceRound,'예선');
+    assert.equal((await advance('본선')).success,false);
+    for(const code of ['KCR','KCAC'])assert.equal((await read(api,code)).meeting,null);
+  }finally{api.close();}
+});
 async function setPlan(api,code,{limit=2,target=['MOC','KBC'].includes(code)?'본선':'결선'}={},actor){
   const cfg=await read(api,code,actor);
   assert.equal(cfg.success,true,cfg.message);

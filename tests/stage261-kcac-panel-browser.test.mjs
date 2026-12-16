@@ -1,3 +1,4 @@
+import {openFullSheet} from './helpers/browser-fixture.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createBrowserFixture,inspectPage,selectOperationsCompetition} from './helpers/browser-fixture.mjs';
@@ -44,6 +45,7 @@ try{
    assert.equal(await chooser.locator('button[onclick^="startKcac"]').count(),3);
    assert.equal((await inspectPage(page)).pageOverflow,false);
    await chooser.getByRole('button',{name:labels[i],exact:true}).click();
+   await openFullSheet(page);
    assert.equal(await page.locator('#kcac-final-entry-guide').isVisible(),true);
    await page.locator('#kcac-participant-select option[value="0"]').waitFor({state:'attached'});
    await page.locator('#kcac-participant-select').selectOption('0');
@@ -84,6 +86,7 @@ try{
   await page.locator('#pSelect.active #comp-list .comp-card').click();
   await page.locator('#btn-eval').click();
   await page.waitForSelector('#evalKcac.active');
+  await openFullSheet(page);
   await page.waitForFunction(()=>document.querySelector('#kcac-attrs .score-row,#kcac-attrs .kcac-attr-card'));
   const state=await page.evaluate(()=>({jars:_kcac.jars.map(j=>({type:j.type,patternType:j.patternType})),area:_kcac.finalArea,draft:kclDraftKey_('KCAC')}));
   assert.equal(state.jars.length,1);assert.equal(state.jars[0].patternType,types[i]);

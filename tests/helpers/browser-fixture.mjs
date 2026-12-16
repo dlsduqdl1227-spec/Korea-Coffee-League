@@ -129,3 +129,11 @@ export async function inspectPage(page) {
     };
   });
 }
+// For scenarios that edit multiple sections side by side, use the same
+// explicit full-sheet control available to an operator.
+export async function openFullSheet(page){
+  const active=page.locator('.eval-wrap.active');
+  await active.locator('.evaluation-flow-toggle').click();
+  await active.getByRole('button',{name:'전체 평가표 보기',exact:true}).click();
+  await active.locator('.evaluation-flow-to-steps').waitFor();
+}

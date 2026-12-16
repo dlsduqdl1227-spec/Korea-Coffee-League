@@ -1,3 +1,4 @@
+import {openFullSheet} from './helpers/browser-fixture.mjs';
 import assert from 'node:assert/strict';
 import {createBrowserFixture,inspectPage} from './helpers/browser-fixture.mjs';
 import {createRpcFixture} from './helpers/rpc-fixture.mjs';
@@ -10,6 +11,7 @@ try{
   const page=await qa.page(390);
   await page.goto(qa.origin+'/assessment/');
   await page.evaluate(actor=>{_judge=actor;_selComp={code:'KCAC',currentRound:'예선',name:'KCAC',isActive:true};startKcac();},api.actor);
+  await openFullSheet(page);
   await page.locator('#kcac-num').fill('1');await page.evaluate(()=>onKcacParticipantSelected_());
   await page.locator('.kcac-milk-choice-btn').filter({hasText:'FAST Rosetta'}).click();
   const first=page.locator('#kcac-attrs input[data-kcac-score]').first();

@@ -1,3 +1,4 @@
+import {openFullSheet} from './helpers/browser-fixture.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -59,6 +60,7 @@ try {
     // Existing two-cup records/drafts remain editable; stage261 exercises the current one-cup panel.
     await page.evaluate(()=>startKcac('sensory'));
     await page.waitForFunction(()=>document.querySelector('#kcac-attrs [data-kcac-score="맛균형"]'));
+    await openFullSheet(page);
     await page.locator('#kcac-num').fill('1');
     await page.evaluate(()=>onKcacParticipantSelected_());
     const first=page.locator('#kcac-attrs input[data-kcac-score="맛균형"]');
@@ -92,6 +94,7 @@ try {
     const sensoryDraft=await page.evaluate(()=>kclDraftKey_('KCAC'));
     await page.evaluate(()=>{hideOverlay();startKcac('pattern');});
     await page.waitForFunction(()=>document.querySelector('#kcac-attrs [data-kcac-score="주제표현"]'));
+    await openFullSheet(page);
     const patternDraft=await page.evaluate(()=>kclDraftKey_('KCAC'));
     assert.notEqual(sensoryDraft,patternDraft,'pattern/sensory drafts must not overwrite one another');
     await page.locator('#kcac-num').fill('1');
@@ -136,9 +139,11 @@ try {
     await page.evaluate(()=>{_selComp={code:'KBC',currentRound:'결선'};startKbc();generateKbcComment();});
     assert.match(await page.locator('#kbc-comment-gen').innerText(),/QA KBC 코멘트/);
     await page.evaluate(()=>{_selComp={code:'MOB',currentRound:'결선'};startMob();});
+    await openFullSheet(page);
     assert.equal(await page.locator('#mob-menu').inputValue(),'창작');
     assert.equal(await page.locator('#mob-sig-block').isVisible(),true);
     await page.evaluate(()=>{_selComp.currentRound='예선';startMob();});
+    await openFullSheet(page);
     assert.equal(await page.locator('#mob-menu').inputValue(),'브루잉');
     assert.equal(await page.locator('#mob-sig-block').isVisible(),false);
     await page.evaluate(()=>{_selComp={code:'MOC',currentRound:'결선'};initMocTargets([1]);});

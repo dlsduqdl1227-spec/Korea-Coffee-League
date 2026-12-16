@@ -12,7 +12,6 @@
   const date=()=>Object.assign(make('input'),{type:'date',min:'2000-01-01',max:'2099-12-31'});
   const integer=(min,max)=>Object.assign(make('input'),{type:'number',inputMode:'numeric',min,max,step:'1'});
   const selectable='.competition-planning[data-workspace-competition]';
-  const prelim2027={MOB:['06-02','06-04'],KBC:['06-09','06-11'],IKRC:['06-16','06-18'],MOC:['06-23','06-25'],KTCC:['06-30','07-02']};
   const formats={KTCC:['points','점수 순위','토너먼트'],IKRC:['seed','Seed to Cup 단독','로스팅 + Seed to Cup']};
   function create(competitionCode,actor,team=false){
     const root=make('section',null,'competition-planning');
@@ -27,7 +26,7 @@
     body.append(form,status,result);
     root.append(body);
     let model=null,busy=false,dirty=false,current=null,readDates=new Map(),readRules=new Map(),target=null,preview=null;
-    let automatic,manual,manualRound,manualDay,manualOpen,finalFormat,openingTouched=false;
+    let automatic,manual,manualRound,manualDay,manualOpen,finalFormat,openingTouched=false,savedFormat;
     const unit=competitionCode==='KTCC'?'팀':'명';
     const request=(name,input)=>KCLAccount.rpc(name,[{competitionCode,...input},actor()]);
     function tell(message,error=false){status.textContent=message;status.dataset.error=String(error);}
@@ -51,17 +50,34 @@
       rules.append(make('p','인원을 비워두면 직접 선택합니다.','planning-note'));
       const limits=make('div',null,'planning-fields');rules.append(limits);
       dates.append(make('p','저장한 기간에 평가가 열립니다. 하루만 진행하면 시작일만 입력하세요. 한국 시간 기준입니다.','planning-note'));
-      if(prelim2027[competitionCode]){
-        const [start,end]=prelim2027[competitionCode].map(value=>'2027-'+value);
-        const preset=btn('2027 예선안 불러오기 · '+start.slice(5).replace('-','/')+' – '+end.slice(5).replace('-','/'));
+      if(competitionCode==='KCR'&&model.divisions?.length){
+        dates.append(make('strong','2027년 1분기 · 출품 부문'));
+        for(const {name,capacity} of model.divisions)dates.append(make('p',name+' · '+capacity+'명','planning-note'));
+      }
+      if(model.meeting){
+        const {plan,session,preferred}=model.meeting;
+        const preset=btn('2027 회의 일정 불러오기');
         preset.onclick=()=>{
-          const fields=readDates.get('예선');
-          if((fields.start.value||fields.end.value)&&!confirm('이 화면의 예선 날짜를 2027년 일정안으로 바꿀까요? 저장 전까지 운영에는 반영되지 않습니다.'))return;
-          fields.start.value=start;fields.end.value=end;
-          fields.start.dispatchEvent(new Event('input',{bubbles:true}));
-          tell('예선 날짜만 불러왔습니다. 결선 방식과 오픈 설정을 확인한 뒤 저장하세요.');
+          if(!allowDiscard()||!confirm('2027년 경기 날짜, 결선 인원·방식과 일정 자동 오픈 설정을 불러올까요? 저장해야 반영됩니다.'))return;
+          const next=JSON.parse(JSON.stringify(plan));
+          for(const [round,rule] of Object.entries(next.advancement)){
+            const old=model.plan.advancement[round];
+            if(old)next.advancement[round]={...old,limit:rule.limit||old.limit};
+          }
+          model={...model,rounds:Object.keys(next.dates),plan:next};
+          renderPlanning();automatic.checked=true;openingTouched=true;updateOpeningControls();
+          root.dataset.edited='true';stale();
+          tell('2027년 일정과 결선 기준을 불러왔습니다. 확인 후 저장하세요.');
         };
-        dates.append(preset,make('p','예비 주간 7/7–9 · 결선 행사 9/22–25, 킨텍스. 실제 경기일은 별도로 지정하세요.','planning-note'));
+        const fmt=day=>day.slice(5).replace('-','/');
+        dates.append(make('p','2027 · 결선 '+fmt(plan.dates.결선.start)+' '+session+' · '+plan.advancement.결선.limit+unit+' · 킨텍스 제1전시장','planning-note'),
+          make('p','예선 주간 '+fmt(plan.dates.예선.start)+'–'+fmt((plan.dates.본선||plan.dates.예선).end)+' · 선호 '+preferred+' · 세부 요일 조정 가능','planning-note'),
+          preset);
+        if(competitionCode==='KBC')dates.append(make('p','예선 에스프레소 · 본선 시그니처 / 평가표는 규정 확정 전까지 기존 기준입니다.','planning-note'));
+        if(competitionCode==='MOC'&&model.plan.finalFormat==='direct')dates.append(make('p','본선 없이 예선 순위에서 결선 진출자를 선택합니다.','planning-note'));
+        const guide=make('details'),title=make('summary','2027 공통 일정 · 운영 안내');
+        guide.append(title,...['룰북 2/5 전달 · 2/9 피드백 · 2/12 공개 목표','참가 신청 3/29–4/9 · 신청 후 1주일 취소 기간','온라인 OT 4/15–16 · 코리아커피리그 유튜브','예선 더컵 미디어센터 · 예비 주간 7/7–9 (자동 오픈 제외)','결선 서울카페쇼 · 테이블 6개','AI 안경 등 전자기기 사용 금지 · 필요 시 현장 확인'].map(s=>make('p',s,'planning-note')));
+        dates.append(guide);
       }
       model.rounds.forEach((round,index)=>{
         const range=make('div',null,'planning-fields'),start=date(),end=date();
@@ -85,11 +101,11 @@
         const [value,title,legacy]=formats[competitionCode];
         finalFormat=make('select');
         finalFormat.add(new Option(legacy+' (기존)',''));
-        finalFormat.add(new Option(title+' (2027안)',value));
+        finalFormat.add(new Option(title+' (2027)',value));
         finalFormat.value=model.plan.finalFormat||'';
         dates.append(label('결선 방식',finalFormat),make('p',competitionCode==='IKRC'
-          ?'2027안은 로스팅 없이 Seed to Cup만 진행합니다. 시연 중 공식 앱 외 사용 금지.'
-          :'2027안은 대진 없이 총점순으로 집계합니다. 소속이 달라도 개인끼리 팀을 구성할 수 있습니다.','planning-note'));
+          ?'2027년은 로스팅 없이 Seed to Cup만 진행합니다. 시연 중 공식 앱 외 사용 금지.'
+          :'2027년은 대진 없이 총점순으로 집계합니다. 카페 소속이 아니어도 개인끼리 팀을 구성할 수 있습니다.','planning-note'));
       }
       const stateLabel=evaluation.round+(evaluation.eventDate?' · '+evaluation.eventDate:'');
       const openingStatus=evaluation.open?stateLabel+' 평가 중':evaluation.next?`평가 닫힘 · 다음 ${evaluation.next.round} ${evaluation.next.date}`:'평가 닫힘';
@@ -138,7 +154,7 @@
       try{
         const res=await request('getCompetitionPlanning',{});
         if(!res.success)throw Error(res.message);
-        model=res;dirty=false;delete root.dataset.edited;renderPlanning();tell('');
+        model=res;savedFormat=res.plan.finalFormat;dirty=false;delete root.dataset.edited;renderPlanning();tell('');
       }catch(error){tell(error.message||'일정을 불러오지 못했습니다. 다시 시도해주세요.',true);}
       finally{
         state(false);
@@ -150,6 +166,7 @@
       event.preventDefault();if(!model||busy||!allowDiscard())return;
       const plan={dates:{},advancement:{}};
       if(finalFormat)plan.finalFormat=finalFormat.value;
+      else if(model.plan.finalFormat)plan.finalFormat=model.plan.finalFormat;
       readDates.forEach(({start,end},round)=>plan.dates[round]={start:start.value,end:end.value});
       readRules.forEach((limit,round)=>plan.advancement[round]={...model.plan.advancement[round],limit:Number(limit.value)});
       if(automatic.checked)plan.opening={mode:'schedule'};
@@ -159,7 +176,8 @@
       try{
         const res=await request('saveCompetitionPlanning',{plan,revision:model.revision});
         if(!res.success)throw Error(res.message);
-        const previous=model.evaluation,previousFormat=model.plan.finalFormat;
+        const previous=model.evaluation,previousFormat=savedFormat;
+        savedFormat=res.plan.finalFormat;
         model=res;dirty=false;delete root.dataset.edited;renderPlanning();target.value=chosen;tell(res.message);
         if(previousFormat!==model.plan.finalFormat||['round','open','eventDate','mode'].some(key=>previous?.[key]!==res.evaluation?.[key])){
           window.dispatchEvent(new CustomEvent('kcl:evaluation-schedule-saved',{detail:{competitionCode,team,message:res.message}}));

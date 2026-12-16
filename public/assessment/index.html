@@ -2063,17 +2063,17 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <link rel="stylesheet" href="/assets/operational-health.css?v=278">
 <link rel="stylesheet" href="/assets/evaluation-attribute-layout.css?v=20261214">
 <link rel="stylesheet" href="/assets/competition-planning.css?v=353">
-<script src="/assets/competition-planning.js?v=356"></script>
+<script src="/assets/competition-planning.js?v=361"></script>
 <script src="/assets/evaluation-navigation.js?v=328"></script>
-<link rel="stylesheet" href="/assets/mobile-score-flow.css?v=359">
-<script src="/assets/mobile-score-flow.js?v=359"></script>
+<link rel="stylesheet" href="/assets/mobile-score-flow.css?v=361">
+<script src="/assets/mobile-score-flow.js?v=361"></script>
 <link rel="stylesheet" href="/assets/cupping-placard.css?v=357">
 <script src="/assets/cupping-placard.js?v=359"></script>
 <script src="/assets/operational-health.js?v=345"></script>
 <link rel="stylesheet" href="/assets/kcl-appearance.css?v=327">
 <link rel="stylesheet" href="/assets/ktcc-finals.css?v=302">
 <script defer src="/assets/ktcc-finals.js?v=312"></script>
-<link rel="stylesheet" href="/assets/paper-entry.css?v=304">
+<link rel="stylesheet" href="/assets/paper-entry.css?v=361">
 <script defer src="/assets/paper-entry.js?v=356"></script>
 <link rel="stylesheet" href="/assets/kcl-refinement.css?v=327">
 <link rel="stylesheet" href="/assets/kcl-shell.css?v=331">
@@ -3774,6 +3774,8 @@ var _reviewCommentGenerationTokens = {}, _reviewCommentGenerationTimers = {}, _r
 var _mobGeneratedComment = '', _mobCommentEdited = true;
 
 var KCR_PROCESS_OPTIONS = [
+  {key:'kenyaanaerobic',value:'KenyaAnaerobic',label:'케냐 에너로빅(무산소) 네추럴',season:'2027-Q1'},
+  {key:'kenyahoney',value:'KenyaHoney',label:'케냐 허니프로세스',season:'2027-Q1'},
   {key:'washed', value:'Washed', label:'Washed Process'},
   {key:'natural', value:'Natural', label:'Natural Process'},
   {key:'blending', value:'Blending', label:'Blending / 블렌딩'}
@@ -4420,6 +4422,8 @@ function kcrDefaultStationProcess_(index) {
 }
 function kcrStationProcess_(value, index) {
   var key = kcrProcessKeyFromValue_(value);
+  if (key === 'kenyaanaerobic') return 'KenyaAnaerobic';
+  if (key === 'kenyahoney') return 'KenyaHoney';
   if (key === 'washed') return 'Washed';
   if (key === 'natural') return 'Natural';
   if (key === 'blending') return 'Blending';
@@ -4491,6 +4495,8 @@ function kcrStationParticipantNumbers_(station) {
 function kcrProcessSettings_(cfg) {
   var raw = competitionOptionSettings_(cfg).kcrProcesses || {};
   return {
+    kenyaanaerobic:raw.kenyaanaerobic===true,
+    kenyahoney:raw.kenyahoney===true,
     washed: raw.washed !== false,
     natural: raw.natural !== false,
     blending: raw.blending !== false
@@ -4526,6 +4532,8 @@ function ktccThemeSettings_(cfg, roundMode) {
 }
 function kcrProcessKeyFromValue_(value) {
   var s = String(value || '').replace(/\s/g,'').toLowerCase();
+  if (/kenyaanaerobic|케냐.*(?:에너로빅|무산소)/.test(s)) return 'kenyaanaerobic';
+  if (/kenyahoney|케냐.*허니/.test(s)) return 'kenyahoney';
   if (/washed|wash|워시|워쉬/.test(s)) return 'washed';
   if (/natural|내추|네추|네츄|나추|네추럴|내추럴/.test(s)) return 'natural';
   if (/blending|blend|블렌|블랜/.test(s)) return 'blending';
@@ -4818,6 +4826,7 @@ function configSelectableOptionsHtml_(cfg, prefix) {
   }
   if (code === 'KCR') {
     var settings = kcrProcessSettings_(cfg);
+    var isKenya=competitionOptionSettings_(cfg).kcrSeason==='2027-Q1';
     var kcrStations = kcrStationSettings_(cfg);
     var closedDays = (competitionOptionSettings_(cfg).kcrStations || {}).closedPrelimDays || [];
     var html = '<section class="kcr-station-manager-panel" data-kcr-station-manager data-kcr-prefix="' + prefix + '" data-loaded-stations="' + escHtml(JSON.stringify(kcrStations)) + '" data-loaded-processes="'+escHtml(JSON.stringify(settings))+'" data-loaded-closed-days="'+escHtml(JSON.stringify(closedDays))+'" data-kcr-round="' + ikrcStationRoundKey_(cfg.currentRound) + '"><div class="kcr-station-manager-head"><div class="kcr-station-manager-title">스테이션 관리</div></div>' +
@@ -4827,6 +4836,7 @@ function configSelectableOptionsHtml_(cfg, prefix) {
       '<details class="station-config-help"><summary>프로세스 · 운영 안내</summary><p>사용할 프로세스만 켜두세요.</p>';
     html += '<div class="admin-check-row wide">';
     KCR_PROCESS_OPTIONS.forEach(function(opt){
+      if(isKenya!==!!opt.season)return;
       var id = prefix + '-kcr-process-' + opt.key + '-' + code;
       html += '<label><input type="checkbox" id="' + id + '" ' + (settings[opt.key] !== false ? 'checked' : '') + '> ' + escHtml(opt.label) + '</label>';
     });
@@ -4911,7 +4921,7 @@ function configSelectableOptionsPayload_(code, prefix, cfg) {
     var out = {kcrProcesses:{}};
     KCR_PROCESS_OPTIONS.forEach(function(opt){
       var el = document.getElementById(prefix + '-kcr-process-' + opt.key + '-' + code);
-      out.kcrProcesses[opt.key] = !el || !!el.checked;
+      out.kcrProcesses[opt.key] = el ? !!el.checked : kcrProcessSettings_(cfg)[opt.key];
     });
     var kcrContainer = document.getElementById(prefix + '-ikrc-stations-' + code);
     var kcrRows = kcrContainer ? Array.prototype.slice.call(kcrContainer.querySelectorAll('[data-ikrc-station-row]')) : [];
@@ -6056,6 +6066,7 @@ var COMP_ROUND_OPTIONS = {
 };
 function competitionRounds_(code) {
   code = String(code || '').toUpperCase();
+  if(code==='MOC'&&[...(_configs||[]),...(_adminConsole.configs||[]),_selComp].some(function(c){return c&&c.code===code&&c.finalFormat==='direct';}))return ['예선','결선'];
   return (COMP_ROUND_OPTIONS[code] || ['예선','결선']).slice();
 }
 function debriefPublicationPhasesForConfig_(cfg) {

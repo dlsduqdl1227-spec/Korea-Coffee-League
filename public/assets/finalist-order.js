@@ -7,7 +7,7 @@
  function tell(text,error){status.textContent=text;status.className='msg'+(error?' err':'');}
  function reset(){
   state.code=code();state.data=null;state.dirty=false;state.saved=false;state.request++;rows.innerHTML='';save.disabled=true;load.disabled=false;
-  round.innerHTML=['MOC','KBC'].includes(state.code)?'<option value="본선">본선 경기</option><option value="결선">최종 결승</option>':'<option value="결선">결선</option>';
+  round.innerHTML=registryHasMainRound_(state.code)?'<option value="본선">본선 경기</option><option value="결선">최종 결승</option>':'<option value="결선">결선</option>';
   state.round=round.value;tell('');
  }
  function render(){

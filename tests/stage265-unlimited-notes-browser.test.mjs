@@ -1,3 +1,4 @@
+import {openFullSheet} from './helpers/browser-fixture.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createBrowserFixture,inspectPage} from './helpers/browser-fixture.mjs';
@@ -32,6 +33,7 @@ try{
   assert.deepEqual(await page.evaluate(()=>_cupping.cups[0].flavorTagIds),flavor);
   assert.equal(await page.evaluate(()=>_cupping.cups[1].flavorTagIds.length),0);
   await page.evaluate(()=>{hideEval();_selComp={code:'KBC',name:'KBC',currentRound:'본선'};startKbc();});
+  await openFullSheet(page);
   await addNotes(page,'#evalKbc');
   const kbc=await page.evaluate(()=>kbcCollectTagPayload_());
   assert.equal(kbc.service['Service Professionalism'].length,10);
@@ -39,6 +41,7 @@ try{
   assert.equal(await page.evaluate(()=>kbcCollectTagPayload_().espresso['Espresso Flavor'].length),2,'adding a specific expression retains a selected family');
   await page.screenshot({path:`tmp/stage265-qa/notes-${width}.png`});
   await page.evaluate(()=>{hideEval();_selComp={code:'MOB',name:'MOB',currentRound:'예선'};startMob();});
+  await openFullSheet(page);
   await addNotes(page,'#evalMob');
   assert.equal(await page.evaluate(()=>Math.max(...Object.values(mobCollectTagPayload_()).flatMap(group=>Object.values(group).map(tags=>tags.length)))),10);
   await page.evaluate(()=>{hideEval();_selComp={code:'IKRC',name:'IKRC',currentRound:'결선'};initIkrcSamples(['A-1','A-2'],{id:'qa-i',label:'QA',prefix:'A',start:1,end:2});});

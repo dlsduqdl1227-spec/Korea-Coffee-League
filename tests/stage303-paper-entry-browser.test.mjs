@@ -1,3 +1,4 @@
+import {openFullSheet} from './helpers/browser-fixture.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createPaperEntryFixture} from './helpers/paper-entry-fixture.mjs';
@@ -24,11 +25,13 @@ try{
  await page.waitForFunction(()=>_paperWorkspace.frames[0]?.contentWindow._paperEntryFrameContext);
  const frame0=page.frames().find(frame=>frame!==page.mainFrame()&&frame.url().includes('paperEntry=1'));assert.ok(frame0);
  await frame0.waitForFunction(()=>document.getElementById('evalKbc').classList.contains('active')&&participantListForCode_('KBC').length>0);
+ await openFullSheet(frame0);
  await frame0.waitForFunction(()=>document.getElementById('kbc-num').value==='1');assert.equal(await frame0.locator('#kbc-participant-select').isDisabled(),true);await frame0.locator('#kbc-comment').fill('심사위원 1 독립 기록');
  await frame0.evaluate(()=>{localStorage.setItem('isolation','judge-one');kclSaveActiveEvalDraftNow_(true);});
  await page.locator('#paper-judge-tabs button').nth(1).click();await page.waitForFunction(()=>_paperWorkspace.frames[1]?.contentWindow._paperEntryFrameContext);
  const frame1=page.frames().filter(frame=>frame!==page.mainFrame()&&frame.url().includes('paperEntry=1')).find(frame=>frame!==frame0);assert.ok(frame1);
  await frame1.waitForFunction(()=>document.getElementById('kbc-num').value==='1');assert.equal(await frame1.locator('#kbc-participant-select').isDisabled(),true);
+ await openFullSheet(frame1);
  assert.equal(await frame1.locator('#kbc-comment').inputValue(),'');assert.equal(await frame1.evaluate(()=>localStorage.getItem('isolation')),null);
  await frame1.locator('#kbc-comment').fill('심사위원 2 보존 기록');await page.locator('#paper-judge-tabs button').first().click();
  assert.equal(await frame0.locator('#kbc-comment').inputValue(),'심사위원 1 독립 기록');assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('kclAssessmentSession')).judgeToken),api.leads.KBC.judgeToken);
@@ -44,6 +47,7 @@ try{
  await page.waitForFunction(previous=>_paperWorkspace.entries[0]?.token!==previous&&_paperWorkspace.frames[0]?.contentWindow._paperEntryFrameContext,previousToken);
  const replacement=page.frames().find(frame=>frame!==page.mainFrame()&&frame.url().includes('paperEntry=1'));
  await replacement.waitForFunction(()=>document.getElementById('kbc-num').value==='1');
+ await openFullSheet(replacement);
  assert.equal(await replacement.evaluate(()=>participantListForCode_('KBC')[0].evaluationCompleted),false,'manager can re-enter completed evaluations');
  await replacement.locator('#kbc-comment').fill('팀장 대체 최종 기록');const replaced=page.waitForResponse(r=>r.request().postDataJSON()?.action==='submitScores');
  await replacement.evaluate(()=>{document.getElementById('kbc-end-time').value='09분00초';updateKbcTimeStatus_();kbcSubmit();});assert.equal((await(await replaced).json()).success,true);

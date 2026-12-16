@@ -810,7 +810,11 @@ function updateDebriefLogo() {
   updateIdentityLabels_();
   if (_adminPreviewActor) loadAdminDebriefPreviewOptions_();
 }
-function debriefRoundChoices_(code) { return ['KBC','MOC'].includes(String(code || '').toUpperCase()) ? ['예선','본선','결선'] : ['예선','결선']; }
+function debriefRoundChoices_(code) {
+  code=String(code||'').toUpperCase();
+  var direct=code==='MOC'&&_configs.some(function(item){return item.code===code&&item.finalFormat==='direct';});
+  return !direct&&['KBC','MOC'].includes(code)?['예선','본선','결선']:['예선','결선'];
+}
 function publicDebriefChoices_(cfg) {
   if(!cfg)return [];
   var rounds=debriefRoundChoices_(cfg.code),options=cfg.optionSettings||{};
