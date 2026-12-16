@@ -1669,7 +1669,11 @@ function buildReportIntro(res, scores) {
   var introText = code === 'IKRC'
     ? '켈리브레이션을 제외하고, 이 선수의 블라인드코드에 정확히 제출된 헤드·센서리 심사만 표시합니다.'
     : (code === 'KCAC' ? (rounds.indexOf('결선') >= 0 ? '선택한 라운드의 라떼아트 평가와 심사 코멘트입니다. 결선 창작 주제: 동물.' : 'FAST·SLOW 로제타의 라떼아트 평가 항목과 심사 코멘트를 기준으로 표시됩니다.') : '이 리포트는 운영팀 검수를 완료한 공식 평가 항목만 기준으로 표시됩니다.');
-  if(code==='KTCC'&&rounds.indexOf('결선')>=0)introText='경기를 선택하면 해당 경기의 평가 점수·순위와 진출 결과를 확인할 수 있습니다.';
+  if(code==='KTCC'&&rounds.indexOf('결선')>=0){
+    introText=scores.some(function(s){return s['결선 방식']==='점수 순위';})
+      ? '총점이 높은 순으로 순위를 정하며, 동점이면 종료시간이 짧은 팀이 앞섭니다.'
+      : '경기를 선택하면 해당 경기의 평가 점수·순위와 진출 결과를 확인할 수 있습니다.';
+  }
   box.innerHTML = '<div class="intro-title">' + escHtml(introTitle) + '</div>' +
     '<div class="intro-text">' + escHtml(introText) +
     (count ? countText : '') + (rounds.length ? ' · 라운드 ' + rounds.join(', ') : '') + '</div>';

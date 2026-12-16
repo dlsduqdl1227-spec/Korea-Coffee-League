@@ -126,7 +126,15 @@ test('mobile O/X placard: individual target, explicit verdict, original verdict 
    assert.equal(JSON.parse(row.payload_json).rows[0].extraFields['제출 당시 O/X'],marks);
    const ranks=await api.rpc('getRanking',code,api.actor,cfg.currentRound);
    assert.equal(ranks.ranking[0].rankingScore,isMoc?3:6);
-   if(!isMoc)assert.equal(ranks.ranking[0].ktccStage,'점수 순위');
+   if(!isMoc){
+     assert.equal(ranks.ranking[0].ktccStage,'점수 순위');
+     await page.goto(qa.origin+'/debriefing/');
+     const [points,tournament]=await page.evaluate(()=>['점수 순위',''].map(format=>
+       buildReportIntro({competition:'KTCC'},[{round:'결선','결선 방식':format}]).textContent));
+     assert.match(points,/총점.*종료시간/);
+     assert.doesNotMatch(points,/경기를 선택|진출 결과/);
+     assert.match(tournament,/경기를 선택/);
+   }
    assert.deepEqual(page.qaErrors,[]);await page.close();
   }
  }finally{await qa.close();api.close();}
