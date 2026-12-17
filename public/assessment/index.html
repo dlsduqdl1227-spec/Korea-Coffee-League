@@ -4601,10 +4601,12 @@ function ikrcStationConfigRowHtml_(station, index, competitionCode) {
     '<label><input type="checkbox" data-field="useForCompetition"' + (station.useForCompetition !== false ? ' checked' : '') + '>대회평가</label></div>';
   if (code === 'KCR') {
     var selectedPurpose = station.useForCalibration !== false ? (station.useForCompetition !== false ? 'both' : 'calibration') : 'competition';
-    purposeHtml = '<label class="ikrc-station-purpose kcr-station-purpose-field">사용 모드<select data-field="purpose">' +
-      [['competition','대회평가'],['calibration','켈리브레이션'],['both','공용 (대회평가·켈리브레이션)']].map(function(option){
-        return '<option value="' + option[0] + '"' + (selectedPurpose === option[0] ? ' selected' : '') + '>' + option[1] + '</option>';
-      }).join('') + '</select></label>';
+    // New stations are always official. Retain past settings until an operator
+    // explicitly converts them; practice no longer needs its own station.
+    purposeHtml = selectedPurpose==='competition'?'<input type="hidden" data-field="purpose" value="competition">':
+      '<label class="ikrc-station-purpose kcr-station-purpose-field">기존 설정<select data-field="purpose">'+
+      '<option value="'+selectedPurpose+'">'+(selectedPurpose==='both'?'기존 공용':'기존 켈리브레이션')+'</option>'+
+      '<option value="competition">대회평가로 전환</option></select></label>';
   }
   var rangeLabel = code === 'KCR' ? start + ' ~ ' + end : stationPrefix + '-' + start + ' ~ ' + stationPrefix + '-' + end;
   var explicitCups = Array.isArray(station.cupNumbers);
@@ -4820,7 +4822,7 @@ function configSelectableOptionsHtml_(cfg, prefix) {
       '<div class="kcr-station-round-actions"><label>설정할 라운드<select data-kcr-edit-round><option value="예선"' + (cfg.currentRound==='예선'?' selected':'') + '>예선</option><option value="결선"' + (cfg.currentRound!=='예선'?' selected':'') + '>결선</option></select></label><button type="button" class="btn-outline" data-kcr-save-stations>스테이션 저장</button></div>' +
       (typeof kcrBatchHtml_ === 'function' ? kcrBatchHtml_(cfg,kcrStations) : '') +
       (typeof stationCupIdentityHtml_ === 'function' ? stationCupIdentityHtml_(code, prefix, cfg.currentRound || '예선') : '') +
-      '<p class="station-config-help">결선은 개별 컵번호로 5컵·8컵 등 자유롭게 지정할 수 있습니다. 스테이션만 저장해도 현재 운영 라운드는 바뀌지 않습니다.</p><p class="station-config-help">컵번호는 선수등록의 해당 라운드 번호와 연결됩니다. 예선 번호를 결선에서도 사용하려면 해당 선수의 결선 번호에 같은 번호를 배정해주세요.</p>' +
+      '<p class="station-config-help">개별 수정은 아래 스테이션을 선택하세요. 컵 번호는 해당 라운드의 선수 번호와 연결됩니다.</p>' +
       '<details class="station-config-help"><summary>프로세스 · 운영 안내</summary><p>사용할 프로세스만 켜두세요.</p>';
     html += '<div class="admin-check-row wide">';
     KCR_PROCESS_OPTIONS.forEach(function(opt){
@@ -4828,7 +4830,7 @@ function configSelectableOptionsHtml_(cfg, prefix) {
       var id = prefix + '-kcr-process-' + opt.key + '-' + code;
       html += '<label><input type="checkbox" id="' + id + '" ' + (settings[opt.key] !== false ? 'checked' : '') + '> ' + escHtml(opt.label) + '</label>';
     });
-    html += '</div><p>선수등록의 참가자번호를 사용합니다. 켈리브레이션은 공식 순위에서 제외되며, 스테이션을 삭제해도 제출 기록은 유지됩니다.</p></details>';
+    html += '</div><p>켈리브레이션은 스테이션 없이 바로 시작합니다. 스테이션을 삭제해도 제출 기록은 유지됩니다.</p></details>';
     html += '<div class="kcr-day-closure"' + (ikrcStationRoundKey_(cfg.currentRound) !== '예선' ? ' hidden' : '') + '><div class="label">예선 일차 마감</div><div class="admin-check-row">' + [1,2].map(function(day){
       return '<label><input type="checkbox" data-kcr-close-day="' + day + '"' + (closedDays.map(Number).indexOf(day)>=0?' checked':'') + '>' + day + '일차 마감</label>';
     }).join('') + '</div><p class="station-config-help">마감된 일차는 심사 화면에서 숨겨지고 수정이 잠깁니다. 관리 조회와 예선 순위는 유지됩니다. 변경 후 설정을 저장하세요.</p></div>';
@@ -7403,7 +7405,7 @@ function buildKcrStationComparisonHtml_(stats) {
   var heads = judges.filter(function(row){ return row.isHead; });
   var number = function(value){ return escHtml(kcrComparisonNumber_(value)); };
   var delta = function(value){ return '<span class="kcr-score-delta">' + escHtml(kcrComparisonNumber_(value,true)) + '</span>'; };
-  var title = [stats.round,stats.station,'참가자 ' + stats.participantNo + '번'].filter(Boolean).join(' · ');
+  var title = [stats.round,stats.station,(String(stats.stationId||'').startsWith('practice:')?'연습 컵 ':'참가자 ') + stats.participantNo + '번'].filter(Boolean).join(' · ');
   var html = '<section class="kcr-station-comparison"><h3>' + escHtml(title) + '</h3>' +
     '<p class="kcr-comparison-note">' + (stats.purpose === 'calibration-review' ? '켈리브레이션 · 공식 순위 미반영' : '대회평가 · 제출·저장된 점수 기준') + '</p>' +
     '<div class="kcr-comparison-summary"><div>전체 ' + judges.length + '명<strong>평균 ' + number(stats.totalAvg) + '</strong><span>표준편차 ' + (judges.length > 1 ? number(stats.totalStddev) : '— (2명부터)') + '</span></div>' +

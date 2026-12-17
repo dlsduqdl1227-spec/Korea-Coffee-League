@@ -42,6 +42,7 @@ function functionSource(source, name) {
 const context = {participantStateForCode_:()=>({loaded:false})};
 vm.createContext(context);
 vm.runInContext([
+  assessment.match(/var KCR_MAX_STATIONS = \d+;/)[0],
   functionSource(assessment, "competitionOptionSettings_"),
   functionSource(assessment, "ikrcStationRoundKey_"),
   functionSource(assessment, "ikrcDefaultStationPrefix_"),
@@ -67,6 +68,8 @@ assert.deepEqual(Array.from(normalized, item => item.label), ["스테이션 1", 
 assert.deepEqual(Array.from(normalized, item => item.id), ["station3", "station4"], "stable ids must preserve historical score linkage");
 assert.deepEqual(Array.from(context.kcrStationParticipantNumbers_(normalized[0])), ["101", "102"]);
 assert.ok(normalized.every(item => item.numberMode === "participant"));
+assert.equal(context.kcrStationSettings_({currentRound:"예선",optionSettings:{kcrStations:{stations:
+  Array.from({length:46},(_,i)=>({id:'batch-'+i,start:i+1,end:i+1}))}}}).length,46,"two 200-cup divisions must not be truncated at 40 stations");
 
 const rowHtml = functionSource(assessment, "ikrcStationConfigRowHtml_");
 assert.match(rowHtml, /code === 'KCR' \? ''/);

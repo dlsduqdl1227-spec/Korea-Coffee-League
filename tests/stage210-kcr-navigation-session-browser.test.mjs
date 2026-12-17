@@ -63,7 +63,8 @@ try {
     await page.evaluate(()=>ikrcAddStationConfigRow_('qa','KCR'));
     assert.equal(await select.last().inputValue(),'competition');
     await select.first().scrollIntoViewIfNeeded();
-    for(const field of await page.locator('#qa-ikrc-stations-KCR input,#qa-ikrc-stations-KCR select,#qa-ikrc-stations-KCR button').all()){
+    assert.equal(await select.last().getAttribute('type'),'hidden','new stations cannot be set to calibration only');
+    for(const field of await page.locator('#qa-ikrc-stations-KCR input:not([type=hidden]),#qa-ikrc-stations-KCR select,#qa-ikrc-stations-KCR button').all()){
       const bounds=await field.boundingBox();assert.ok(bounds.x>=0&&bounds.x+bounds.width<=width+1,'station control must fit '+width+' '+await field.getAttribute('data-field')+' '+JSON.stringify(bounds));
     }
     assert.equal((await inspectPage(page)).pageOverflow,false,'station settings '+width);

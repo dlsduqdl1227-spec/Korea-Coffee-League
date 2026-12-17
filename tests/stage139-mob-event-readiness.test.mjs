@@ -48,13 +48,17 @@ const context = {
   kclActiveEvalCode_: () => "",
 };
 vm.createContext(context);
-vm.runInContext(draftContextSource, context);
+vm.runInContext(functionSource(assessment, "isKcrPractice_") + "\n" + draftContextSource, context);
 const kcrOfficial = context.kclDraftContextKey_("KCR");
 context._evaluationPurpose = { type:"calibration", scope:"team" };
 const kcrCalibration = context.kclDraftContextKey_("KCR");
 assert.notEqual(kcrOfficial, kcrCalibration, "official and calibration drafts must be isolated");
 context._cupping.station.id = "KCR-B";
 assert.notEqual(kcrCalibration, context.kclDraftContextKey_("KCR"), "station drafts must be isolated");
+context._cupping={isCalibrationMode:true,station:{id:"practice:today",practice:true,firstCup:1}};
+const firstPractice=context.kclDraftContextKey_("KCR");
+context._cupping.station.firstCup=3;
+assert.notEqual(firstPractice,context.kclDraftContextKey_("KCR"),"a new practice set must not restore the submitted cups");
 
 const assignments = functionSource(rpc, "getParticipantAssignments");
 assert.match(assignments, /code !== 'MOB' \|\| mobManager \? sourceRows : sourceRows\.filter/, "MOB judge assignments must be filtered");
