@@ -86,6 +86,20 @@ try{
  assert.match(await page.locator('#comp-list').innerText(),/규정 개편 중/);
  assert.deepEqual(await page.locator('#comp-list [role=button],#btn-eval:visible,#btn-review:visible').allTextContents(),[]);
  assert.equal(await page.evaluate(()=>_selComp),null);
+ // Stored QR codes have no workspace parameter. The other active assignment
+ // must never be automatically selected in their place.
+ const qr=await qa.page(360,740);
+ for(const code of ['KCAC','IKRC']){
+  await qr.goto(await page.evaluate(code=>judgeEntryUrl_({code}),code));
+  await qr.evaluate(configs=>{
+    _judge={role:'심사위원',accountType:'JUDGE',access:'KCAC,IKRC,KCR'};
+    _configs=configs;
+    showPanel('pSelect');
+  },(await api.rpc('getConfig')).configs);
+  assert.equal(await qr.evaluate(()=>_selComp),null);
+  assert.equal(await qr.locator('#comp-list .assigned-comp-pick,#comp-list [data-kcl-code=IKRC]').count(),0);
+  await qr.locator('#judge-assignment-links a').waitFor();
+ }
  // A different person must not inherit the prior team's available controls.
  const solo=await qa.page(390,850);
  await open(solo,'/assessment/?competition=MOB&workspace=team');await login(solo,single);

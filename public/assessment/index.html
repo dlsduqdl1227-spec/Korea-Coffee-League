@@ -6862,7 +6862,10 @@ function renderCompList() {
   wrap.innerHTML = '';
   var active = filterConfigsByAccess(_configs).filter(KCLCompetitions.isReady);
   var requestedCode = requestedCompetitionCode_();
-  var scoped=requestedAssessmentWorkspace_()==='judge'&&!!(window.KCLCompetitions&&KCLCompetitions.get(requestedCode));
+  // Older judge QR links carry only the competition, without a workspace.
+  // Never substitute the single remaining live event for a retired or pending one.
+  var requested=KCLCompetitions.get(requestedCode);
+  var scoped=!!requested&&(requestedAssessmentWorkspace_()==='judge'||!KCLCompetitions.isReady(requested));
   if(scoped)active=active.filter(function(c){return String(c.code).toUpperCase()===requestedCode;});
   var preparing=filterConfigsByAccessAll_(_configs).filter(function(c){
     return (!scoped||c.code===requestedCode)&&KCLCompetitions.get(c.code)?.preparing;
