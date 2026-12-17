@@ -192,8 +192,22 @@ test('mobile and desktop email accounts: one signup form, identity-confirmed app
     await closed.getByRole('button',{name:'평가 내역 관리',exact:true}).click();
     await fresh.locator('#pReview.active').waitFor();
     assert.equal(await fresh.evaluate(()=>_reviewState.code),'KTCC');
+    const direct=await qa.page(390,844);
+    await direct.goto(qa.origin+'/assessment/?workspace=judge');
+    await login(direct,adminEmail,password);
+    const choices=direct.locator('#pAdmin.active #admin-workspace-competition button');
+    await choices.first().waitFor();
+    assert.equal(await choices.count(),6,'direct login shows all listed events without a judge assignment');
+    await direct.reload();
+    await choices.first().waitFor();
+    await direct.goto(qa.origin+'/admin/');
+    await direct.locator('#adminMain').waitFor();
+    const teamAdmin=await qa.page(390,844);
+    await teamAdmin.goto(qa.origin+'/assessment/?competition=KCR&workspace=team');
+    await login(teamAdmin,adminEmail,password);
+    await teamAdmin.locator('#pTeam.active [data-team-competition=KCR]').first().waitFor({state:'attached'});
     assert.deepEqual(competitionState(),beforeAssessment,'the admin workspace does not change event publication');
-    for(const page of [judge,admin,team,fresh]){
+    for(const page of [judge,admin,team,fresh,direct,teamAdmin]){
       assert.deepEqual(page.qaErrors,[]);
       assert.deepEqual(page.qaMissing,[]);
       await page.close();

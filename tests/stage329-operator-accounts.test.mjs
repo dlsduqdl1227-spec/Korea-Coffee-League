@@ -154,6 +154,13 @@ test('SMS-free signup, verified approval, existing role linkage, email-only logi
     assert.equal(sys.data.accountType,'ADMIN');
     await expectFailure('refreshAdminActor',oldAdmin);
     assert.equal((await api.rpc('getOwnOperatorAccount',sys.auth)).systemAdmin,true);
+    const direct=await login(adminEmail,pw);
+    assert.equal(direct.data.success,true,direct.data.message);
+    assert.equal(direct.data.accountType,'ADMIN');
+    assert.equal(direct.data.access,'ALL');
+    assert.equal((await api.rpc('getOwnOperatorAccount',direct.auth)).systemAdmin,true);
+    assert.ok((await api.rpc('getAdminConsoleData',direct.auth)).configs.some(c=>c.code==='KTCC'));
+    assert.equal((await login(adminEmail,pw+'!')).auth,null);
     assert.equal((await api.rpc('getOperatorAccountMode')).cutover,true);
     await expectFailure('adminLogin',adminPhone,api.env.KCL_ADMIN_PASSWORD,api.env.KCL_ADMIN_SECRET_CODE);
     await expectFailure('judgeLogin','검증 팀장',leadPhone,'7329');
@@ -168,6 +175,7 @@ test('SMS-free signup, verified approval, existing role linkage, email-only logi
     await api.rpc('approveOperatorAccountRequests',{ids:[secondRequest.id],verifiedIdentity:true},sys.auth);
     const second=await login(secondEmail,pw,'admin');
     assert.equal((await api.rpc('getOwnOperatorAccount',second.auth)).systemAdmin,false);
+    assert.equal((await login(secondEmail,pw)).auth,null,'only the system administrator can also sign in directly at assessment');
     const newLeadPhone='01032900007',newLeadEmail='late-team@example.test';
     await signup(newLeadEmail,newLeadPhone,'신규 팀장');
     const newLeadRequest=await requestFor(newLeadEmail,second.auth);
