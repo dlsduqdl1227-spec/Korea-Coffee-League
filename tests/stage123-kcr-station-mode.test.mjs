@@ -39,7 +39,10 @@ assert.doesNotMatch(functionSource(assessment, "showCuppingSetup"), /switchCuppi
 
 const configHtml = functionSource(assessment, "configSelectableOptionsHtml_");
 const configPayload = functionSource(assessment, "configSelectableOptionsPayload_");
-assert.match(configHtml, /선수등록의 참가자번호/);
+assert.match(configHtml, /컵 번호는 해당 라운드의 선수 번호와 연결됩니다/);
+assert.match(configHtml, /kcrBatchHtml_\(cfg,kcrStations\)/);
+assert.match(functionSource(assessment, "goCalibration"), /startKcrPractice_\(\)/);
+assert.match(functionSource(assessment, "startKcrPractice_"), /directCalibration:true/);
 assert.match(configHtml, /kcrStations/);
 assert.match(configPayload, /out\.kcrStations/);
 assert.match(configPayload, /kcrProcess/);
