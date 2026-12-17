@@ -49,19 +49,23 @@ test('MOC and KTCC use one page at a time on small phones, non-touch windows and
             assert.equal(await form.locator('[onclick^="toggleMocCup"]:visible,[onclick^="setKtccSectionAnswerCount"]:visible').count(),0);
             await tiles.first().click();
             const modal=p.locator('.kcl-placard');
+            if(code==='MOC'){
+              assert.ok(await modal.locator('.ox-origin').isVisible());
+              await modal.locator('[data-answer=X]').click();
+            }
             await modal.locator('[data-answer=O]').click();
             await modal.locator('[data-next]').click();
             await modal.locator('[data-answer=X]').click();
             await modal.locator('[data-close]').click();
             assert.equal(await form.locator('.eval-total-val').innerText(),'1');
-            await tiles.first().click();
+            await tiles.nth(code==='MOC'?1:0).click();
             assert.equal(await modal.locator('.ox-verdict b').innerText(),'O');
             assert.match(await modal.locator('.ox-points strong').innerText(),/^1 \/ [78]점$/);
             assert.ok(await modal.evaluate(d=>d.scrollWidth<=d.clientWidth+1&&d.scrollHeight<=d.clientHeight+1));
             await modal.locator('[data-edit]').click();
             await modal.locator('[data-answer=X]').click();
             await modal.locator('[data-close]').click();
-            assert.equal(await form.locator('.ox-tiles:visible [data-sign=X]').count(),2);
+            assert.equal(await form.locator('.ox-tiles:visible [data-sign=X]').count(),code==='MOC'?3:2);
             assert.equal(await form.locator('.eval-total-val').innerText(),'0');
           }
           if(code==='MOC'&&[2,3].includes(i)){
@@ -144,9 +148,15 @@ test('field flow: separate stopwatch, unanswered countries, reversible section v
     assert.match(await time.innerText(),/05:37.04/);
     await begin.tap();
     assert.equal(await modal.locator('nav button').count(),6);
-    await answer('O');await answer('O');
-    assert.match(await modal.locator('.ox-position').innerText(),/세션 1 · 국가 판정/);
+    assert.match(await modal.locator('.ox-position').innerText(),/세션 1 · 국가 입력/);
+    await modal.locator('nav button').nth(1).tap();
+    await modal.locator('.ox-origin button').first().tap();
+    assert.equal(await modal.locator('.ox-origin input').inputValue(),'에티오피아');
+    assert.equal(await p.locator('#moc-score-display').innerText(),'0');
     assert.equal(await modal.locator('[data-next]').isDisabled(),true);
+    await modal.locator('[data-answer=O]').tap();
+    assert.match(await modal.locator('.ox-position').innerText(),/1번 문제/);
+    await answer('O');
     await modal.locator('[data-answer=O]').tap();
     assert.equal(await modal.locator('.ox-verdict b').textContent(),'◎');
     assert.equal(await p.locator('#moc-target-nav .active .cup-btn-state').innerText(),'3/6');
@@ -161,18 +171,21 @@ test('field flow: separate stopwatch, unanswered countries, reversible section v
       }),'double ring and caption stay separate at '+width);
     }
     assert.equal(await p.locator('#moc-score-display').innerText(),'3');
-    await modal.locator('[data-prev]').tap();
-    await modal.locator('[data-edit]').tap();await answer('X');
-    assert.equal(await modal.locator('.ox-verdict b').textContent(),'O','a missed cup cancels the double ring without removing country credit');
-    await modal.locator('[data-prev]').tap();
+    await modal.locator('[data-edit]').tap();
+    await modal.locator('[data-answer=X]').tap();
+    assert.equal(await modal.locator('.ox-verdict b').textContent(),'X');
+    assert.equal(await p.locator('#moc-score-display').innerText(),'2');
     await modal.locator('[data-edit]').tap();await answer('O');
-    await modal.locator('[data-next]').tap();
-    await answer('O');await answer('O');
-    assert.equal(await p.locator('#moc-score-display').innerText(),'6');
+    assert.match(await modal.locator('.ox-position').innerText(),/세션 2 · 국가 입력/);
+    await modal.locator('.ox-origin input').fill('케냐');
     await modal.locator('[data-close]').tap();
     await begin.tap();
-    assert.match(await modal.locator('.ox-position').innerText(),/세션 2 · 국가 판정/);
-    await answer('X');
+    assert.equal(await modal.locator('.ox-origin input').inputValue(),'케냐');
+    await modal.locator('[data-answer=X]').tap();
+    await answer('O');
+    await modal.locator('[data-answer=O]').tap();
+    assert.equal(await modal.locator('.ox-verdict b').textContent(),'O');
+    await modal.locator('[data-next]').tap();
     assert.ok(await active.locator('[data-ox-summary]').isVisible());
     await active.locator('.evaluation-flow-previous').tap();
     assert.ok(await p.locator('#moc-country-status').isVisible());
@@ -186,6 +199,8 @@ test('field flow: separate stopwatch, unanswered countries, reversible section v
     const submitted=await sign('MOC',7);
     const submittedExtra=submitted.args[0].rows[0].extraFields;
     assert.equal(submittedExtra['제출 당시 O/X'],'OOOO');
+    assert.equal(submittedExtra['Section1 지정국가'],'에티오피아');
+    assert.equal(submittedExtra['Section2 지정국가'],'케냐');
     assert.equal(submittedExtra['제출 당시 국가 O/X'],'OO');
     delete submittedExtra['제출 당시 국가 O/X'];
     assert.match((await (await api.handle(submitted)).json()).message,/O\/X/);

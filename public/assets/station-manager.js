@@ -19,6 +19,121 @@
     return {ok:true,numbers:normalized};
   };
   function config(){return (_configs||[]).filter(function(c){return c.code==='KCR';})[0];}
+  window.kcrBatchHtml_=function(cfg,stations){
+    const options=competitionOptionSettings_(cfg),prelim=cfg.currentRound==='예선';
+    const raw=options.kcrStations||{};
+    const saved=raw.byRound?.[cfg.currentRound]?.length||raw.stations?.length;
+    const last=stations.reduce((n,s)=>s.useForCompetition?Math.max(n,s.end):n,0);
+    const processes=KCR_PROCESS_OPTIONS.filter(o=>!!o.season===(options.kcrSeason==='2027-Q1'));
+    const selected=processes.find(o=>kcrProcessIsOpen_(cfg,o.key));
+    return `<div class="kcr-batch" data-kcr-batch>
+      <div class="kcr-batch-head"><strong>컵 일괄 배치</strong>
+        <select data-batch-mode aria-label="배치 방식">
+          <option value="append">이어 붙이기</option>
+          <option value="replace" ${saved?'':'selected'}>전체 다시 배치</option>
+        </select>
+      </div>
+      <div class="kcr-batch-range">
+        <label>시작 번호<input type="number" inputmode="numeric" min="1" max="999" data-batch-start value="${saved&&last<999?last+1:1}"></label>
+        <label>마지막 번호<input type="number" inputmode="numeric" min="1" max="999" data-batch-end placeholder="예: 200"></label>
+        <label>한 번에 (컵)<input type="number" inputmode="numeric" min="1" max="20" data-batch-size value="9"></label>
+      </div>
+      <div class="kcr-batch-options">
+        <label>프로세스<select data-batch-process>${processes.map(o=>'<option value="'+o.value+'"'+(o===selected?' selected':'')+'>'+escHtml(o.label)+'</option>').join('')}</select></label>
+        ${prelim?'<label>예선 일차<select data-batch-day><option value="">미지정</option><option value="1">1일차</option><option value="2">2일차</option></select></label>':''}
+      </div>
+      <div data-batch-preview role="status">마지막 번호를 입력하면 배정 범위가 표시됩니다.</div>
+      <button class="btn-outline" type="button" data-batch-apply disabled>목록에 반영</button>
+    </div>`;
+  };
+  function officialNumbers(row){
+    if(value(row,'purpose')==='calibration')return [];
+    if(value(row,'cupSelection')==='individual'){
+      const cups=parseKcrStationCupNumbers_(value(row,'cupNumbers'));
+      return cups.ok?cups.numbers.map(Number):null;
+    }
+    const a=Number(value(row,'start')),b=Number(value(row,'end'));
+    return Number.isInteger(a)&&Number.isInteger(b)&&a>=1&&b>=a&&b<=999&&b-a<20?
+      Array.from({length:b-a+1},(_,i)=>a+i):null;
+  }
+  function batchPlan(panel,resetStart=false){
+    const box=panel.querySelector('[data-kcr-batch]');
+    if(!box)return;
+    const get=key=>box.querySelector('[data-batch-'+key+']');
+    const output=get('preview'),apply=get('apply');
+    const rows=Array.from(panel.querySelectorAll('[data-ikrc-station-row]'));
+    const replace=get('mode').value==='replace',offset=replace?0:rows.length;
+    const day=Number(get('day')?.value)||null;
+    const process=get('process').value;
+    const assigned=replace?[]:rows.map(officialNumbers);
+    if(resetStart)get('start').value=1+assigned.reduce((n,set)=>set?Math.max(n,...set):n,0);
+    const start=Number(get('start').value),end=Number(get('end').value),size=Number(get('size').value);
+    apply.disabled=true;
+    const warn=msg=>{output.textContent=msg;};
+    if(replace&&rows.some(row=>row.querySelector('fieldset[disabled]')))
+      return warn('마감된 스테이션은 다시 배치할 수 없습니다. 이어 붙이기를 선택하세요.');
+    if(day&&panel.querySelector('[data-kcr-close-day="'+day+'"]')?.checked)return warn('마감된 일차입니다. 다른 일차를 선택하세요.');
+    const toggle=document.getElementById(panel.dataset.kcrPrefix+'-kcr-process-'+kcrProcessKeyFromValue_(process)+'-KCR');
+    if(!toggle?.checked)return warn('사용할 프로세스를 운영 설정에서 켜주세요.');
+    if(!get('end').value)return warn('마지막 번호를 입력하면 배정 범위가 표시됩니다.');
+    if(![start,end].every(n=>Number.isInteger(n)&&n>=1&&n<=999)||end<start)return warn('1~999 사이에서 시작 번호부터 순서대로 입력하세요.');
+    if(!Number.isInteger(size)||size<1||size>20)return warn('한 번에 1~20컵씩 배치할 수 있습니다.');
+    if(assigned.includes(null))return warn('기존 스테이션의 컵번호를 먼저 확인하세요.');
+    const conflict=assigned.flat().find(n=>n>=start&&n<=end);
+    if(conflict)return warn(conflict+'번 컵이 이미 배정되어 있습니다. 번호 또는 배치 방식을 확인하세요.');
+    const total=end-start+1,count=Math.ceil(total/size);
+    if(offset+count>KCR_MAX_STATIONS)return warn('최대 '+KCR_MAX_STATIONS+'개입니다. 한 번에 평가할 컵 수를 늘려주세요.');
+    const ranges=Array.from({length:count},(_,i)=>({start:start+i*size,end:Math.min(end,start+(i+1)*size-1)}));
+    const rangesText=ranges.map((s,i)=>(offset+i+1)+'번: '+s.start+(s.end===s.start?'':'–'+s.end));
+    output.textContent=total+'컵 · '+count+'개 스테이션 · 마지막 '+(end-ranges[count-1].start+1)+'컵\n'+
+      (count>3?[...rangesText.slice(0,2),'…',rangesText[count-1]]:rangesText).join('  /  ');
+    apply.disabled=false;
+    return {ranges,process,day,replace,offset};
+  }
+  function refreshBatch(event){
+    const panel=event.target.closest('[data-kcr-station-manager]');
+    if(!panel)return;
+    if(event.target.matches('[data-kcr-day-filter]')){
+      const day=panel.querySelector('[data-batch-day]');
+      if(day)day.value=event.target.value==='all'?'':event.target.value;
+    }
+    if(!event.target.matches('[data-kcr-edit-round]'))
+      batchPlan(panel,event.target.matches('[data-batch-mode]'));
+  }
+  document.addEventListener('input',refreshBatch);
+  document.addEventListener('change',refreshBatch);
+  document.addEventListener('click',function(event){
+    const button=event.target.closest('[data-batch-apply]');
+    if(!button)return;
+    const panel=button.closest('[data-kcr-station-manager]');
+    if(panel.dataset.saving==='true')return;
+    const plan=batchPlan(panel);
+    if(!plan)return;
+    const {ranges,process,day,replace,offset}=plan;
+    const list=panel.querySelector('.ikrc-station-config-list');
+    if(replace&&!confirm(panel.dataset.kcrRound+' 스테이션 '+list.childElementCount+'개를 '+ranges.length+'개로 다시 배치할까요?\n이 라운드의 기존 배치와 저장 전 수정사항이 교체됩니다. 제출 기록은 바뀌지 않습니다.'))return;
+    const used=new Set(replace?[]:Array.from(list.children,row=>row.dataset.stationPrefix));
+    let prefixIndex=0;
+    const html=ranges.map(({start,end},i)=>{
+      while(used.has(ikrcDefaultStationPrefix_(prefixIndex)))prefixIndex++;
+      const prefix=ikrcDefaultStationPrefix_(prefixIndex++);
+      const station={id:'batch-'+crypto.randomUUID(),prefix,start,end,process,prelimDay:day,
+        useForCalibration:false,useForCompetition:true};
+      return ikrcStationConfigRowHtml_(station,offset+i,'KCR');
+    }).join('');
+    if(replace)list.innerHTML=html;
+    else list.insertAdjacentHTML('beforeend',html);
+    panel.querySelector('[data-kcr-day-filter]').value='all';
+    ikrcRenumberStationConfigRows_(list);
+    markStationEditorDirty_(list);
+    kcrFilterStationConfigRows_(panel);
+    panel.querySelector('[data-batch-mode]').value='append';
+    panel.querySelector('[data-batch-end]').value='';
+    batchPlan(panel,true);
+    const message=ranges.length+'개 배치 완료 · 확인 후 스테이션 저장을 눌러주세요.';
+    panel.querySelector('[data-batch-preview]').textContent=message;
+    toast(message);
+  });
   document.addEventListener('change',function(event){
     if(!event.target.matches('[data-kcr-edit-round]'))return;
     var panel=event.target.closest('[data-kcr-station-manager]'),cfg=config();
@@ -136,6 +251,7 @@
     list.dataset.stationDirty='true';
     list.dataset.editRevision=String(Number(list.dataset.editRevision||0)+1);
     var status=list.parentElement.querySelector('[data-station-edit-status]');
+    if(list.parentElement.matches('[data-kcr-station-manager]'))batchPlan(list.parentElement);
     if(status)status.textContent='변경사항이 있습니다. 설정 저장을 눌러 반영하세요.';
   };
   function changed(event){

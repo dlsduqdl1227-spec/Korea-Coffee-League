@@ -1,4 +1,25 @@
 /* Compact station editor. Hidden editors stay in the DOM and in save payloads. */
+#cupping-cup-nav:has(.kcr-practice-controls){grid-template-columns:repeat(var(--kcr-cup-columns),minmax(0,1fr)) auto}
+.kcr-practice-controls{display:flex;gap:4px}
+.kcr-practice-controls button{width:auto;min-width:44px;min-height:44px;margin:0;padding:4px 8px;border:0;border-radius:12px;background:var(--kcl-shell-soft,#f1f1f4);color:var(--kcl-shell-ink,#1d1d20);font-size:16px;font-weight:700;cursor:pointer;touch-action:manipulation}
+.kcr-practice-controls button:disabled{opacity:.4}
+.kcr-batch{display:grid;gap:16px;padding:16px;border:1px solid var(--border);border-radius:16px;margin:14px 0;min-width:0}
+.kcr-batch-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;font-size:18px}
+.kcr-batch .kcr-batch-head select{width:auto;max-width:100%;font-weight:600}
+.kcr-batch-range,.kcr-batch-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.kcr-batch-options{grid-template-columns:minmax(0,1fr) auto}
+.kcr-batch label{display:grid;gap:6px;min-width:0;font-size:14px;font-weight:650}
+.kcr-batch :is(input,select){width:100%;min-width:0;min-height:46px;margin:0;box-sizing:border-box;font-size:16px!important}
+.kcr-batch [data-batch-preview]{white-space:pre-line;font-size:14px;line-height:1.65;word-break:keep-all;text-align:center;font-variant-numeric:tabular-nums}
+.kcr-batch button[data-batch-apply]{width:100%;margin:0;min-height:46px}
+.kcr-batch button[data-batch-apply]:disabled{opacity:.5;cursor:default}
+@media(max-width:540px){
+  .kcr-batch{padding:12px;gap:12px}
+  .kcr-batch-range{gap:6px}
+  .kcr-batch-options{grid-template-columns:minmax(0,1fr)}
+  .kcr-batch label{font-size:13px}
+  .kcr-batch input[type=number]{padding:8px 5px!important;text-align:center}
+}
 .station-cup-identities{margin:12px 0;border:1px solid var(--border);border-radius:12px;padding:0 14px 14px}
 .station-cup-identities>summary{min-height:48px;display:flex;align-items:center;cursor:pointer;font-size:14px;font-weight:700}
 .station-cup-identities:not([open]){padding-bottom:0}

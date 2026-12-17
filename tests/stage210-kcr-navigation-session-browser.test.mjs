@@ -35,10 +35,14 @@ try {
       await entry.waitFor();assert.equal(await entry.count(),1);assert.equal(await entry.innerText(),'켈리브레이션');
       assert.equal(await page.locator('[data-act=kcr-cal-all],[data-kcr-mode=cal-all]').count(),0);
       await entry.click();
-      await page.waitForSelector('#kcr-station-grid button');
-      assert.equal(await page.locator('#kcr-station-grid button').count(),1);
-      assert.match(await page.locator('#kcr-station-grid').innerText(),/스테이션 1/);
-      assert.equal(await page.evaluate(()=>_evaluationPurpose.scope),'station');
+      await page.waitForSelector('#evalCupping.active',{timeout:5000});
+      assert.equal(await page.locator('#pCuppingSetup').isVisible(),false);
+      assert.equal(await page.evaluate(()=>isKcrPractice_()),true);
+      assert.deepEqual(await page.locator('#cupping-cup-nav .cup-btn-num').allTextContents(),['1']);
+      await page.getByRole('button',{name:'연습 컵 추가'}).click();
+      assert.deepEqual(await page.locator('#cupping-cup-nav .cup-btn-num').allTextContents(),['1','2']);
+      await page.evaluate(()=>backToCuppingSetup());
+      await page.locator('#'+panel+'.active').waitFor({timeout:5000});
     }
     await page.evaluate(()=>{
       setEvaluationPurpose_('competition');showCuppingSetup();

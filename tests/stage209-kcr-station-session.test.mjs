@@ -54,5 +54,34 @@ try {
   assert.equal(expired.success,false);
   assert.equal(JSON.stringify(api.db.prepare('SELECT * FROM scores ORDER BY id').all()),scoreBefore);
   assert.equal(JSON.stringify(api.db.prepare("SELECT * FROM competitions WHERE code!='KCR' ORDER BY code").all()),unrelated);
-  console.log('Stage209 KCR station-only calibration, independent head/sensory scores, official sum, login revocation and expiry passed.');
+  console.log('Stage209 KCR legacy station calibration, independent head/sensory scores, official sum, login revocation and expiry passed.');
 }finally{api.close();}
+
+const practice=await createRpcFixture();
+try{
+  const {judges}=await seedKcrStations(practice);
+  // Synthetic fixture: no assigned entrants or saved stations.
+  practice.db.prepare("DELETE FROM participants WHERE competition_code='KCR'").run();
+  practice.db.prepare("UPDATE competitions SET option_settings='{}' WHERE code='KCR'").run();
+  const session=async actor=>(await practice.rpc('getKcrStationEvaluationState',{judgeToken:actor.judgeToken,directCalibration:true})).calibration;
+  const first=await session(judges[0]);
+  assert.equal(first.firstCup,1);
+  for(const [idx,judge] of judges.entries()){
+    const current=await session(judge);
+    assert.deepEqual(current,first);
+    const payload={...stationSubmission(judge,{...current,start:1,end:2},21+idx*7,true),
+      mode:'KCR 켈리브레이션',directCalibration:true};
+    const attempt=async patch=>(await practice.handle({action:'submitScores',args:[{...payload,...patch}]})).json();
+    for(const patch of [{mode:'judge'},{directCalibration:false},{stationId:'practice:old'},{rows:payload.rows.slice(1)}])
+      assert.equal((await attempt(patch)).success,false);
+    assert.equal((await practice.rpc('submitScores',payload)).inserted,2);
+    assert.equal((await attempt({})).success,false);
+    assert.equal((await session(judge)).firstCup,3);
+  }
+  const results=await practice.rpc('getReviewList','KCR',{...judges[0],calibrationOnly:true});
+  assert.equal(results.list.length,4);
+  assert.ok(results.list.every(r=>r._stddev.judgeCount===2));
+  assert.equal((await practice.rpc('getReviewList','KCR',practice.actor)).list.length,0);
+  assert.equal((await practice.rpc('getRanking','KCR',practice.actor,'예선')).ranking.length,0);
+  assert.equal(practice.db.prepare("SELECT option_settings FROM competitions WHERE code='KCR'").get().option_settings,'{}');
+}finally{practice.close();}

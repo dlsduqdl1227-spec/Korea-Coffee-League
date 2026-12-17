@@ -27,14 +27,17 @@ try{
   const extended=[...preliminary,...Array.from({length:37},(_,i)=>({id:'extra-'+i,prefix:'X'+i,start:10+i,end:10+i,process:'Blending',prelimDay:i<16?1:2,useForCalibration:false,useForCompetition:true}))];
   await save(extended);assert.equal(options().byRound.예선.length,40);
   assert.deepEqual(options().byRound.예선.slice(0,3).map(s=>s.id),stations.map(s=>s.id));
-  const tooMany=[...extended,{...extended[0],id:'too-many'}];
+  const full=[...extended,...Array.from({length:60},(_,i)=>({id:'more-'+i,prefix:'Z'+i,start:50+i,end:50+i,process:'Blending',useForCalibration:false,useForCompetition:true}))];
+  await save(full);assert.equal(options().byRound.예선.length,100);
+  const tooMany=[...full,{...extended[0],id:'too-many',prefix:'LIMIT'}];
   const over=await(await api.handle({action:'updateCompetitionAdminSettings',args:[{code:'KCR',optionSettings:{kcrStations:{stations:tooMany,byRound:{예선:tooMany,결선:finalists}}}},api.actor]})).json();
   assert.equal(over.success,false);
+  assert.equal(options().byRound.예선.length,100);
   // Reclassifying management metadata cannot rewrite a saved evaluation or ranking.
   extended[1].prelimDay=2;await save(extended);
   assert.equal(JSON.stringify(api.db.prepare('SELECT * FROM scores ORDER BY id').all()),scores);
   const after=await api.rpc('getRanking','KCR',api.actor,'예선');
   assert.deepEqual(after.ranking.map(r=>[r.unit,r.score,r.totalCount]),rank.ranking.map(r=>[r.unit,r.score,r.totalCount]));
   assert.equal(JSON.stringify(api.db.prepare("SELECT * FROM competitions WHERE code!='KCR' ORDER BY code").all()),other);
-  console.log('Stage222 KCR day metadata, 40 stations, stable IDs, two-day combined head/sensory ranking, calibration/final isolation and preservation passed.');
+  console.log('Stage222 KCR day metadata, 100 stations, stable IDs, two-day combined head/sensory ranking, calibration/final isolation and preservation passed.');
 }finally{api.close();}

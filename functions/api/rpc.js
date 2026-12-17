@@ -1211,6 +1211,15 @@ function kcrCompletedUnits_(rows, calibration, station) {
     return !calibration || kcrReviewStationMatches_({payload:station}, {payload:parseJson(row.payload_json, {})});
   }).map(row => safeStr(row.unit)));
 }
+// Daily practice uses the existing comparison/duplicate namespace, not a
+// station in competition settings. ':' cannot occur in a configured station ID.
+function kcrPracticeSession_(own,round) {
+  const day=koreaDateKey_();
+  const id='practice:'+day;
+  const done=kcrCompletedUnits_(own,true,{stationId:id});
+  const firstCup=1+Math.max(0,...Array.from(done,Number).filter(Number.isSafeInteger));
+  return {id,round,firstCup,label:day+' 켈리브레이션',prefix:'',process:'켈리브레이션',practice:true};
+}
 async function getKcrStationEvaluationState(env, actorArg) {
   const auth = await requireActorForCode_(env, actorArg, 'KCR', 'KCR 평가 목록 조회 로그인이 필요합니다.');
   if (!auth.ok) return auth.res;
@@ -1219,6 +1228,11 @@ async function getKcrStationEvaluationState(env, actorArg) {
   if(cfg&&auth.actor._paperEntry)cfg.currentRound=auth.actor._paperEntry.round;
   if (!cfg) return {success:false, message:'KCR 대회 설정을 찾지 못했습니다.'};
   const round = normalizeRoundForCompetition_('KCR', cfg.currentRound);
+  if(actorArg?.directCalibration===true){
+    if(auth.actor._paperEntry)return {success:false,message:'수기 입력에서는 공식 평가만 가능합니다.'};
+    const own=await kcrOwnCompletionRows_(env,auth.actor,round);
+    return {success:true,calibration:kcrPracticeSession_(own,round)};
+  }
   const closed = kcrClosedPrelimStations_(cfg);
   const own = (await kcrOwnCompletionRows_(env, auth.actor, round)).filter(row => hasManageAccess(auth.actor,'KCR') || !kcrClosedScore_(row,closed));
   const stations = kcrStationSettingsServer_(cfg).filter(station => hasManageAccess(auth.actor,'KCR') || round !== '예선' || !closed.some(item=>item.id===station.id)).map(station => ({
@@ -5834,7 +5848,7 @@ function normalizeIkrcStationListServer_(source, strict=false, competitionCode='
     return !/^(?:0|false|no|n|off|미사용)$/i.test(safeStr(value));
   };
   if (!Array.isArray(source) || !source.length) return { ok:false, message:`${code} 스테이션을 1개 이상 등록해주세요.`, list:[] };
-  const maxStations = code === 'KCR' ? 40 : 12;
+  const maxStations = code === 'KCR' ? 100 : 12;
   if (source.length > maxStations) return { ok:false, message:`${code} 스테이션은 최대 ${maxStations}개까지 등록할 수 있습니다.`, list:[] };
   const used = new Set();
   const usedIds = new Set();
@@ -6492,27 +6506,39 @@ async function submitScores(env, payload, signature, request = null) {
   }
   if (initial.code === 'KCR') {
     const own = await kcrOwnCompletionRows_(env, auth.actor, submitRound);
-    const completedUnits = paperReplacing?new Set():kcrCompletedUnits_(own, isCalibrationMode_(basePayload.mode || basePayload.evalMode), basePayload);
-    const participantRows = await env.DB.prepare('SELECT * FROM participants WHERE competition_code=? ORDER BY id').bind('KCR').all();
-    const registeredNumbers = new Set((participantRows.results || [])
-      .map(row => safeStr(participantRoundNumber_(row, 'KCR', submitRound)))
-      .filter(Boolean));
-    const pendingPrelimAssignments = submitRound === '예선' && (participantRows.results || []).some(kcrPrelimPending_);
-    const stationValidation = validateKcrStationSubmission_(basePayload, cfg, completedUnits, pendingPrelimAssignments ? registeredNumbers : null);
-    if (!stationValidation.ok) return {success:false, duplicate:!!stationValidation.duplicate, message:stationValidation.message};
-    const missingParticipantNumbers = stationValidation.expectedUnits.filter(unit => !registeredNumbers.has(safeStr(unit)));
-    if (missingParticipantNumbers.length) {
-      return {
-        success:false,
-        message:`${stationValidation.station.label}에 선수등록과 일치하지 않는 참가자번호가 있습니다: ${missingParticipantNumbers.join(', ')}. 참가자번호 범위를 다시 저장해주세요.`
-      };
+    let stationValidation;
+    if(basePayload.directCalibration===true){
+      const station=kcrPracticeSession_(own,submitRound);
+      if(paperContext||initial.mode!=='KCR 켈리브레이션'||!requestedRound||basePayload.stationId!==station.id)
+        return {success:false,message:'켈리브레이션 날짜와 라운드를 확인한 뒤 다시 열어주세요.'};
+      const expectedUnits=rows.map((_,i)=>String(station.firstCup+i));
+      if(!rows.length||rows.some((row,i)=>!Array.isArray(row?.data)||safeStr(row.data[0])!==expectedUnits[i]||
+        inferScorePayload({...basePayload,rows:[row]}).unit!==expectedUnits[i]))
+        return {success:false,message:'이미 제출했거나 순서가 다른 컵입니다. 켈리브레이션을 다시 열어주세요.'};
+      stationValidation={station,expectedUnits};
+    }else{
+      const completedUnits = paperReplacing?new Set():kcrCompletedUnits_(own, isCalibrationMode_(basePayload.mode || basePayload.evalMode), basePayload);
+      const participantRows = await env.DB.prepare('SELECT * FROM participants WHERE competition_code=? ORDER BY id').bind('KCR').all();
+      const registeredNumbers = new Set((participantRows.results || [])
+        .map(row => safeStr(participantRoundNumber_(row, 'KCR', submitRound)))
+        .filter(Boolean));
+      const pendingPrelimAssignments = submitRound === '예선' && (participantRows.results || []).some(kcrPrelimPending_);
+      stationValidation = validateKcrStationSubmission_(basePayload, cfg, completedUnits, pendingPrelimAssignments ? registeredNumbers : null);
+      if (!stationValidation.ok) return {success:false, duplicate:!!stationValidation.duplicate, message:stationValidation.message};
+      const missingParticipantNumbers = stationValidation.expectedUnits.filter(unit => !registeredNumbers.has(safeStr(unit)));
+      if (missingParticipantNumbers.length) {
+        return {
+          success:false,
+          message:`${stationValidation.station.label}에 선수등록과 일치하지 않는 참가자번호가 있습니다: ${missingParticipantNumbers.join(', ')}. 참가자번호 범위를 다시 저장해주세요.`
+        };
+      }
     }
     basePayload.stationId = stationValidation.station.id;
     basePayload.stationLabel = stationValidation.station.label;
     basePayload.stationPrefix = stationValidation.station.prefix;
     basePayload.stationProcess = stationValidation.station.process;
     if (isCalibrationMode_(basePayload.mode || basePayload.evalMode)) {
-      basePayload.mode = 'KCR 스테이션 켈리브레이션';
+      basePayload.mode = stationValidation.station.practice ? 'KCR 켈리브레이션' : 'KCR 스테이션 켈리브레이션';
       basePayload.evalMode = basePayload.mode;
     }
     basePayload.stationSampleCount = stationValidation.expectedUnits.length;
@@ -6521,6 +6547,7 @@ async function submitScores(env, payload, signature, request = null) {
       if (!row.extraFields || typeof row.extraFields !== 'object') row.extraFields = {};
       row.extraFields['스테이션'] = stationValidation.station.label;
       row.extraFields['스테이션코드'] = stationValidation.station.prefix;
+      if(stationValidation.station.practice)row.extraFields['켈리브레이션범위']='공통';
       if (!isCalibrationMode_(basePayload.mode)) row.extraFields['프로세스'] = stationValidation.station.process;
     });
   }
@@ -7008,7 +7035,8 @@ async function getReviewList(env, competitionCode, actorArg) {
   if ((manager || (code === 'KCR' && hasAdmin(auth.actor))) && list.length) {
     const pRows = scopedParticipantRowsRaw || await env.DB.prepare('SELECT * FROM participants WHERE competition_code=? ORDER BY id ASC').bind(code).all();
     const pIdx = indexParticipantIdentities_(pRows.results || [], code);
-    list = list.map(item => enrichReviewItemWithParticipant_(item, lookupParticipantIdentity_(pIdx, item.round || item['라운드'] || historicalRound, itemNumber_(item) || item.unit), code));
+    list = list.map(item => code==='KCR' && item.payload?.directCalibration===true ? item :
+      enrichReviewItemWithParticipant_(item, lookupParticipantIdentity_(pIdx, item.round || item['라운드'] || historicalRound, itemNumber_(item) || item.unit), code));
   }
   // 명시적인 켈리브레이션 데이터는 공식 검수에서 분리한다. KCR 결과 확인 화면에서만 읽기 전용으로 노출한다.
   if (calibrationOnly) list = list.filter(item => isCalibrationMode_(item['모드'] || item.mode));

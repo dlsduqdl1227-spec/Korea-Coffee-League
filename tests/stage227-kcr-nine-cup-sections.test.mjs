@@ -104,6 +104,48 @@ try {
     await page.screenshot({path:`tmp/stage227-qa/nine-cups-${width}.png`});
     assert.deepEqual(page.qaErrors,[]);await page.close();
   }
+  // Bulk allocation is a preview/edit operation until explicitly saved.
+  await save({...plan,kcrSeason:'2027-Q1',kcrProcesses:{kenyaanaerobic:true,kenyahoney:true}});
+  const editor=await qa.page(320,740,{isMobile:true,hasTouch:true});
+  await editor.goto(qa.origin+'/assessment/');
+  await editor.evaluate(actor=>{_judge=actor;_adminPreferredSection='config';loadAdminPanel();},api.actor);
+  await selectOperationsCompetition(editor,'KCR','stations');
+  const panel=editor.locator('#admin-station-editor-KCR [data-kcr-station-manager]');
+  const field=key=>panel.locator('[data-batch-'+key+']');
+  await field('mode').selectOption('replace');
+  await field('end').fill('200');
+  await field('day').selectOption('1');
+  assert.equal(await field('process').inputValue(),'KenyaAnaerobic');
+  await field('size').fill('21');
+  assert.ok(await field('apply').isDisabled());
+  await field('size').fill('9');
+  assert.match(await field('preview').textContent(),/23개 스테이션.*마지막 2컵/);
+  assert.ok(await panel.evaluate(p=>p.scrollWidth<=p.clientWidth+1));
+  await editor.evaluate(()=>{window.confirm=()=>true;});
+  await field('apply').tap();
+  assert.equal(await field('start').inputValue(),'201');
+  await field('start').fill('200');await field('end').fill('400');
+  assert.ok(await field('apply').isDisabled());
+  await field('start').fill('201');await field('process').selectOption('KenyaHoney');
+  await field('day').selectOption('2');await field('apply').tap();
+  const all=panel.locator('[data-ikrc-station-row]');
+  assert.equal(await all.count(),46);
+  const before=JSON.parse(api.db.prepare("SELECT option_settings FROM competitions WHERE code='KCR'").get().option_settings);
+  assert.notEqual(before.kcrStations.byRound.예선.length,46);
+  await all.last().locator('summary').tap();
+  await all.last().locator('[data-field=end]').fill('399');
+  const saved=editor.waitForResponse(r=>r.request().postDataJSON()?.action==='saveKcrStationSettings');
+  await panel.locator('[data-kcr-save-stations]').tap();
+  const data=await(await saved).json();assert.ok(data.success,data.message);
+  const result=data.optionSettings.kcrStations.byRound.예선;
+  assert.equal(result.length,46);
+  assert.equal(new Set(result.map(s=>s.id)).size,46);
+  assert.deepEqual(result.slice(0,2).map(s=>[s.start,s.end]),[[1,9],[10,18]]);
+  assert.deepEqual(result.flatMap(s=>Array.from({length:s.end-s.start+1},(_,i)=>s.start+i)),Array.from({length:399},(_,i)=>i+1));
+  assert.ok(result.slice(0,23).every(s=>!s.useForCalibration&&s.prelimDay===1&&s.process==='KenyaAnaerobic'));
+  assert.ok(result.slice(23).every(s=>s.prelimDay===2&&s.process==='KenyaHoney'));
+  assert.deepEqual(data.optionSettings.kcrStations.byRound.결선,before.kcrStations.byRound.결선);
+  assert.deepEqual(editor.qaErrors,[]);await editor.close();
   // A real server submission stores all nine separately, and cannot duplicate.
   await save(plan);
   await api.rpc('submitScores',stationSubmission(judges[1],prelim[0],28));

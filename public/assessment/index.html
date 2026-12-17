@@ -2054,8 +2054,8 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <script defer src="/assets/operations-workspace.js?v=358"></script>
 <link rel="stylesheet" href="/assets/kcr-viewport.css?v=228">
 <script defer src="/assets/kcr-viewport.js?v=228"></script>
-<link rel="stylesheet" href="/assets/station-manager.css?v=354">
-<script defer src="/assets/station-manager.js?v=355"></script>
+<link rel="stylesheet" href="/assets/station-manager.css?v=367">
+<script defer src="/assets/station-manager.js?v=367"></script>
 <link rel="stylesheet" href="/assets/touch-controls.css?v=252">
 <link rel="stylesheet" href="/assets/smart-tag-picker.css?v=260">
 <script defer src="/assets/smart-tag-picker.js?v=359"></script>
@@ -2067,8 +2067,8 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <script src="/assets/evaluation-navigation.js?v=328"></script>
 <link rel="stylesheet" href="/assets/mobile-score-flow.css?v=362">
 <script src="/assets/mobile-score-flow.js?v=366"></script>
-<link rel="stylesheet" href="/assets/cupping-placard.css?v=366">
-<script src="/assets/cupping-placard.js?v=366"></script>
+<link rel="stylesheet" href="/assets/cupping-placard.css?v=367">
+<script src="/assets/cupping-placard.js?v=367"></script>
 <script src="/assets/operational-health.js?v=345"></script>
 <link rel="stylesheet" href="/assets/kcl-appearance.css?v=327">
 <link rel="stylesheet" href="/assets/ktcc-finals.css?v=302">
@@ -3757,6 +3757,7 @@ var _ikrcCommentGenerationToken = 0, _ikrcCommentGenerationTimer = null;
 var _reviewCommentGenerationTokens = {}, _reviewCommentGenerationTimers = {}, _reviewGeneratedComments = {};
 var _mobGeneratedComment = '', _mobCommentEdited = true;
 
+var KCR_MAX_STATIONS = 100;
 var KCR_PROCESS_OPTIONS = [
   {key:'kenyaanaerobic',value:'KenyaAnaerobic',label:'케냐 에너로빅(무산소) 네추럴',season:'2027-Q1'},
   {key:'kenyahoney',value:'KenyaHoney',label:'케냐 허니프로세스',season:'2027-Q1'},
@@ -4427,7 +4428,7 @@ function kcrStationSettings_(cfg) {
     {prefix:'C', start:1, end:10, process:'Blending'}
   ]);
   var used = {}, usedIds = {};
-  return source.slice(0, 40).map(function(item, index){
+  return source.slice(0, KCR_MAX_STATIONS).map(function(item, index){
     item = item || {};
     var fallback = ikrcDefaultStationPrefix_(index);
     var stationId = ikrcStationId_(item.id, index);
@@ -4683,7 +4684,7 @@ function ikrcAddStationConfigRow_(prefix, code) {
   var container = document.getElementById(prefix + '-ikrc-stations-' + code);
   if (!container) return;
   var count = container.querySelectorAll('[data-ikrc-station-row]').length;
-  var maxStations = code === 'KCR' ? 40 : 12;
+  var maxStations = code === 'KCR' ? KCR_MAX_STATIONS : 12;
   if (count >= maxStations) { toast(code + ' 스테이션은 최대 ' + maxStations + '개까지 등록할 수 있습니다.', true); return; }
   var panel = container.closest('[data-kcr-station-manager]');
   var dayFilter = panel && panel.querySelector('[data-kcr-day-filter]');
@@ -4782,6 +4783,8 @@ function ikrcRenderStationConfigForRound_(prefix, cfg, round, stationOnly) {
   var panel = container.closest('[data-kcr-station-manager]');
   if (panel) {
     panel.dataset.kcrRound = ikrcStationRoundKey_(scopedCfg.currentRound);
+    var batch=panel.querySelector('[data-kcr-batch]');
+    if(batch)batch.outerHTML=kcrBatchHtml_(scopedCfg,stations);
     panel.dataset.loadedStations = JSON.stringify(stations);
     var loadedDays=(competitionOptionSettings_(cfg).kcrStations||{}).closedPrelimDays||[];
     var loadedProcesses=kcrProcessSettings_(cfg);
@@ -4815,6 +4818,7 @@ function configSelectableOptionsHtml_(cfg, prefix) {
     var closedDays = (competitionOptionSettings_(cfg).kcrStations || {}).closedPrelimDays || [];
     var html = '<section class="kcr-station-manager-panel" data-kcr-station-manager data-kcr-prefix="' + prefix + '" data-loaded-stations="' + escHtml(JSON.stringify(kcrStations)) + '" data-loaded-processes="'+escHtml(JSON.stringify(settings))+'" data-loaded-closed-days="'+escHtml(JSON.stringify(closedDays))+'" data-kcr-round="' + ikrcStationRoundKey_(cfg.currentRound) + '"><div class="kcr-station-manager-head"><div class="kcr-station-manager-title">스테이션 관리</div></div>' +
       '<div class="kcr-station-round-actions"><label>설정할 라운드<select data-kcr-edit-round><option value="예선"' + (cfg.currentRound==='예선'?' selected':'') + '>예선</option><option value="결선"' + (cfg.currentRound!=='예선'?' selected':'') + '>결선</option></select></label><button type="button" class="btn-outline" data-kcr-save-stations>스테이션 저장</button></div>' +
+      (typeof kcrBatchHtml_ === 'function' ? kcrBatchHtml_(cfg,kcrStations) : '') +
       (typeof stationCupIdentityHtml_ === 'function' ? stationCupIdentityHtml_(code, prefix, cfg.currentRound || '예선') : '') +
       '<p class="station-config-help">결선은 개별 컵번호로 5컵·8컵 등 자유롭게 지정할 수 있습니다. 스테이션만 저장해도 현재 운영 라운드는 바뀌지 않습니다.</p><p class="station-config-help">컵번호는 선수등록의 해당 라운드 번호와 연결됩니다. 예선 번호를 결선에서도 사용하려면 해당 선수의 결선 번호에 같은 번호를 배정해주세요.</p>' +
       '<details class="station-config-help"><summary>프로세스 · 운영 안내</summary><p>사용할 프로세스만 켜두세요.</p>';
@@ -4910,7 +4914,7 @@ function configSelectableOptionsPayload_(code, prefix, cfg) {
     var kcrContainer = document.getElementById(prefix + '-ikrc-stations-' + code);
     var kcrRows = kcrContainer ? Array.prototype.slice.call(kcrContainer.querySelectorAll('[data-ikrc-station-row]')) : [];
     if (!kcrRows.length) { toast('KCR 스테이션을 1개 이상 등록해주세요.', true); return false; }
-    if (kcrRows.length > 40) { toast('KCR 스테이션은 최대 40개까지 등록할 수 있습니다.', true); return false; }
+    if (kcrRows.length > KCR_MAX_STATIONS) { toast('KCR 스테이션은 최대 '+KCR_MAX_STATIONS+'개까지 등록할 수 있습니다.', true); return false; }
     ikrcRepairDuplicateStationIds_(kcrRows);
     var kcrStations = [], kcrUsedIds = {};
     for (var k=0;k<kcrRows.length;k++) {
@@ -7009,7 +7013,7 @@ function goCalibration(scope) {
   else scope = scope === 'team' ? 'team' : 'all';
   if (scope === 'team' && !judgeTeamText(code)) { toast('팀별 켈리브레이션을 시작하려면 운영탭에서 해당 대회의 팀을 먼저 지정해주세요.', true); return; }
   setEvaluationPurpose_('calibration', scope);
-  if (code === 'KCR') { _forceKcrCalibrationMode = true; showCuppingSetup(); return; }
+  if (code === 'KCR') { _forceKcrCalibrationMode = true; startKcrPractice_(); return; }
   if (code === 'MOB') { startMob(); return; }
   if (code === 'IKRC') { startIkrc(); return; }
 }
@@ -7554,14 +7558,15 @@ function renderKcrCalibrationOverview_(list) {
   document.getElementById('review-total-label').textContent='선택 스테이션';
   document.getElementById('review-count-val').textContent='—';
   document.getElementById('review-nav-summary').textContent='켈리브레이션 확인';
-  if(!keys.length){wrap.innerHTML='<p class="kcr-comparison-note">확인할 켈리브레이션 제출이 없습니다. 헤드심사위원은 켈리브레이션 평가를 제출한 스테이션의 결과를 확인할 수 있습니다.</p>';return;}
+  if(!keys.length){wrap.innerHTML='<p class="kcr-comparison-note">확인할 켈리브레이션이 없습니다. 헤드심사위원은 본인이 제출한 컵의 결과를 비교할 수 있습니다.</p>';return;}
   if(!groups[_kcrComparisonSelection.station])_kcrComparisonSelection.station=keys[0];
-  wrap.innerHTML='<div class="kcr-comparison-filters"><label>스테이션<select id="kcr-comparison-station"></select></label><label>참가자번호<select id="kcr-comparison-unit"></select></label></div><div id="kcr-comparison-result"></div>';
+  wrap.innerHTML='<div class="kcr-comparison-filters"><label>평가 선택<select id="kcr-comparison-station"></select></label><label>컵 번호<select id="kcr-comparison-unit"></select></label></div><div id="kcr-comparison-result"></div>';
   var stations=document.getElementById('kcr-comparison-station'),units=document.getElementById('kcr-comparison-unit');
   keys.forEach(function(key){stations.add(new Option(groups[key].label,key));});stations.value=_kcrComparisonSelection.station;
   function renderUnit(){
     _kcrComparisonSelection.unit=units.value;
     var item=groups[stations.value].units[units.value];
+    document.getElementById('review-total-label').textContent=String(item.stationId||item._stddev?.stationId||item.payload?.stationId||'').startsWith('practice:')?'선택한 평가':'선택 스테이션';
     document.getElementById('review-count-val').textContent=groups[stations.value].station || '—';
     renderKcrSelectedComparison_(item,document.getElementById('kcr-comparison-result'));
   }
@@ -7623,7 +7628,7 @@ function buildStddevHtml_(stats, code) {
     }
   }
   var scopeNote = c === 'KCR'
-    ? '같은 라운드·같은 참가자번호·같은 스테이션의 켈리브레이션 최신 제출값 기준입니다. 이 데이터는 공식 점수·순위에 반영되지 않는 읽기 전용 기준 확인 자료입니다.'
+    ? '같은 회차의 동일한 컵을 비교합니다. 켈리브레이션 결과는 공식 점수와 순위에 반영되지 않습니다.'
     : c === 'IKRC'
     ? ('같은 라운드·같은 샘플·같은 스테이션의 공식 평가 최신 제출값 기준입니다. '+'헤드 점수는 비교·표준편차 확인에만 사용하며, 순위는 센서리 평균만 반영합니다. ' + (isIkrcHeadMonitor_() ? '헤드 통계 화면은 점수·코멘트·검수 상태를 변경하지 않는 읽기 전용입니다.' : '일반 심사위원의 내 평가 검수에서는 본인 점수만 수정할 수 있습니다.') + (stats.team ? ' 스테이션: ' + escHtml(stats.team) + '.' : ''))
     : '동일 참가자·동일 라운드의 심사위원별 최신 제출 점수 기준입니다. 점수 편차 확인용이며 총점 계산에는 별도로 반영되지 않습니다.';
@@ -12246,6 +12251,49 @@ function getRoundEvalLabel(round) {
   if (round.indexOf('결선') > -1) return '결선평가';
   return round ? round + ' 평가' : '평가';
 }
+function startKcrPractice_() {
+  var generation=++_stationListRequestGeneration, owner=_judge.judgeToken, panel=activePanelId_();
+  showOverlay();
+  function finish(res){
+    if(generation!==_stationListRequestGeneration)return;
+    hideOverlay();
+    if(!_judge||_judge.judgeToken!==owner||!_selComp||_selComp.code!=='KCR'||
+       !isActiveCalibrationMode_()||panel!==activePanelId_()||hasActiveEval_())return;
+    var session=res&&res.success&&res.calibration;
+    if(!session||!session.practice||!Number.isSafeInteger(session.firstCup)){
+      toast(res&&res.message||'켈리브레이션을 열지 못했습니다. 다시 시도해주세요.',true);return;
+    }
+    _selComp.currentRound=session.round;
+    var mode=getRoundEvalLabel(session.round);
+    initCuppingEval([String(session.firstCup)],mode,session.process,session.round==='결선',true,session);
+    var key=kclDraftKey_('KCR');
+    delete _kclDraftPrompted[key];
+    kclMaybeRestoreDraftForActiveEval_();
+  }
+  google.script.run.withSuccessHandler(finish).withFailureHandler(function(){finish(null);})
+    .getKcrStationEvaluationState({judgeToken:owner,directCalibration:true});
+}
+function isKcrPractice_(){
+  return !!(_cupping.isCalibrationMode&&_cupping.station&&_cupping.station.practice);
+}
+function resizeKcrPractice_(step){
+  if(!isKcrPractice_()||_kcrSubmitting||_cupping.submitted)return;
+  var count=_cupping.cups.length;
+  if(step>0&&count>=20||step<0&&count<=1)return;
+  saveCuppingCurrentFromDOM();
+  if(step>0){
+    if(!validateCuppingCommentEdited(_cupping.cups[_cupping.currentIdx]))return;
+    _cupping.cups.push(makeCupData(String(_cupping.station.firstCup+count)));
+    _cupping.currentIdx=count;
+  }else{
+    if(!confirm(_cupping.cups[count-1].cupNumber+'번 연습 컵과 이 컵의 입력 내용을 지울까요?'))return;
+    _cupping.cups.pop();
+    _cupping.currentIdx=Math.min(_cupping.currentIdx,count-2);
+  }
+  _cupping.currentAttr=_cupping.cups[_cupping.currentIdx].activeAttr||'flavor';
+  renderCuppingCupNav();renderCuppingAttrCard();updateCuppingTotal();
+  kclSaveActiveEvalDraftNow_(true);
+}
 function showCuppingSetup() {
   // A new evaluation/calibration entry must not inherit a hidden day filter.
   var daySelect = document.getElementById('kcr-evaluation-day');
@@ -12474,7 +12522,8 @@ function initCuppingEval(cupNumbers, mode, process, isFinalsMode, isCalibrationM
   resetEvaluationDisqualification_('KCR');
 
   document.getElementById('cupping-eval-title').textContent =
-    'KCR CUPPING — ' + mode + (_cupping.isCalibrationMode ? ' · 켈리브레이션' : '');
+    isKcrPractice_()?'KCR 켈리브레이션':'KCR CUPPING — ' + mode + (_cupping.isCalibrationMode ? ' · 켈리브레이션' : '');
+  document.querySelector('#evalCupping .kcr-cup-direction').textContent=isKcrPractice_()?'연습 컵 순서':'스테이션 컵 순서';
   document.getElementById('cupping-eval-sub').textContent =
     [judgeLineText(),(_cupping.station && _cupping.station.label) || '스테이션 미지정',_cupping.isCalibrationMode ? '순위 제외' : process].filter(Boolean).join(' · ');
 
@@ -12486,6 +12535,12 @@ function initCuppingEval(cupNumbers, mode, process, isFinalsMode, isCalibrationM
 }
 
 function backToCuppingSetup() {
+  if(isKcrPractice_()){
+    if(_kcrSubmitting)return;
+    saveCuppingCurrentFromDOM();
+    kclSaveActiveEvalDraftNow_(true);
+    goHomePanel_();return;
+  }
   if (!confirm('컵 설정 화면으로 돌아갑니다. 입력 중인 데이터는 사라집니다.')) return;
   hideEval();
   showPanel('pCuppingSetup');
@@ -12495,7 +12550,8 @@ function renderCuppingCupNav() {
   var nav = document.getElementById('cupping-cup-nav');
   var count = Math.max(1,_cupping.cups.length);
   nav.style.setProperty('--kcr-cup-columns',count);
-  Array.from(nav.querySelectorAll('.cup-btn')).forEach(function(b){ b.remove(); });
+  nav.setAttribute('aria-label',isKcrPractice_()?'켈리브레이션 연습 컵':'스테이션 컵 배치 순서');
+  Array.from(nav.querySelectorAll('.cup-btn,.kcr-practice-controls')).forEach(function(b){ b.remove(); });
 
   _cupping.cups.forEach(function(c, i) {
     var total = roundTotal(c.flavor + c.aftertaste + c.acidity + (c.sweetness * 2) + c.mouthfeel + c.overall);
@@ -12511,6 +12567,13 @@ function renderCuppingCupNav() {
     btn.onclick = (function(n) { return function(){ switchCuppingCup(n); }; })(i);
     nav.appendChild(btn);
   });
+  if(isKcrPractice_()){
+    var controls=document.createElement('div');
+    controls.className='kcr-practice-controls';
+    controls.innerHTML='<button type="button" aria-label="마지막 연습 컵 삭제" onclick="resizeKcrPractice_(-1)"'+(count<=1?' disabled':'')+'>−</button>'+
+      '<button type="button" aria-label="연습 컵 추가" onclick="resizeKcrPractice_(1)"'+(count>=20?' disabled':'')+'>+ 컵</button>';
+    nav.appendChild(controls);
+  }
   // Every cup stays in the overview; score updates never scroll the cup selector.
   nav.scrollLeft = 0;
   var current = _cupping.cups[_cupping.currentIdx];
@@ -13080,7 +13143,11 @@ function cuppingSubmitAll() {
         }
         kclClearActiveEvalDraftAfterSubmit({competitionCode:'KCR'});
         toast(_cupping.station.label + ' 전체 ' + Number(res.inserted || 0) + '건 ' + (res.idempotent ? '기존 제출 확인 · 추가 수정은 내평가 검수' : '제출 완료'));
-        setTimeout(function(){ if (!currentSubmission()) return; hideEval(); showCuppingSetup(); }, 800);
+        setTimeout(function(){
+          if (!currentSubmission()) return;
+          if(isKcrPractice_()){goHomePanel_();return;}
+          hideEval();showCuppingSetup();
+        }, 800);
       } else if (res.success) {
         _kcrSubmitting = false;
         toast('제출 건수 확인 실패: 예상 ' + _cupping.cups.length + '건 / 저장 ' + Number(res.inserted || 0) + '건. 다시 제출하지 말고 대회팀장에게 확인해주세요.', true);
@@ -13096,7 +13163,8 @@ function cuppingSubmitAll() {
       judgeToken: _judge.judgeToken || '',
       judgeRole: roleTextForCode_('KCR'),
       team: evaluationTeamForSubmit_(),
-      mode: _cupping.isCalibrationMode ? evaluationModeValue_(_cupping.mode) : _cupping.mode,
+      mode: isKcrPractice_() ? 'KCR 켈리브레이션' : _cupping.isCalibrationMode ? evaluationModeValue_(_cupping.mode) : _cupping.mode,
+      ...(isKcrPractice_()?{directCalibration:true,round:_cupping.station.round}:{}),
       stationId: _cupping.station.id,
       stationLabel: _cupping.station.label,
       stationPrefix: _cupping.station.prefix,
@@ -20603,7 +20671,10 @@ function kclDraftContextKey_(code) {
   var type = (typeof _evaluationPurpose !== 'undefined' && _evaluationPurpose && _evaluationPurpose.type) || 'competition';
   var scope = (typeof _evaluationPurpose !== 'undefined' && _evaluationPurpose && _evaluationPurpose.scope) || '';
   var station = '';
-  if (code === 'KCR' && typeof _cupping !== 'undefined' && _cupping && _cupping.station) station = _cupping.station.id || _cupping.station.prefix || '';
+  if (code === 'KCR' && typeof _cupping !== 'undefined' && _cupping && _cupping.station) {
+    station = _cupping.station.id || _cupping.station.prefix || '';
+    if(isKcrPractice_())station+='_from'+_cupping.station.firstCup;
+  }
   if (code === 'IKRC' && typeof _ikrcStation !== 'undefined' && _ikrcStation) station = _ikrcStation.id || _ikrcStation.prefix || '';
   if (code === 'KBC') station = (kbcEvaluationDate_()?'date'+kbcEvaluationDate_():'day'+_kbcDraftDay)+'_player'+(_kbcDraftUnit||'unselected');
   if (code === 'KBC' && _selComp && _selComp.currentRound === '결선' && _kbcDraftParticipantId) station += '_entrant'+_kbcDraftParticipantId;
@@ -20736,6 +20807,11 @@ function kclRestoreDraftForCode_(code, draft) {
         if (String(currentCupping.station.id) !== String(savedCupping.station.id)) throw new Error('다른 스테이션의 임시저장입니다.');
         var currentNumbers = currentCupping.cups.map(function(c){ return String(c.cupNumber); });
         var savedNumbers = (savedCupping.cups || []).map(function(c){ return String(c.cupNumber); });
+        if(isKcrPractice_()&&savedNumbers.length&&savedNumbers.length<=20&&
+           savedNumbers.every(function(n,i){return n===String(currentCupping.station.firstCup+i);})){
+          currentNumbers=savedNumbers;
+          currentCupping.cups=currentNumbers.map(makeCupData);
+        }
         var changedRange = JSON.stringify(currentNumbers) !== JSON.stringify(savedNumbers);
         if (changedRange) {
           // Keep the complete old draft, including cups outside the new range.

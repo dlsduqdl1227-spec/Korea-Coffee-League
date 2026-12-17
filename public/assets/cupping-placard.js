@@ -13,19 +13,20 @@
   const root=code=>document.getElementById(code==='MOC'?'evalMoc':'evalKtcc');
   const correct=marks=>marks.filter(mark=>mark==='O').length;
   const finalMoc=code=>code==='MOC'&&source(code).round!=='qual';
-  // Interleave the two country decisions for the placard only. Never put
-  // them in the four-cup marks array: the API has a separate country field.
+  // Display the country first, but keep its two verdicts separate from the
+  // four signed cup marks. A country name alone never awards a point.
   function questions(code){
     const t=target(code),items=[];
     for(let first=0;first<count(code);first+=2){
       const section=first/2+1,voided=invalid(code,first);
-      for(const cup of [first,first+1]){
-        items.push({section,cup,voided,mark:voided?'X':t.ox?.marks[cup]||'',label:(cup+1)+'번 문제'});
-      }
+      const perfect=finalMoc(code)&&t.countries?.[section-1]==='O'&&
+        t.ox?.marks[first]==='O'&&t.ox.marks[first+1]==='O';
       if(finalMoc(code)){
         const mark=t.countries?.[section-1]||'';
-        const perfect=mark==='O'&&t.ox?.marks[first]==='O'&&t.ox.marks[first+1]==='O';
-        items.push({section,country:true,mark,perfect,label:'국가 판정'});
+        items.push({section,country:true,mark,label:'국가 입력'});
+      }
+      for(const cup of [first,first+1]){
+        items.push({section,cup,voided,mark:voided?'X':t.ox?.marks[cup]||'',perfect:perfect&&cup===first+1,label:(cup+1)+'번 문제'});
       }
     }
     return items;
@@ -227,7 +228,7 @@
       };
       for(let n=0;n<marks.length;n+=2){
         const section=1+n/2,group=items.filter(q=>q.section===section);
-        const value=group.map(q=>q.country?'· 국가 '+(q.mark||'–'):q.mark||'–').join(' ');
+        const value=group.map(q=>q.country?'국가 '+(q.mark||'–')+' ·':q.mark||'–').join(' ');
         add('세션 '+section,invalid(code,n)?'전체 오답':value,()=>launch(code,firstIn(code,section)));
       }
     }
@@ -250,6 +251,10 @@
       <nav aria-label="문제 이동"></nav>
       <div class="ox-phase"><div class="ox-position" role="status"></div><button type="button" data-incident></button></div>
       <div class="ox-board" aria-live="polite">
+        <section class="ox-origin" hidden>
+          <input type="text" aria-label="지정 국가" placeholder="국가 직접 입력 또는 아래에서 선택" autocomplete="off" enterkeyhint="done">
+          <div></div>
+        </section>
         <div class="ox-choices">
           <button type="button" data-answer="O"><b>O</b><span>정답</span></button>
           <button type="button" data-answer="X"><b>X</b><span>오답</span></button>
@@ -262,6 +267,21 @@
         <button type="button" data-next>다음</button>
       </footer>`;
     document.body.append(dialog);
+    const origin=dialog.querySelector('.ox-origin');
+    const input=origin.querySelector('input');
+    function saveOrigin(){
+      if(!valid()||active.code!=='MOC'||origin.hidden)return;
+      setMocCountry(questions('MOC')[active.index].section,input.value);
+      syncOrigin(input.value.trim());
+    }
+    input.oninput=saveOrigin;
+    input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();input.blur();}};
+    for(const country of MOC_COUNTRIES){
+      const b=document.createElement('button');
+      b.type='button';b.textContent=country;
+      b.onclick=()=>{input.value=country;saveOrigin();};
+      origin.querySelector('div').append(b);
+    }
     dialog.querySelector('[data-close]').onclick=()=>dialog.close();
     dialog.onclose=()=>{
       if(dialog.open)return;
@@ -275,12 +295,16 @@
       if(!valid())return;
       const {code,t,index}=active;
       const question=questions(code)[index];
-      if(question.voided||question.mark&&!active.edit)return;
-      if(question.country)setMocCountryBonus(question.section,button.dataset.answer==='O');
-      else{
-        t.ox.marks[question.cup]=button.dataset.answer;
-        apply(code);
+      if(question.voided)return;
+      if(question.country){
+        setMocCountryBonus(question.section,button.dataset.answer==='O');
+        const first=question.section*2-2;
+        draw(index+(t.ox.marks[first]?2:1));
+        return;
       }
+      if(question.mark&&!active.edit)return;
+      t.ox.marks[question.cup]=button.dataset.answer;
+      apply(code);
       draw(index);
     });
     dialog.querySelector('[data-incident]').onclick=()=>{if(valid())incident('section'+(1+Math.floor(active.index/2)));};
@@ -291,7 +315,7 @@
     window.KCLMobileScoreFlow?.swipe?.(dialog.querySelector('.ox-verdict'),step=>{
       if(!dialog.open||!valid()||active.edit)return;
       const {index,code}=active,items=questions(code);
-      if(!items[index].mark)return;
+      if(!items[index].mark||items[index].country)return;
       const next=step<0?index-1:nextIndex(items,index);
       if(next>=0&&next<items.length)draw(next);
     });
@@ -316,14 +340,29 @@
   }
   const invalid=(code,i)=>code==='KTCC'&&ktccSectionInvalid_('section'+(1+Math.floor(i/2)));
   const nextIndex=(items,index)=>items[index].voided?items[index].section*2:index+1;
+  function syncOrigin(value){
+    dialog.querySelectorAll('.ox-origin button').forEach(b=>b.setAttribute('aria-pressed',String(b.textContent===value)));
+  }
   function draw(index,edit=false){
     if(!valid())return;
     const {code}=active,items=questions(code);
     if(index<0||index>=items.length)return;
+    // Number shortcuts and resume must not bypass a pending country decision.
+    if(finalMoc(code)&&!items[index].country&&!target(code).countries?.[items[index].section-1]){
+      index=firstIn(code,items[index].section);edit=false;
+    }
     active.index=index;active.edit=edit;
     const {section,voided,mark,perfect,country,label}=items[index];
-    const sign=edit?'':mark;
+    const sign=edit||country?'':mark;
     const get=selector=>dialog.querySelector(selector);
+    const origin=get('.ox-origin');
+    origin.hidden=!(country||(code==='MOC'&&!finalMoc(code)&&!sign));
+    dialog.toggleAttribute('data-origin',!origin.hidden);
+    if(!origin.hidden){
+      const value=val_('moc-s'+section+'-country');
+      origin.querySelector('input').value=value;
+      syncOrigin(value);
+    }
     get('[data-owner]').textContent=code+' · '+name(code);
     get('[data-incident]').hidden=code!=='KTCC';
     get('[data-incident]').textContent=voided?'오답 해제':'세션 전체 오답';
@@ -332,8 +371,12 @@
     const dq=document.getElementById(prefix(code)+'-score-display').textContent==='DQ';
     get('.ox-points').title=dq?'실격':breakdown;
     get('.ox-points strong').textContent=dq?'DQ':total+' / '+max+'점';
-    get('[data-answer=O] span').textContent=country?'국가 정답':'정답';
-    get('[data-answer=X] span').textContent=country?'국가 오답':'오답';
+    get('[data-answer=O] span').textContent=country?'국가 정답 +1점':'정답';
+    get('[data-answer=X] span').textContent=country?'국가 오답 0점':'오답';
+    for(const button of dialog.querySelectorAll('[data-answer]')){
+      if(country)button.setAttribute('aria-pressed',String(button.dataset.answer===mark));
+      else button.removeAttribute('aria-pressed');
+    }
     const nav=get('nav');nav.replaceChildren();
     items.forEach((q,i)=>{
       const b=document.createElement('button');b.type='button';
@@ -352,14 +395,15 @@
     get('.ox-verdict b').textContent=sign&&perfect?'◎':sign;
     dialog.toggleAttribute('data-perfect',!!sign&&!!perfect);
     get('.ox-verdict strong').textContent=voided?ktccSectionWrongText_('section'+section):
-      perfect?'두 잔·국가 모두 정답':country?(sign==='O'?'국가 정답 · +1점':'국가 오답 · 0점'):
+      perfect?'두 잔·국가 모두 정답':
       sign==='O'?'정답 · 1점':'오답 · 0점';
     dialog.dataset.sign=sign;
     get('[data-prev]').disabled=!index;
+    get('[data-edit]').hidden=!!country;
     get('[data-edit]').disabled=!sign||voided;
-    get('[data-next]').disabled=!sign;
+    get('[data-next]').disabled=country?!mark:!sign;
     const next=items[nextIndex(items,index)];
-    get('[data-next]').textContent=next?(next.country?'국가 판정':'다음'):missingIndex(code)>=0?'미판정 보기':'입력 확인';
+    get('[data-next]').textContent=next?(next.country?'국가 입력':'다음'):missingIndex(code)>=0?'미판정 보기':'입력 확인';
   }
   const needsCountry=code=>finalMoc(code)&&target(code).countries?.some(v=>!v);
   function finish(code){
