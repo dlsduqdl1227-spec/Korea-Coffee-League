@@ -136,6 +136,13 @@
       announce(state,'');
     }
     state.available=stepsFor(state);
+    // The placard is the primary action, not a second route beside “next”.
+    // Keep the same controls (and their draft handlers) in full-sheet view.
+    if(state.placardActions){
+      const host=state.all?state.entry:state.footer;
+      if(state.placardActions.parentNode!==host)host.append(state.placardActions);
+      if(state.all)state.placardActions.hidden=false;
+    }
     if(state.all){state.footer.hidden=true;closeList(state);return;}
     const selectedBefore=state.current;
     state.pages=pagesFor(state);
@@ -146,6 +153,7 @@
     for(const page of state.pages)page.row?.toggleAttribute('data-eval-step-off',page!==state.current);
     state.footer.hidden=!state.pages.length;
     const index=state.pages.indexOf(state.current);
+    if(state.placardActions)state.placardActions.hidden=state.current?.part.key!=='entry';
     progress(state.track,index,state.pages.length);
     state.position.textContent=index<0?'':(index+1)+' / '+state.pages.length;
     state.title.textContent=state.current?.part.title||'평가 항목';
@@ -220,6 +228,8 @@
     if(!content)return null;
     prepareReferences(content);
     const state={form,plan,content,target:document.getElementById(plan.target),opened:new Set(),available:[],parts:[],all:false};
+    state.entry=content.querySelector('[data-eval-step="entry"]');
+    state.placardActions=state.entry?.querySelector('.ox-actions');
     const nav=make('nav','evaluation-flow');nav.setAttribute('aria-label','단계별 평가');
     const map=make('div','evaluation-flow-map');
     const location=make('div','evaluation-flow-location');location.setAttribute('role','status');

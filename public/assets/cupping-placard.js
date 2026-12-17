@@ -13,6 +13,25 @@
   const root=code=>document.getElementById(code==='MOC'?'evalMoc':'evalKtcc');
   const correct=marks=>marks.filter(mark=>mark==='O').length;
   const finalMoc=code=>code==='MOC'&&source(code).round!=='qual';
+  // Interleave the two country decisions for the placard only. Never put
+  // them in the four-cup marks array: the API has a separate country field.
+  function questions(code){
+    const t=target(code),items=[];
+    for(let first=0;first<count(code);first+=2){
+      const section=first/2+1,voided=invalid(code,first);
+      for(const cup of [first,first+1]){
+        items.push({section,cup,voided,mark:voided?'X':t.ox?.marks[cup]||'',label:(cup+1)+'번 문제'});
+      }
+      if(finalMoc(code)){
+        const mark=t.countries?.[section-1]||'';
+        const perfect=mark==='O'&&t.ox?.marks[first]==='O'&&t.ox.marks[first+1]==='O';
+        items.push({section,country:true,mark,perfect,label:'국가 판정'});
+      }
+    }
+    return items;
+  }
+  const missingIndex=code=>questions(code).findIndex(q=>!q.mark);
+  const firstIn=(code,section)=>questions(code).findIndex(q=>q.section===section);
   // Read verdicts directly. Only drafts started on an older sheet use cup counts.
   function score(code){
     const t=target(code),marks=t?.ox?.marks;
@@ -51,19 +70,23 @@
       }
       if(!btn)return;
       const judged=t.ox?.marks.filter((v,k)=>v||t.snapshot?.sectionInvalid?.['section'+(1+Math.floor(k/2))]).length;
-      const answers=finalMoc(code)?t.countries?.filter(Boolean).length||0:2;
+      const answers=finalMoc(code)?t.countries?.filter(Boolean).length||0:0;
+      const decisions=count(code)+(finalMoc(code)?2:0);
       const counts=code==='KTCC'&&!t.ox?[1,2,3].filter(n=>t.countsChecked?.['section'+n]||t.snapshot?.sectionInvalid?.['section'+n]||
         t.snapshot?.['s'+n+'Cups']?.some(c=>c.isAnswer==='O')).length:0;
       const stage=t.done?'제출 완료':judged!=null?
-        judged<count(code)?'판정 '+judged+'/'+count(code):answers<2?'국가 '+answers+'/2':clock?'서명 대기':'시간 필요':
-        counts?'세션 '+counts+'/3':clock?'시간 기록':'대기';
+        judged+answers<decisions?(judged+answers)+'/'+decisions:clock?'서명 대기':'시간 필요':
+        counts?'세션 '+counts+'/3':clock||'';
       btn.setAttribute('aria-pressed',String(isCurrent));
-      btn.querySelector('.cup-btn-score').textContent=clock||'시간 미입력';
+      if(code==='MOC'&&t.num)btn.querySelector('.cup-btn-num').textContent=t.num+'번';
+      btn.querySelector('.cup-btn-score').hidden=true;
       btn.querySelector('.cup-btn-state').textContent=stage;
-      btn.title=(t.teamName||t.playerName||t.label)+' · '+stage;
+      btn.title=[t.teamName||t.playerName||t.label,stage||'대기',clock!==stage&&clock].filter(Boolean).join(' · ');
+      btn.setAttribute('aria-label',btn.title);
     });
     const summary=panel.querySelector('#'+p+'-timer-summary');
-    summary.textContent='시간 '+timed+'/'+model.targets.length+'  ·  제출 '+submitted+'/'+model.targets.length;
+    summary.textContent=timed||submitted?'시간 '+timed+'/'+model.targets.length+'  ·  제출 '+submitted+'/'+model.targets.length:'';
+    panel.querySelector('.target-quick-head').hidden=!summary.textContent;
     const selected=buttons[model.targetIdx];
     if(selected){
       const nav=selected.parentElement,x=selected.getBoundingClientRect().left-nav.getBoundingClientRect().left;
@@ -158,37 +181,27 @@
     if(!t.ox)t.ox={unit:unit(code),round:source(code).round,marks:Array(count(code)).fill('')};
     return t.ox;
   }
-  function inlinePair(code,s,block){
-    const first=(s-1)*2,t=target(code);
-    const pair=document.createElement('div');pair.className='ox-pair';
-    for(const i of [first,first+1]){
-      const line=document.createElement('div'),label=document.createElement('strong');
-      label.textContent=(i+1)+'번';
-      line.append(label);
-      for(const v of ['O','X']){
-        const b=document.createElement('button');
-        b.type='button';b.dataset.oxMark=v;b.textContent=v;
-        b.setAttribute('aria-label',(i+1)+'번 '+(v==='O'?'정답':'오답'));
-        b.setAttribute('aria-pressed',String(t.ox?.marks[i]===v));
-        b.disabled=!!locked(code);
-        b.onclick=()=>{
-          if(!root(code).classList.contains('active')||t!==target(code)||locked(code)||invalid(code,i))return;
-          if(!unit(code)||!name(code)){KCLMobileScoreFlow.go(root(code),'entry','평가 대상을 먼저 선택해주세요.');return;}
-          begin(code).marks[i]=v;
-          apply(code);
-        };
-        line.append(b);
-      }
-      pair.append(line);
-    }
+  function questionTiles(code,section,block,items){
+    const pair=document.createElement('div');pair.className='ox-tiles';
+    items.forEach((q,index)=>{
+      if(q.section!==section)return;
+      const btn=document.createElement('button'),label=document.createElement('span'),result=document.createElement('b');
+      btn.type='button';btn.dataset.oxQuestion=index;btn.dataset.sign=q.mark;
+      label.textContent=q.country?'국가':(q.cup+1)+'번';
+      result.textContent=q.perfect?'◎':q.mark||'›';
+      btn.setAttribute('aria-label','세션 '+section+' '+q.label+' · '+(q.perfect?'두 잔·국가 모두 정답':q.mark||'미판정'));
+      btn.disabled=!!locked(code);
+      btn.onclick=()=>launch(code,index);
+      btn.append(label,result);pair.append(btn);
+    });
     block.prepend(pair);
   }
   function refresh(code){
     const t=target(code),marks=t.ox?.marks;
     const panel=root(code);
     const start=panel.querySelector('[data-ox-start]');
-    const display=marks?.map((v,i)=>invalid(code,i)?'×':v);
-    start.textContent=!marks?'O/X 팻말 시작':missingIndex(code)<0?'입력 확인':'판정 이어서 · '+display.filter(Boolean).length+'/'+marks.length;
+    const items=questions(code);
+    start.textContent=!marks?'O/X 판정 시작':items.every(q=>q.mark)?'입력 확인':'판정 이어서 · '+items.filter(q=>q.mark).length+'/'+items.length;
     const old=legacy(code);
     start.disabled=!!locked(code);
     start.hidden=!!old;
@@ -196,21 +209,13 @@
     for(const field of ['name','num'])document.getElementById(owner+field).disabled=!!marks||!!locked(code);
     for(let s=1;s<=count(code)/2;s++){
       const block=panel.querySelector('#'+prefix(code)+'-section'+s+'-cups');
-      block.querySelector('.ox-pair')?.remove();
+      block.querySelector('.ox-tiles')?.remove();
       const voided=invalid(code,(s-1)*2);
       block.querySelectorAll('button').forEach((button,i)=>{
         // Preserve the KTCC whole-section invalidation control.
         if(code==='MOC'||i<3)button.hidden=!old;
       });
-      let open=panel.querySelector('[data-ox-session="'+s+'"]');
-      if(!open){
-        open=document.createElement('button');open.type='button';open.className='ox-session';
-        open.dataset.oxSession=s;open.onclick=()=>launch(code,(s-1)*2);block.before(open);
-      }
-      open.textContent='O/X 팻말 열기';
-      open.disabled=!!locked(code);
-      open.hidden=!!old||voided;
-      if(!open.hidden)inlinePair(code,s,block);
+      if(!old&&!voided)questionTiles(code,s,block,items);
     }
     const summary=panel.querySelector('[data-ox-summary]');
     summary.hidden=!marks;
@@ -221,10 +226,10 @@
         b.textContent=label+'\n'+value;b.onclick=go;summary.appendChild(b);
       };
       for(let n=0;n<marks.length;n+=2){
-        const label='세션 '+(1+n/2);
-        add(label,invalid(code,n)?'전체 오답':display.slice(n,n+2).map(v=>v||'–').join(' '),()=>launch(code,n));
+        const section=1+n/2,group=items.filter(q=>q.section===section);
+        const value=group.map(q=>q.country?'· 국가 '+(q.mark||'–'):q.mark||'–').join(' ');
+        add('세션 '+section,invalid(code,n)?'전체 오답':value,()=>launch(code,firstIn(code,section)));
       }
-      if(finalMoc(code))add('국가',t.countries.map(v=>v||'–').join(' '),()=>KCLMobileScoreFlow.go(panel,'answers'));
     }
     status(code);
   }
@@ -241,14 +246,13 @@
     dialog=document.createElement('dialog');dialog.className='kcl-placard';
     dialog.setAttribute('aria-label','O/X 현장 판정');
     dialog.innerHTML=`
-      <header><strong data-owner></strong><button type="button" data-close>평가표</button></header>
-      <div class="ox-phase"><div class="ox-position" role="status"></div><button type="button" data-incident></button></div>
+      <header><button type="button" data-close>‹ 평가표</button><strong data-owner></strong><div class="ox-points"><strong></strong></div></header>
       <nav aria-label="문제 이동"></nav>
-      <div class="ox-points"><span></span><strong></strong></div>
+      <div class="ox-phase"><div class="ox-position" role="status"></div><button type="button" data-incident></button></div>
       <div class="ox-board" aria-live="polite">
         <div class="ox-choices">
-          <button type="button" data-answer="O"><b>O</b>정답</button>
-          <button type="button" data-answer="X"><b>X</b>오답</button>
+          <button type="button" data-answer="O"><b>O</b><span>정답</span></button>
+          <button type="button" data-answer="X"><b>X</b><span>오답</span></button>
         </div>
         <div class="ox-verdict" hidden><b></b><strong></strong></div>
       </div>
@@ -261,7 +265,7 @@
     dialog.querySelector('[data-close]').onclick=()=>dialog.close();
     dialog.onclose=()=>{
       if(dialog.open)return;
-      if(active&&valid()&&!active.t.ox.marks.some((v,i)=>v||invalid(active.code,i))){
+      if(active&&valid()&&!questions(active.code).some(q=>q.mark)){
         delete active.t.ox;
         persist(active.code);refresh(active.code);
       }
@@ -270,9 +274,14 @@
     dialog.querySelectorAll('[data-answer]').forEach(button=>button.onclick=()=>{
       if(!valid())return;
       const {code,t,index}=active;
-      if(t.ox.marks[index]&&!active.edit)return;
-      t.ox.marks[index]=button.dataset.answer;
-      apply(code);draw(index);
+      const question=questions(code)[index];
+      if(question.voided||question.mark&&!active.edit)return;
+      if(question.country)setMocCountryBonus(question.section,button.dataset.answer==='O');
+      else{
+        t.ox.marks[question.cup]=button.dataset.answer;
+        apply(code);
+      }
+      draw(index);
     });
     dialog.querySelector('[data-incident]').onclick=()=>{if(valid())incident('section'+(1+Math.floor(active.index/2)));};
     dialog.querySelector('[data-prev]').onclick=()=>draw(active.index-1);
@@ -281,15 +290,16 @@
     // answer, change targets, or complete the round on the last question.
     window.KCLMobileScoreFlow?.swipe?.(dialog.querySelector('.ox-verdict'),step=>{
       if(!dialog.open||!valid()||active.edit)return;
-      const {index,code}=active;
-      const next=step<0?index-1:invalid(code,index)?(Math.floor(index/2)+1)*2:index+1;
-      if(next>=0&&next<count(code))draw(next);
+      const {index,code}=active,items=questions(code);
+      if(!items[index].mark)return;
+      const next=step<0?index-1:nextIndex(items,index);
+      if(next>=0&&next<items.length)draw(next);
     });
     dialog.querySelector('[data-next]').onclick=()=>{
       if(!valid())return;
       const {code,index}=active;
-      const next=invalid(code,index)?(Math.floor(index/2)+1)*2:index+1;
-      if(next<count(code))draw(next);
+      const items=questions(code),next=nextIndex(items,index);
+      if(next<items.length)draw(next);
       else{
         const missing=missingIndex(code);
         if(missing>=0){draw(missing);return;}
@@ -305,42 +315,51 @@
     if(dialog.open)dialog.close();return false;
   }
   const invalid=(code,i)=>code==='KTCC'&&ktccSectionInvalid_('section'+(1+Math.floor(i/2)));
-  const missingIndex=code=>target(code).ox.marks.findIndex((v,i)=>!v&&!invalid(code,i));
+  const nextIndex=(items,index)=>items[index].voided?items[index].section*2:index+1;
   function draw(index,edit=false){
     if(!valid())return;
-    const {code,t}=active,marks=t.ox.marks;
-    if(index<0||index>=marks.length)return;
+    const {code}=active,items=questions(code);
+    if(index<0||index>=items.length)return;
     active.index=index;active.edit=edit;
-    const marked=marks[index],voided=invalid(code,index);
-    const sign=voided?'X':edit?'':marked;
-    const section=1+Math.floor(index/2);
+    const {section,voided,mark,perfect,country,label}=items[index];
+    const sign=edit?'':mark;
     const get=selector=>dialog.querySelector(selector);
-    get('[data-owner]').textContent=code+' · '+name(code)+(elapsed(code,t)?' · '+clockText(elapsed(code,t)):'');
+    get('[data-owner]').textContent=code+' · '+name(code);
     get('[data-incident]').hidden=code!=='KTCC';
     get('[data-incident]').textContent=voided?'오답 해제':'세션 전체 오답';
-    get('.ox-position').textContent='세션 '+section+' · '+(index+1)+'번 문제 / '+marks.length;
+    get('.ox-position').textContent='세션 '+section+' · '+label;
     const {total,breakdown,max}=score(code);
     const dq=document.getElementById(prefix(code)+'-score-display').textContent==='DQ';
-    get('.ox-points span').textContent=dq?'실격':breakdown;
+    get('.ox-points').title=dq?'실격':breakdown;
     get('.ox-points strong').textContent=dq?'DQ':total+' / '+max+'점';
+    get('[data-answer=O] span').textContent=country?'국가 정답':'정답';
+    get('[data-answer=X] span').textContent=country?'국가 오답':'오답';
     const nav=get('nav');nav.replaceChildren();
-    marks.forEach((v,i)=>{
+    items.forEach((q,i)=>{
       const b=document.createElement('button');b.type='button';
-      b.textContent=(i+1)+' '+(invalid(code,i)?'×':v||'–');
-      b.setAttribute('aria-label',(i+1)+'번 문제 '+(invalid(code,i)?'전체 오답':v||'미판정'));
+      const result=document.createElement('b');
+      b.textContent=q.country?'국가':q.cup+1;
+      result.textContent=q.perfect?'◎':q.mark;
+      b.append(result);
+      if(i&&items[i-1].section!==q.section)b.className='ox-new-section';
+      b.dataset.sign=q.mark;
+      b.setAttribute('aria-label','세션 '+q.section+' '+q.label+' · '+(q.voided?'전체 오답':q.mark||'미판정'));
       if(i===index)b.setAttribute('aria-current','step');
       b.onclick=()=>draw(i);nav.append(b);
     });
     get('.ox-choices').hidden=!!sign;
     get('.ox-verdict').hidden=!sign;
-    get('.ox-verdict b').textContent=sign;
-    get('.ox-verdict strong').textContent=voided?ktccSectionWrongText_('section'+section):sign==='O'?'정답 · 1점':'오답 · 0점';
+    get('.ox-verdict b').textContent=sign&&perfect?'◎':sign;
+    dialog.toggleAttribute('data-perfect',!!sign&&!!perfect);
+    get('.ox-verdict strong').textContent=voided?ktccSectionWrongText_('section'+section):
+      perfect?'두 잔·국가 모두 정답':country?(sign==='O'?'국가 정답 · +1점':'국가 오답 · 0점'):
+      sign==='O'?'정답 · 1점':'오답 · 0점';
     dialog.dataset.sign=sign;
     get('[data-prev]').disabled=!index;
     get('[data-edit]').disabled=!sign||voided;
     get('[data-next]').disabled=!sign;
-    const more=voided?section*2<marks.length:index+1<marks.length;
-    get('[data-next]').textContent=more?'다음':missingIndex(code)>=0?'미판정 보기':needsCountry(code)?'국가 판정':'입력 확인';
+    const next=items[nextIndex(items,index)];
+    get('[data-next]').textContent=next?(next.country?'국가 판정':'다음'):missingIndex(code)>=0?'미판정 보기':'입력 확인';
   }
   const needsCountry=code=>finalMoc(code)&&target(code).countries?.some(v=>!v);
   function finish(code){

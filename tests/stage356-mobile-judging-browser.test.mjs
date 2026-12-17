@@ -16,13 +16,20 @@ test('MOC and KTCC use one page at a time on small phones, non-touch windows and
           _judge=actor;refreshParticipantAssignmentsForActiveComp_=()=>{};
           _selComp={code,currentRound:'결선',isActive:true,optionSettings:{},finalFormat:code==='MOC'?'direct':'points'};
           setEvaluationPurpose_('competition');
-          if(code==='MOC')initMocTargets([12,13,14]);
+          if(code==='MOC')initMocTargets([12,13,14,15,16]);
           else initKtccTargets([{num:12,teamName:'파도'},{num:13,teamName:'바다'}]);
         },{actor:api.actor,code});
         const form=p.locator('.eval-wrap.active'),next=form.locator('.evaluation-flow-next');
         await p.evaluate(()=>document.fonts.ready.then(()=>true));
+        for(const selector of ['.quick-target-nav','.evaluation-flow-map']){
+          assert.ok(await form.locator(selector).evaluate(el=>el.scrollWidth<=el.clientWidth+1&&
+            new Set([...el.children].filter(b=>b.offsetWidth).map(b=>b.offsetTop)).size===1),code+' '+w+' '+selector);
+        }
         for(let i=1;i<=5;i++){
-          assert.match(await form.locator('.evaluation-flow-footer').innerText(),new RegExp(i+' / 5'));
+          const primary=i===1?form.locator('[data-ox-start]'):next;
+          assert.equal(await primary.isVisible(),true);
+          if(i===1)assert.equal(await next.isVisible(),false);
+          else assert.match(await form.locator('.evaluation-flow-footer').innerText(),new RegExp(i+' / 5'));
           // Wait for the page transition and asynchronous logo layout. Require
           // two consecutive frames that fit, without forcing a scroll or resize.
           const box=await form.locator('.eval-content').evaluate(async e=>{
@@ -36,22 +43,25 @@ test('MOC and KTCC use one page at a time on small phones, non-touch windows and
           });
           assert.ok(box.every(n=>n<=1),code+' '+w+' step '+i+': '+box);
           if(i===2){
-            const pair=form.locator('.ox-pair:visible');
-            assert.equal(await pair.locator('button').count(),4);
-            assert.equal(await pair.locator('[aria-pressed=true]').count(),0);
+            const tiles=form.locator('.ox-tiles:visible button');
+            assert.equal(await tiles.count(),code==='MOC'?3:2);
+            assert.equal(await tiles.first().getAttribute('data-sign'),'');
             assert.equal(await form.locator('[onclick^="toggleMocCup"]:visible,[onclick^="setKtccSectionAnswerCount"]:visible').count(),0);
-            await pair.locator('[data-ox-mark=O]').first().click();
-            await pair.locator('[data-ox-mark=X]').last().click();
-            assert.equal(await form.locator('.eval-total-val').innerText(),'1');
-            await form.locator('.ox-session:visible').click();
+            await tiles.first().click();
             const modal=p.locator('.kcl-placard');
+            await modal.locator('[data-answer=O]').click();
+            await modal.locator('[data-next]').click();
+            await modal.locator('[data-answer=X]').click();
+            await modal.locator('[data-close]').click();
+            assert.equal(await form.locator('.eval-total-val').innerText(),'1');
+            await tiles.first().click();
             assert.equal(await modal.locator('.ox-verdict b').innerText(),'O');
             assert.match(await modal.locator('.ox-points strong').innerText(),/^1 \/ [78]점$/);
             assert.ok(await modal.evaluate(d=>d.scrollWidth<=d.clientWidth+1&&d.scrollHeight<=d.clientHeight+1));
             await modal.locator('[data-edit]').click();
             await modal.locator('[data-answer=X]').click();
             await modal.locator('[data-close]').click();
-            assert.equal(await pair.locator('[data-ox-mark=X][aria-pressed=true]').count(),2);
+            assert.equal(await form.locator('.ox-tiles:visible [data-sign=X]').count(),2);
             assert.equal(await form.locator('.eval-total-val').innerText(),'0');
           }
           if(code==='MOC'&&[2,3].includes(i)){
@@ -59,9 +69,10 @@ test('MOC and KTCC use one page at a time on small phones, non-touch windows and
             assert.equal(countries.length,6);
             for(const row of new Set(countries))assert.equal(countries.filter(y=>y===row).length,w<660?3:6);
           }
-          const rect=await next.boundingBox();
+          const rect=await primary.boundingBox();
           assert.ok(rect&&rect.y+rect.height<=h+1);
-          if(i<5)await next.click();
+          if(i===1)await form.locator('.evaluation-flow-tab:visible').nth(1).click();
+          else if(i<5)await next.click();
         }
         await form.locator('.evaluation-flow-previous').click();
         assert.match(await form.locator('.evaluation-flow-footer').innerText(),/4 \/ 5/);
@@ -132,13 +143,40 @@ test('field flow: separate stopwatch, unanswered countries, reversible section v
     await p.locator('#moc-target-nav button').first().tap();
     assert.match(await time.innerText(),/05:37.04/);
     await begin.tap();
-    for(const v of 'OOOO')await answer(v);
-    assert.equal(await p.locator('#moc-score-display').innerText(),'5');
+    assert.equal(await modal.locator('nav button').count(),6);
+    await answer('O');await answer('O');
+    assert.match(await modal.locator('.ox-position').innerText(),/세션 1 · 국가 판정/);
+    assert.equal(await modal.locator('[data-next]').isDisabled(),true);
+    await modal.locator('[data-answer=O]').tap();
+    assert.equal(await modal.locator('.ox-verdict b').textContent(),'◎');
+    assert.equal(await p.locator('#moc-target-nav .active .cup-btn-state').innerText(),'3/6');
+    assert.equal(await p.evaluate(()=>KCLPlacard.fields('MOC')['제출 당시 O/X']),'OO');
+    for(const [width,height] of [[320,568],[568,320],[360,740]]){
+      await p.setViewportSize({width,height});
+      assert.ok(await modal.evaluate(d=>{
+        const ring=d.querySelector('.ox-verdict b').getBoundingClientRect();
+        const caption=d.querySelector('.ox-verdict strong').getBoundingClientRect();
+        return ring.width>0&&Math.abs(ring.width-ring.height)<1&&
+          (ring.bottom<caption.top||ring.right<caption.left)&&d.scrollHeight<=d.clientHeight+1;
+      }),'double ring and caption stay separate at '+width);
+    }
+    assert.equal(await p.locator('#moc-score-display').innerText(),'3');
+    await modal.locator('[data-prev]').tap();
+    await modal.locator('[data-edit]').tap();await answer('X');
+    assert.equal(await modal.locator('.ox-verdict b').textContent(),'O','a missed cup cancels the double ring without removing country credit');
+    await modal.locator('[data-prev]').tap();
+    await modal.locator('[data-edit]').tap();await answer('O');
+    await modal.locator('[data-next]').tap();
+    await answer('O');await answer('O');
+    assert.equal(await p.locator('#moc-score-display').innerText(),'6');
+    await modal.locator('[data-close]').tap();
+    await begin.tap();
+    assert.match(await modal.locator('.ox-position').innerText(),/세션 2 · 국가 판정/);
+    await answer('X');
+    assert.ok(await active.locator('[data-ox-summary]').isVisible());
+    await active.locator('.evaluation-flow-previous').tap();
     assert.ok(await p.locator('#moc-country-status').isVisible());
-    assert.equal(await p.locator('#moc-final-extras [aria-pressed=true]').count(),0);
-    await p.locator('#mocS1CountryY').tap();
-    assert.equal(await p.evaluate(()=>KCLPlacard.check('MOC')),false);
-    await p.locator('#mocS2CountryN').tap();
+    assert.equal(await p.locator('#moc-final-extras [aria-pressed=true]').count(),2);
     assert.equal(await p.locator('#moc-score-display').innerText(),'6');
     assert.equal(await p.evaluate(()=>KCLPlacard.fields('MOC')['제출 당시 국가 O/X']),'OX');
     await p.locator('#mocS2CountryY').tap();
@@ -147,6 +185,7 @@ test('field flow: separate stopwatch, unanswered countries, reversible section v
     await p.screenshot({path:out+'/countries.png',animations:'disabled'});
     const submitted=await sign('MOC',7);
     const submittedExtra=submitted.args[0].rows[0].extraFields;
+    assert.equal(submittedExtra['제출 당시 O/X'],'OOOO');
     assert.equal(submittedExtra['제출 당시 국가 O/X'],'OO');
     delete submittedExtra['제출 당시 국가 O/X'];
     assert.match((await (await api.handle(submitted)).json()).message,/O\/X/);
@@ -340,12 +379,14 @@ test('mobile O/X placard: individual target, explicit verdict, original verdict 
    const form=page.locator('.eval-wrap.active'),modal=page.locator('.kcl-placard');
    const begin=form.locator('[data-ox-start]');
    await page.setViewportSize({width:320,height:568});
-   assert.ok(await begin.evaluate(btn=>btn.getBoundingClientRect().bottom<=btn.closest('.eval-content').getBoundingClientRect().bottom),'placard starts above fold');
+   assert.ok(await begin.evaluate(btn=>btn.getBoundingClientRect().bottom<=innerHeight&&btn.getBoundingClientRect().height>=44),'placard starts above fold');
    await page.setViewportSize({width:844,height:390});
    assert.ok(await form.locator('.eval-content').evaluate(el=>el.clientHeight>=280));
    await page.setViewportSize({width:360,height:740});
    if(!isMoc)assert.equal(await form.locator('#ktcc-tournament-block').isVisible(),false);
    await begin.tap();
+   assert.equal(await modal.locator('nav button').count(),isMoc?4:6);
+   assert.doesNotMatch(await modal.locator('nav').textContent(),/국가/);
    await page.setViewportSize({width:568,height:320});
    assert.ok(await modal.evaluate(d=>{
      const buttons=d.querySelector('.ox-choices').getBoundingClientRect();
@@ -368,7 +409,7 @@ test('mobile O/X placard: individual target, explicit verdict, original verdict 
    assert.equal(await modal.locator('.ox-verdict b').innerText(),'O');
    await modal.locator('[data-close]').tap();
    await page.locator('#'+prefix+'-target-nav button').nth(1).tap();
-   assert.equal(await begin.textContent(),'O/X 팻말 시작');
+   assert.equal(await begin.textContent(),'O/X 판정 시작');
    await page.locator('#'+prefix+'-target-nav button').first().tap();
    assert.match(await begin.textContent(),/1\//);
    await page.evaluate(code=>{

@@ -2066,9 +2066,9 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <script src="/assets/competition-planning.js?v=362"></script>
 <script src="/assets/evaluation-navigation.js?v=328"></script>
 <link rel="stylesheet" href="/assets/mobile-score-flow.css?v=362">
-<script src="/assets/mobile-score-flow.js?v=361"></script>
-<link rel="stylesheet" href="/assets/cupping-placard.css?v=363">
-<script src="/assets/cupping-placard.js?v=362"></script>
+<script src="/assets/mobile-score-flow.js?v=366"></script>
+<link rel="stylesheet" href="/assets/cupping-placard.css?v=366">
+<script src="/assets/cupping-placard.js?v=366"></script>
 <script src="/assets/operational-health.js?v=345"></script>
 <link rel="stylesheet" href="/assets/kcl-appearance.css?v=327">
 <link rel="stylesheet" href="/assets/ktcc-finals.css?v=302">
@@ -3076,19 +3076,21 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
         <div class="target-quick-desc" id="moc-timer-summary">대기 중</div>
       </div>
     </div>
-    <div class="cup-nav quick-target-nav" id="moc-target-nav"></div>
+    <div class="cup-nav quick-target-nav" id="moc-target-nav" aria-label="평가 대상 참가자"></div>
   </div>
   <div class="eval-content">
     <section data-eval-step="entry">
     <div class="eval-hero-logo" data-comp-logo="MOC"></div>
     <div class="ox-actions">
       <button type="button" data-ox-time onclick="KCLPlacard.time('MOC')">종료 시간 기록</button>
-      <button type="button" class="btn" data-ox-start onclick="KCLPlacard.launch('MOC')">O/X 팻말 시작</button>
+      <button type="button" class="btn" data-ox-start onclick="KCLPlacard.launch('MOC')">O/X 판정 시작</button>
     </div>
-    <div class="section-label">개인 참가자 정보 / 운영 팀 설정</div>
-    <input type="text" id="moc-team-label" placeholder="운영 팀 구분 (예: 1팀, A조)" style="margin-bottom:14px">
-    <input type="text" id="moc-player-name" placeholder="참가자 표기 (예: 참가자 1)">
+    <label class="ox-field" for="moc-player-name">참가자</label>
+    <input type="text" id="moc-player-name" placeholder="이름">
+    <label class="ox-field" for="moc-player-num">번호</label>
     <input type="number" id="moc-player-num" placeholder="참가자 번호" inputmode="numeric" oninput="applyParticipantNumberInput_('MOC','moc-player-num','moc-player-name')">
+    <label class="ox-field" for="moc-team-label">운영팀</label>
+    <input type="text" id="moc-team-label" placeholder="예: 1팀, A조">
 
     <p id="moc-rule-desc" class="ox-rule"></p>
     </section>
@@ -3096,24 +3098,18 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
     <section data-eval-step="session1">
     <div class="section-label">세션 1 · 제출한 두 잔</div>
     <div id="moc-section1-cups"></div>
-    <input type="text" id="moc-s1-country" list="moc-country-options" placeholder="Section 1 지정 국가 (예: 에티오피아)" style="margin-bottom:14px">
+    <label class="ox-field" for="moc-s1-country">지정 국가</label>
+    <input type="text" id="moc-s1-country" placeholder="직접 입력 또는 아래에서 선택" oninput="syncMocCountryChoice_(1)">
     <div class="quick-choice-row" id="moc-s1-country-quick"></div>
     </section>
 
     <section data-eval-step="session2">
     <div class="section-label">세션 2 · 제출한 두 잔</div>
     <div id="moc-section2-cups"></div>
-    <input type="text" id="moc-s2-country" list="moc-country-options" placeholder="Section 2 지정 국가 (예: 콜롬비아)" style="margin-bottom:14px">
+    <label class="ox-field" for="moc-s2-country">지정 국가</label>
+    <input type="text" id="moc-s2-country" placeholder="직접 입력 또는 아래에서 선택" oninput="syncMocCountryChoice_(2)">
     <div class="quick-choice-row" id="moc-s2-country-quick"></div>
     </section>
-    <datalist id="moc-country-options">
-      <option value="에티오피아">
-      <option value="콜롬비아">
-      <option value="과테말라">
-      <option value="브라질">
-      <option value="페루">
-      <option value="코스타리카">
-    </datalist>
 
     <div id="moc-final-extras" data-eval-step="answers" style="display:none">
       <div class="section-label">국가 답안 · 세션별 +1점</div>
@@ -3172,14 +3168,16 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
     <div class="eval-hero-logo" data-comp-logo="KTCC"></div>
     <div class="ox-actions">
       <button type="button" data-ox-time onclick="KCLPlacard.time('KTCC')">종료 시간 기록</button>
-      <button type="button" class="btn" data-ox-start onclick="KCLPlacard.launch('KTCC')">O/X 팻말 시작</button>
+      <button type="button" class="btn" data-ox-start onclick="KCLPlacard.launch('KTCC')">O/X 판정 시작</button>
     </div>
     <p id="ktcc-rule-desc" class="ox-rule">한 잔에 1점 · 세션 3 모두 정답 +2점</p>
 
-    <div class="section-label">팀 정보 / 담당 테이블</div>
-    <input type="text" id="ktcc-op-team-label" placeholder="담당 테이블 번호 (예: 1번 테이블)" style="margin-bottom:14px" onblur="this.value=ktccFormatTableLabel_(this.value)">
-    <input type="text" id="ktcc-team-name" placeholder="팀 표기 (예: 1팀)">
+    <label class="ox-field" for="ktcc-team-name">팀 이름</label>
+    <input type="text" id="ktcc-team-name" placeholder="팀 이름">
+    <label class="ox-field" for="ktcc-team-num">팀 번호</label>
     <input type="number" id="ktcc-team-num" placeholder="팀 번호" inputmode="numeric" oninput="applyParticipantNumberInput_('KTCC','ktcc-team-num','ktcc-team-name')">
+    <label class="ox-field" for="ktcc-op-team-label">테이블</label>
+    <input type="text" id="ktcc-op-team-label" placeholder="예: 1번 테이블" onblur="this.value=ktccFormatTableLabel_(this.value)">
     <div id="ktcc-tournament-block" style="display:none;margin-bottom:14px">
       <div class="section-label">결선 토너먼트 기록</div>
       <select id="ktcc-match-stage" style="margin-bottom:8px" onchange="saveCurrentKtccDraft_()">
@@ -19419,11 +19417,21 @@ function renderMocCountryQuick_(sectionNo) {
   wrap.innerHTML = MOC_COUNTRIES.map(function(country){
     return '<button type="button" onclick="setMocCountry(' + sectionNo + ',\'' + escapeJsString_(country) + '\')">' + escHtml(country) + '</button>';
   }).join('');
+  syncMocCountryChoice_(sectionNo);
+}
+function syncMocCountryChoice_(sectionNo) {
+  var id='moc-s'+sectionNo+'-country';
+  var country=val_(id);
+  document.querySelectorAll('#'+id+'-quick button').forEach(function(btn){
+    btn.setAttribute('aria-pressed',String(btn.textContent===country));
+  });
 }
 function setMocCountry(sectionNo, country) {
   if (isCurrentMocLocked_()) return;
   setVal_(sectionNo === 1 ? 'moc-s1-country' : 'moc-s2-country', country);
+  syncMocCountryChoice_(sectionNo);
   saveCurrentMocDraft_();
+  kclSaveActiveEvalDraftNow_(true);
 }
 function mocTimeLimitMs_() {
   var mode = String((_moc && _moc.round) || '');
@@ -20123,6 +20131,7 @@ function startKtcc() {
   document.getElementById('ktcc-team-name').value = (snap && snap.teamName) ? snap.teamName : (t.teamName || '');
   document.getElementById('ktcc-team-num').value = t.num || '';
   document.getElementById('ktcc-team-num').style.display=_ktcc.round==='final'?'none':'';
+  document.querySelector('label[for="ktcc-team-num"]').hidden=_ktcc.round==='final';
   var tournamentBlock = document.getElementById('ktcc-tournament-block');
   if (tournamentBlock) tournamentBlock.style.display = _ktcc.round === 'final' && _selComp.finalFormat!=='points' ? 'block' : 'none';
   setVal_('ktcc-match-stage', snap ? (snap.matchStage || '') : '');
