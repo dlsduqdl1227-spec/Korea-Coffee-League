@@ -175,7 +175,13 @@ test('SMS-free signup, verified approval, existing role linkage, email-only logi
     await api.rpc('approveOperatorAccountRequests',{ids:[secondRequest.id],verifiedIdentity:true},sys.auth);
     const second=await login(secondEmail,pw,'admin');
     assert.equal((await api.rpc('getOwnOperatorAccount',second.auth)).systemAdmin,false);
-    assert.equal((await login(secondEmail,pw)).auth,null,'only the system administrator can also sign in directly at assessment');
+    const secondDirect=await login(secondEmail,pw);
+    assert.equal(secondDirect.data.success,true,'an operations-center admin can use the assessment login directly');
+    assert.equal(secondDirect.data.accountType,'ADMIN');
+    assert.equal((await api.rpc('getOwnOperatorAccount',secondDirect.auth)).systemAdmin,false);
+    assert.deepEqual((await api.rpc('getAdminConsoleData',secondDirect.auth)).configs.map(c=>c.code),
+      (await api.rpc('getAdminConsoleData',second.auth)).configs.map(c=>c.code));
+    await expectFailure('resetOperatorAccountPassword',{accountId:idA,currentPassword:pw,newPassword:updated},secondDirect.auth);
     const newLeadPhone='01032900007',newLeadEmail='late-team@example.test';
     await signup(newLeadEmail,newLeadPhone,'신규 팀장');
     const newLeadRequest=await requestFor(newLeadEmail,second.auth);

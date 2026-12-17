@@ -192,6 +192,10 @@ test('mobile and desktop email accounts: one signup form, identity-confirmed app
     await closed.getByRole('button',{name:'평가 내역 관리',exact:true}).click();
     await fresh.locator('#pReview.active').waitFor();
     assert.equal(await fresh.evaluate(()=>_reviewState.code),'KTCC');
+    // The operations-center administrator may not match the site-owner binding.
+    // The two login pages must still authorize the same competition workspace.
+    const ownerName=api.env.KCL_ADMIN_NAME;
+    api.env.KCL_ADMIN_NAME='별도 시스템 담당자';
     const direct=await qa.page(390,844);
     await direct.goto(qa.origin+'/assessment/?workspace=judge');
     await login(direct,adminEmail,password);
@@ -206,6 +210,7 @@ test('mobile and desktop email accounts: one signup form, identity-confirmed app
     await teamAdmin.goto(qa.origin+'/assessment/?competition=KCR&workspace=team');
     await login(teamAdmin,adminEmail,password);
     await teamAdmin.locator('#pTeam.active [data-team-competition=KCR]').first().waitFor({state:'attached'});
+    api.env.KCL_ADMIN_NAME=ownerName;
     assert.deepEqual(competitionState(),beforeAssessment,'the admin workspace does not change event publication');
     for(const page of [judge,admin,team,fresh,direct,teamAdmin]){
       assert.deepEqual(page.qaErrors,[]);
