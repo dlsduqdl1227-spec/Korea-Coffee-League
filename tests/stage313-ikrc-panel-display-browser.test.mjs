@@ -5,7 +5,7 @@ import {createIkrcPanelDisplayFixture} from './helpers/ikrc-panel-display-fixtur
 import {createBrowserFixture,inspectPage} from './helpers/browser-fixture.mjs';
 
 test('IKRC mobile and desktop debriefs separate scoring sensory counts from comparison heads without changing evaluations',async()=>{
-  const api=await createIkrcPanelDisplayFixture(),qa=await createBrowserFixture({apiHandler:api.handle});
+  const api=await createIkrcPanelDisplayFixture(),qa=await createBrowserFixture({includePaused:true,apiHandler:api.handle});
   fs.mkdirSync('tmp/stage313-qa',{recursive:true});
   try {
     const before=api.snapshot(),page=await qa.page(390,1000);

@@ -23,7 +23,7 @@
     try{
       const response=await KCLAccount.rpc('getJudgeScreenPreview',[actor]);
       if(run!==generation||!response?.success)return;
-      options=response.competitions||[];
+      options=(response.competitions||[]).filter(KCLCompetitions.isReady);
       renderRounds();
       details.hidden=!compOption();
     }catch{}

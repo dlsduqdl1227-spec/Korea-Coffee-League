@@ -176,7 +176,7 @@ test('scheduled KBC opens the main day by date without a numbered day selector',
 });
 
 test('IKRC station editor accepts the same individual cup mode as KCR',async()=>{
-  const api=await createRpcFixture(),qa=await createBrowserFixture({apiHandler:api.handle});
+  const api=await createRpcFixture(),qa=await createBrowserFixture({includePaused:true,apiHandler:api.handle});
   try{
     await api.rpc('updateCompetitionAdminSettings',{code:'IKRC',currentRound:'예선',isActive:true},api.actor);
     const page=await qa.page(390);

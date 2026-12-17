@@ -6,7 +6,7 @@ import {createBrowserFixture,inspectPage} from './helpers/browser-fixture.mjs';
 import {auditTextContrast} from './helpers/contrast-audit.mjs';
 import {ikrcFinalTimetable} from './fixtures/ikrc-timetable-20261106.mjs';
 
-const api=await createRpcFixture(),qa=await createBrowserFixture({apiHandler:api.handle}),out='tmp/stage282-qa';fs.mkdirSync(out,{recursive:true});
+const api=await createRpcFixture(),qa=await createBrowserFixture({includePaused:true,apiHandler:api.handle}),out='tmp/stage282-qa';fs.mkdirSync(out,{recursive:true});
 const raw=async(action,...args)=>(await api.handle({action,args})).json();
 try{
  const {participants,judges,stations}=await seedIkrcFinal(api),config=api.db.prepare("SELECT * FROM competitions WHERE code='IKRC'").get();

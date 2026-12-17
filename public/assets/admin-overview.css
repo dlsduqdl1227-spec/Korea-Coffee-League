@@ -67,6 +67,9 @@
   .kcl-appearance-card input::file-selector-button{font:inherit;cursor:pointer}
   .kcl-icon-preview{display:flex;align-items:center;gap:12px}
   .kcl-icon-preview img{object-fit:contain;flex:none;border-radius:12px}
+  #admin-competition-preparing{margin-top:16px}
+  #admin-competition-preparing img{background:var(--kcl-shell-action)}
+  #admin-competition-preparing h3{margin:0 0 4px;font-size:16px;line-height:1.35;text-wrap:balance}
   .kcl-ops-help{margin:0;color:var(--kcl-shell-muted);font-size:14px;line-height:1.5;overflow-wrap:anywhere}
   .kcl-ops-help:empty{display:none}
   .kcl-ops-help[data-error=true]{color:#932d2e}

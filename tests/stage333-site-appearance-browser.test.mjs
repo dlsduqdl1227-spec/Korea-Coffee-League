@@ -19,11 +19,11 @@ test('admin overview, icon upload/restore and public copy work on a touch screen
     assert.deepEqual(await page.locator('#adminMain h2').allTextContents(),['대회 운영','계정·보안','사이트 설정']);
     await page.locator('#admin-overview-competition').selectOption('KCR');
     assert.equal(await page.locator('#admin-overview-kcr-class').isVisible(),true);
-    await page.locator('#admin-overview-competition').selectOption('IKRC');
+    await page.locator('#admin-overview-competition').selectOption('MOB');
     assert.equal(await page.locator('#admin-overview-kcr-class').isVisible(),false);
-    assert.equal(await page.locator('#admin-overview-registry').getAttribute('href'),'/registry/?comp=IKRC');
-    assert.equal(await page.locator('#admin-overview-operations').getAttribute('href'),'/assessment/?admin=1&competition=IKRC');
-    assert.equal(await page.locator('#admin-overview-debrief').getAttribute('href'),'/debriefing/?from=admin&preview=1&comp=IKRC');
+    assert.equal(await page.locator('#admin-overview-registry').getAttribute('href'),'/registry/?comp=MOB');
+    assert.equal(await page.locator('#admin-overview-operations').getAttribute('href'),'/assessment/?admin=1&competition=MOB');
+    assert.equal(await page.locator('#admin-overview-debrief').getAttribute('href'),'/debriefing/?from=admin&preview=1&comp=MOB');
     for(const width of [320,390,1440]){
       await page.setViewportSize({width,height:900});
       assert.equal((await inspectPage(page)).pageOverflow,false);

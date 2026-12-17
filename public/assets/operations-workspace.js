@@ -16,7 +16,7 @@
  const current=panel.querySelector('.ops-current');
  function selectAdminCompetition(code){selected=code;refresh();}
  function refresh(){
-  const cfgs=(_adminConsole&&_adminConsole.configs)||_configs||[];
+  const cfgs=((_adminConsole&&_adminConsole.configs)||_configs||[]).filter(KCLCompetitions.isListed);
   const cfg=cfgs.find(c=>c.code===selected)||cfgs.find(c=>c.code===requestedCompetitionCode_())||
     cfgs.find(c=>_selComp&&c.code===_selComp.code)||cfgs[0];
   selected=cfg?cfg.code:'';
@@ -26,18 +26,21 @@
     card.dataset.kclCode=card.dataset.workspaceCompetition;
   });
   const links=updateLinks(selected);
+  const preparing=!!KCLCompetitions.get(selected)?.preparing;
+  nav.hidden=preparing;
+  by('admin-section-run').hidden=by('admin-section-planning').hidden=preparing;
   by('ops-home').href=links.home;
   by('admin-kcr-class-link').hidden=selected!=='KCR';
   current.replaceChildren();
   if(cfg){
     const name=document.createElement('strong'),status=document.createElement('span');
     name.textContent=KCLCompetitions.get(selected)?.label||cfg.name||selected;
-    status.textContent=[competitionRoundLabel_(selected,cfg.currentRound,cfg.optionSettings),
+    status.textContent=preparing?'규정 개편 중 · 새 평가표를 준비하고 있습니다.':[competitionRoundLabel_(selected,cfg.currentRound,cfg.optionSettings),
       cfg.isActive?'대회 오픈':'대회 닫힘',cfg.debriefing?'디브리핑 '+debriefPublicationLabel_(cfg)+' 공개':'디브리핑 비공개'].join(' · ');
     current.append(name,status);
   }else current.textContent='대회를 불러오는 중입니다.';
-  updateCompetitionAnnouncement_(notice,isAdminRole()?selected:'');
-  if(window.KCLCompetitionPlanning)KCLCompetitionPlanning.activateSelection();
+  updateCompetitionAnnouncement_(notice,isAdminRole()&&!preparing?selected:'');
+  if(!preparing&&window.KCLCompetitionPlanning)KCLCompetitionPlanning.activateSelection();
  }
  function pendingEdits(){
    return panel.querySelector('[data-workspace-competition][data-edited=true],.ikrc-station-config-list[data-station-dirty=true]');
@@ -66,7 +69,7 @@
  // Team settings group the schedule and any competition-specific fields.
  var teamStep='run';
  function arrangeTeamCard(card) {
-  if(card.selectTeamStep)return;
+  if(card.selectTeamStep||!KCLCompetitions.isReady({code:card.dataset.teamCompetition}))return;
   const settings=card.querySelector('.kcl-team-settings');
   const schedule=card.querySelector('[data-planning-code]');
   const nav=document.createElement('nav');nav.className='ops-steps team-steps';nav.setAttribute('aria-label','담당 대회 운영 순서');

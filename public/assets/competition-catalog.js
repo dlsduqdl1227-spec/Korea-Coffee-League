@@ -6,8 +6,8 @@
     {code:'MOC', label:'마스터 오브 커핑', name:'Master of Cupping', logo:'moc.af6a6bf043f7.png'},
     {code:'MOB', label:'마스터 오브 브루잉', name:'Master of Brewing', logo:'mob.e47166f20c3e.png'},
     {code:'KCR', label:'코리아 커피 로스팅', name:'Korea Coffee Roasting', logo:'kcr.5cb74ccbba71.png'},
-    {code:'IKRC', label:'이카와 로스팅 챔피언십', name:'IKAWA Korea Roasting Championship', logo:'ikrc.74e44d111296.png'},
-    {code:'KCAC', paused:true, label:'커피 아트 챔피언십', name:'Korea Coffee Art Championship', logo:'kcac.8fc71deb554e.png'}
+    {code:'IKRC', paused:true, label:'이카와 로스팅 챔피언십', name:'IKAWA Korea Roasting Championship', logo:'ikrc.74e44d111296.png'},
+    {code:'KCAC', preparing:true, label:'커피 아트 챔피언십', name:'Korea Coffee Art Championship', logo:'kcac.8fc71deb554e.png'}
   ].map(Object.freeze));
   function get(code) {
     var key=String(code||'').trim().toUpperCase();
@@ -19,5 +19,7 @@
   }
   // A paused competition keeps its historical records, formats and backup entries.
   function isListed(config){return !get(config.code)?.paused;}
-  window.KCLCompetitions=Object.freeze({all:catalog,get:get,entry:entry,isListed:isListed});
+  // A competition under revision has a visible place, but no current score sheet.
+  function isReady(config){return isListed(config)&&!get(config.code)?.preparing;}
+  window.KCLCompetitions=Object.freeze({all:catalog,get:get,entry:entry,isListed:isListed,isReady:isReady});
 })();

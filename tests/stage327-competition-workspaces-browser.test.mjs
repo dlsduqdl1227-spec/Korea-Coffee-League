@@ -21,7 +21,7 @@ try{
   await api.rpc('upsertOperatorAccount',{...mixed,accountType,access:code,role},api.actor);
  }
  await api.rpc('upsertOperatorAccount',{...single,accountType:'TEAMLEAD',access:'KCR',role:'대회팀장'},api.actor);
- for(const code of ['KCR','MOB','KBC','KCAC'])await api.rpc('updateCompetitionAdminSettings',{code,isActive:true,debriefing:code==='MOB',currentRound:'예선'},api.actor);
+ for(const code of ['KCR','MOB','KBC','KCAC','IKRC'])await api.rpc('updateCompetitionAdminSettings',{code,isActive:true,debriefing:['MOB','KCAC','IKRC'].includes(code),currentRound:'예선'},api.actor);
  const role=await api.rpc('judgeLogin',mixed.name,mixed.phone);
  assert.deepEqual((await api.rpc('getAdminConsoleData',role)).configs.map(c=>c.code).sort(),['KBC','KCR']);
  for(const [action,args] of [['getAdminConsoleData',[role,'MOB']],['getRegistryData',['MOB',role]],['deleteLoginSecurityCode',[role]]]){
@@ -81,6 +81,11 @@ try{
  await page.locator('#pSelect.active').waitFor();
  assert.equal(await page.locator('#comp-list .comp-card').count(),0);
  assert.equal(await page.locator('#btn-eval').isDisabled(),true);
+ // Even a legacy assignment to a previously open event must not select its old form.
+ await page.evaluate(()=>{_judge.access='KCAC,IKRC';renderCompList();});
+ assert.match(await page.locator('#comp-list').innerText(),/규정 개편 중/);
+ assert.deepEqual(await page.locator('#comp-list [role=button],#btn-eval:visible,#btn-review:visible').allTextContents(),[]);
+ assert.equal(await page.evaluate(()=>_selComp),null);
  // A different person must not inherit the prior team's available controls.
  const solo=await qa.page(390,850);
  await open(solo,'/assessment/?competition=MOB&workspace=team');await login(solo,single);
@@ -102,6 +107,12 @@ try{
  await player.locator('#debrief-entry-context').click();await player.waitForURL(qa.origin+'/debriefing/');
  await player.locator('#debrief-comp-field').waitFor();
  assert.equal(await player.locator('#sel-comp option[value=MOB]').count(),1);
+ assert.equal(await player.locator('#sel-comp option[value=KCAC],#sel-comp option[value=IKRC]').count(),0);
+ for(const code of ['IKRC','KCAC']){
+   await open(player,'/debriefing/?comp='+code);
+   await player.locator('#debrief-public-status:not([hidden])').waitFor();
+   assert.equal(await player.locator('#public-identity-fields').isVisible(),false);
+ }
  await open(player,'/debriefing/?comp=MOB');
  await player.getByRole('button',{name:/뒤로가기/}).click();
  await player.waitForURL(qa.origin+'/debriefing/');

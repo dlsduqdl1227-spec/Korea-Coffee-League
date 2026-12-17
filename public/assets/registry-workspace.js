@@ -81,6 +81,12 @@
   document.getElementById('admin-sub').textContent=actor?.name||actor?.judgeName||'관리자';
   KCLAdminFlow.renderPicker(picker,configs,cfg?.code,choose);
   const current=main.querySelector('.ops-current');
+  const preparing=!!KCLCompetitions.get(cfg?.code)?.preparing;
+  main.toggleAttribute('data-preparing',preparing);
+  if(preparing){
+   current.replaceChildren(el('strong',KCLCompetitions.get(cfg.code).label),el('span','규정 개편 중 · 명단 등록 준비 중'));
+   return;
+  }
   if(cfg){
    const status=[cfg.currentRound,cfg.isActive?'대회 오픈':'대회 닫힘'];
    if(cfg.debriefing!=null)status.push(cfg.debriefing?'디브리핑 공개':'디브리핑 비공개');

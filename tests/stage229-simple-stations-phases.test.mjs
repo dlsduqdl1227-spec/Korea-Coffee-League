@@ -37,7 +37,7 @@ try{
   console.log('Stage229: all seven public debrief phases, exact preview parity, empty finals and stored records passed.');
 }finally{debrief.close();}
 
-const api=await createRpcFixture({source:fs.readFileSync('functions/api/rpc.js','utf8')+'\n// isolated station QA module'});const qa=await createBrowserFixture({apiHandler:api.handle});
+const api=await createRpcFixture({source:fs.readFileSync('functions/api/rpc.js','utf8')+'\n// isolated station QA module'});const qa=await createBrowserFixture({includePaused:true,apiHandler:api.handle});
 fs.mkdirSync('tmp/stage229-qa',{recursive:true});
 const stations=[
   {id:'stable-a',prefix:'A',start:1,end:9,process:'Blending',prelimDay:1,useForCalibration:false,useForCompetition:true},

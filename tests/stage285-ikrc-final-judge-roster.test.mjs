@@ -89,7 +89,7 @@ test('IKRC official finals require the six assigned accounts in both stations',a
 
 test('the IKRC final entry checks the roster before opening A/B station selection',async()=>{
  const api=await createRpcFixture();
- const qa=await createBrowserFixture({apiHandler:api.handle});
+ const qa=await createBrowserFixture({includePaused:true,apiHandler:api.handle});
  try{
   const {judges}=await seedIkrcFinal(api);
   const outsider=await registerAdditionalJudge(api);

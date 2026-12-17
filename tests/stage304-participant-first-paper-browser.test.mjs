@@ -2,7 +2,7 @@ import {openFullSheet} from './helpers/browser-fixture.mjs';
 import assert from 'node:assert/strict';
 import {createPaperEntryFixture} from './helpers/paper-entry-fixture.mjs';
 import {createBrowserFixture,inspectPage} from './helpers/browser-fixture.mjs';
-const api=await createPaperEntryFixture(),qa=await createBrowserFixture({apiHandler:api.handle,pagesHeaders:true});
+const api=await createPaperEntryFixture(),qa=await createBrowserFixture({includePaused:true,apiHandler:api.handle,pagesHeaders:true});
 async function open(page,code){
  await page.goto(qa.origin+'/assessment/');
  await page.evaluate(({actor,configs})=>{_judge=actor;_configs=configs;saveAssessmentSession_();loadTeamPanel();},{actor:api.leads[code],configs:(await api.rpc('getConfig')).configs});

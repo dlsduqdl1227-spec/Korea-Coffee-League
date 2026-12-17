@@ -77,6 +77,7 @@ const purposeCalls = [];
 let started = "";
 const evalContext = {
   _selComp: { code: "MOB" },
+  KCLCompetitions: {isReady: c => c.code === 'MOB'},
   assertCanEvaluate: () => true,
   isHeadRoleForCode_: () => headRole,
   isTeamLeaderForCode_: () => false,

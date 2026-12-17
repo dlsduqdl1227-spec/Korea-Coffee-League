@@ -176,7 +176,7 @@
       const group=node('div','','account-grant');
       const draft=drafts.get(row.id)||{competition:'',role:''};
       const catalog=window.KCLCompetitions;
-      const competitions=assignmentOptions.competitions.filter(code=>!catalog||catalog.isListed({code})).map(code=>({value:code,label:catalog?.get(code)?.label?code+' · '+catalog.get(code).label:code}));
+      const competitions=assignmentOptions.competitions.filter(code=>!catalog||catalog.isReady({code})).map(code=>({value:code,label:catalog?.get(code)?.label?code+' · '+catalog.get(code).label:code}));
       for(const [key,label,choices] of [['competition','담당 대회',competitions],['role','역할',assignmentOptions.roles]]){
         const field=node('label'),caption=node('span',label),control=node('select');
         caption.id='grant-'+key+'-'+row.id;

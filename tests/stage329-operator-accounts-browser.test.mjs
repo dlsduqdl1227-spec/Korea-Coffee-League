@@ -183,7 +183,7 @@ test('mobile and desktop email accounts: one signup form, identity-confirmed app
     await fresh.locator('.home-role-nav a[href="/assessment/?workspace=judge"]').click();
     const chooser=fresh.locator('#pAdmin.active #admin-workspace-competition button');
     await chooser.first().waitFor();
-    assert.deepEqual((await chooser.evaluateAll(items=>items.map(item=>item.dataset.kclCode))).sort(),['IKRC','KBC','KCR','KTCC','MOB','MOC']);
+    assert.deepEqual((await chooser.evaluateAll(items=>items.map(item=>item.dataset.kclCode))).sort(),['KBC','KCAC','KCR','KTCC','MOB','MOC']);
     assert.equal(await fresh.locator('#pSelect').isVisible(),false);
     await fresh.goto(qa.origin+'/assessment/?competition=KTCC&workspace=judge');
     await fresh.locator('#pAdmin.active [data-kcl-code=KTCC][aria-pressed=true]').waitFor();

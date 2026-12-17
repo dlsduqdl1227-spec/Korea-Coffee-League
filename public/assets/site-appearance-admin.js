@@ -4,17 +4,27 @@
   if(!panel||!window.KCLCompetitions)return;
   const ops=by('admin-overview-competition'),scope=by('site-copy-target');
   for(const competition of KCLCompetitions.all.filter(KCLCompetitions.isListed)){
-    const label=competition.code+' · '+competition.label;
+    const label=competition.code+' · '+competition.label+(competition.preparing?' · 준비 중':'');
     ops.add(new Option(label,competition.code));
-    scope.add(new Option(label,competition.code));
+    if(KCLCompetitions.isReady(competition))scope.add(new Option(label,competition.code));
   }
   const setCompetition=KCLAdminFlow.mount(document.querySelector('#adminMain .kcl-admin-cards'),'overview');
   const requested=KCLCompetitions.get(new URLSearchParams(location.search).get('competition'));
   if(requested&&KCLCompetitions.isListed(requested))ops.value=requested.code;
   ops.parentElement.hidden=false;
   function updateDestinations(){
-    const code=ops.value;
-    by('admin-overview-debrief').href=setCompetition(code).debrief;
+    const code=ops.value,competition=KCLCompetitions.get(code);
+    const notice=by('admin-competition-preparing');
+    const ready=!!competition&&KCLCompetitions.isReady(competition);
+    notice.hidden=ready;
+    if(!ready&&competition){
+      notice.querySelector('img').src='/assets/logos/'+competition.logo;
+      notice.querySelector('h3').textContent=competition.name;
+    }
+    const debrief=by('admin-overview-debrief');
+    document.querySelector('#adminMain .kcl-admin-cards').hidden=!ready;
+    debrief.parentElement.hidden=!ready;
+    if(ready)debrief.href=setCompetition(code).debrief;
     by('admin-overview-kcr-class').hidden=code!=='KCR';
   }
   updateDestinations();

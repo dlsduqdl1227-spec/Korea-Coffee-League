@@ -64,7 +64,7 @@ export async function createBrowserFixture(options = {}) {
     // Exercise the archived competition's real forms in all-event regression suites.
     // Normal fixtures, including the live menu checks, use the unmodified catalog.
     if(options.includePaused && pathname==='/assets/competition-catalog.js'){
-      res.end(fs.readFileSync(file,'utf8').replaceAll('paused:true','paused:false'));return;
+      res.end(fs.readFileSync(file,'utf8').replaceAll('paused:true','paused:false').replaceAll('preparing:true','preparing:false'));return;
     }
     res.end(fs.readFileSync(file));
   });

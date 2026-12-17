@@ -2037,7 +2037,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <script src="/assets/kcl-api-shim.js?v=stage351"></script>
 <link rel="stylesheet" href="/assets/judge-screen-preview.css?v=335">
 <script src="/assets/kcl-phone.js?v=328"></script>
-<script src="/assets/competition-catalog.js?v=346"></script>
+<script src="/assets/competition-catalog.js?v=368"></script>
 <script src="/assets/site-copy.js?v=338"></script>
 <script src="/assets/account-security.js?v=321"></script>
 <link rel="stylesheet" href="/assets/operator-accounts.css?v=329">
@@ -2051,7 +2051,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <link rel="stylesheet" href="/assets/admin-workspace.css?v=277">
 <link rel="stylesheet" href="/assets/admin-appearance.css?v=354">
 <script src="/assets/admin-flow.js?v=357"></script>
-<script defer src="/assets/operations-workspace.js?v=358"></script>
+<script defer src="/assets/operations-workspace.js?v=368"></script>
 <link rel="stylesheet" href="/assets/kcr-viewport.css?v=228">
 <script defer src="/assets/kcr-viewport.js?v=228"></script>
 <link rel="stylesheet" href="/assets/station-manager.css?v=367">
@@ -5634,6 +5634,12 @@ function updateSelectReviewButton_() {
   var seedVoteBtn = document.getElementById('btn-ikrc-seed-vote');
   var code = _selComp && _selComp.code;
   var selectedIdentity=document.getElementById('sel-sub');
+  if(!code&&document.getElementById('comp-list')?.hasAttribute('data-preparing-only')){
+    if(selectedIdentity)selectedIdentity.textContent=_judge?.name||'';
+    if(evalBtn)evalBtn.disabled=true;
+    [reviewBtn,calBtn,calAllBtn,calTeamBtn,calStationBtn,evalBtn,seedVoteBtn].forEach(function(btn){if(btn)btn.style.display='none';});
+    return;
+  }
   if(selectedIdentity)selectedIdentity.innerHTML=escHtml((_judge&&_judge.name)||'')+' '+(code ? compTeamBadgeHtml(code)+'<span class="role-mode-badge">선택 대회 · '+escHtml(code)+'</span>' : '<span class="role-mode-badge">평가할 대회를 선택하세요</span>');
   var resultCode = String(code || '').toUpperCase();
   var isKcrMenu = resultCode === 'KCR';
@@ -6449,6 +6455,7 @@ function adminRenderRunCards_(savedCode) {
   configs.forEach(function(c) {
     var code = String(c.code || '').toUpperCase();
     if(savedCode&&savedCode!==code)return;
+    if(!KCLCompetitions.isReady(c))return;
     var ikrcPreview = isIkrcFinalConfig_(c) && !!c.ikrcFinalRosterRestricted;
     var extra = '';
     var workflowBefore = '';
@@ -6530,6 +6537,7 @@ function adminRenderPlanningCards_(){
   if(!wrap||!window.KCLCompetitionPlanning)return;
   wrap.replaceChildren();
   (_adminConsole.configs||[]).forEach(function(cfg){
+    if(!KCLCompetitions.isReady(cfg))return;
     var card=KCLCompetitionPlanning.create(cfg.code,adminActorPayload_);
     card.hidden=true;
     wrap.appendChild(card);
@@ -6570,6 +6578,7 @@ function adminRenderConfigList_(savedCode,keepSettingsDraft) {
   configs.forEach(function(c){
     var code = String(c.code || '').toUpperCase();
     if(savedCode&&savedCode!==code)return;
+    if(!KCLCompetitions.isReady(c))return;
     var previous=savedCode&&document.getElementById('admin-config-card-'+code);
     if(keepSettingsDraft&&previous&&previous.dataset.edited==='true')return;
     var div = document.createElement('section');
@@ -6719,6 +6728,12 @@ function loadTeamPanel(keepSetupDrafts) {
       } else {
         activeConfigs.forEach(function(c) {
           var cardCode = String(c.code || '').toUpperCase();
+          if(!KCLCompetitions.isReady(c)){
+            var notice=competitionPreparingCard_(c);
+            notice.dataset.teamCompetition=cardCode;
+            wrap.appendChild(notice);
+            return;
+          }
           var seedButton = isIkrcFinalConfig_(c) ? '<button data-act="ikrc-seed">Seed to Cup 운영 / 결과</button>' : '';
           var blindButton = cardCode === 'IKRC' ? '<button data-act="ikrc-blind">블라인드코드 · 선수 연결</button>' : '';
           var teamLeadHeadButtons = cardCode === 'MOB'
@@ -6833,13 +6848,27 @@ function loadSelectPanel() {
     .getConfig();
 }
 
+function competitionPreparingCard_(cfg) {
+  var card=document.createElement('div');
+  card.className='admin-mini-card';
+  card.dataset.kclCode=cfg.code;
+  card.innerHTML='<div class="comp-card-top">'+compLogoHtml(cfg.code,'comp-card-logo')+
+    '<div class="comp-card-text"><div class="comp-name">'+escHtml(KCLCompetitions.get(cfg.code).name)+'</div>'+
+    '<div class="comp-round">규정 개편 중</div></div></div>';
+  return card;
+}
 function renderCompList() {
   var wrap = document.getElementById('comp-list');
   wrap.innerHTML = '';
-  var active = filterConfigsByAccess(_configs).filter(KCLCompetitions.isListed);
+  var active = filterConfigsByAccess(_configs).filter(KCLCompetitions.isReady);
   var requestedCode = requestedCompetitionCode_();
   var scoped=requestedAssessmentWorkspace_()==='judge'&&!!(window.KCLCompetitions&&KCLCompetitions.get(requestedCode));
   if(scoped)active=active.filter(function(c){return String(c.code).toUpperCase()===requestedCode;});
+  var preparing=filterConfigsByAccessAll_(_configs).filter(function(c){
+    return (!scoped||c.code===requestedCode)&&KCLCompetitions.get(c.code)?.preparing;
+  });
+  function appendNotices(){preparing.forEach(function(c){wrap.appendChild(competitionPreparingCard_(c));});}
+  wrap.toggleAttribute('data-preparing-only',!active.length&&preparing.length>0);
   if(!active.some(function(c){return c.code===(_selComp&&_selComp.code);}))_selComp=null;
   var title=document.getElementById('judge-workspace-title');
   title.textContent=scoped?requestedCode+' 심사':'내 배정 대회';
@@ -6849,6 +6878,7 @@ function renderCompList() {
     wrap.innerHTML = scoped
       ? '<p class="kcl-context-note">선택한 대회가 아직 열리지 않았거나 이 계정에 심사 권한이 없습니다.</p>'
       : '<p class="kcl-context-note">평가할 수 있는 대회가 없습니다. 담당 팀장에게 대회 배정을 확인해주세요.</p>';
+    if(preparing.length){wrap.replaceChildren();appendNotices();}
     updateAssignedCompetitionCopy_();
     updateSelectReviewButton_();
     return;
@@ -6909,6 +6939,7 @@ function renderCompList() {
     }
     wrap.appendChild(div);
   });
+  appendNotices();
   var requestedIndex = requestedCode ? active.findIndex(function(c){ return String(c.code || '').toUpperCase() === requestedCode; }) : -1;
   if (requestedIndex >= 0) {
     _selComp = active[requestedIndex];
@@ -6954,6 +6985,7 @@ function updateCompetitionAnnouncement_(notice,code){
 
 function goEval() {
   if (!_selComp) { toast('대회를 선택해주세요', true); return; }
+  if (!KCLCompetitions.isReady(_selComp)) { toast('현재 평가를 진행하지 않는 대회입니다.', true);return; }
   var code = _selComp.code;
   if(code==='IKRC'&&isSeedOnlyFinal_(_selComp))return openIkrcSeedToCup_(_selComp);
   if (!assertCanEvaluate(code)) return;

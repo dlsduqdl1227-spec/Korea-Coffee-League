@@ -84,7 +84,7 @@ test('administrators can inspect all rounds and directly edit and delete existin
 test('IKRC admin can preview both stations and manage a judge record without submitting an official vote',async()=>{
  const api=await createRpcFixture();
  let officialAttempts=0;
- const qa=await createBrowserFixture({apiHandler:request=>{if(request.action==='submitScores')officialAttempts++;return api.handle(request);}});
+ const qa=await createBrowserFixture({includePaused:true,apiHandler:request=>{if(request.action==='submitScores')officialAttempts++;return api.handle(request);}});
  try{
   const {judges,stations}=await seedIkrcFinal(api);
   const ids=judges.map(j=>j.operatorRows.find(row=>row.access==='IKRC').rowIndex);

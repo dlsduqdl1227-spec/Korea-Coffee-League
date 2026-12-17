@@ -653,7 +653,7 @@ html,body{min-height:100%!important;overflow-y:auto!important;overscroll-behavio
 <script src="/assets/debrief-summary.js?v=314"></script>
 <script src="/assets/kcl-api-shim.js?v=stage351"></script>
 <script src="/assets/kcl-phone.js?v=328"></script>
-<script src="/assets/competition-catalog.js?v=346"></script>
+<script src="/assets/competition-catalog.js?v=368"></script>
 <link rel="stylesheet" href="/assets/kcl-ui.css?v=213">
 <script defer src="/assets/kcl-ui.js?v=331"></script>
 <link rel="stylesheet" href="/assets/touch-controls.css?v=252">
@@ -926,7 +926,7 @@ function setAdminPreviewMode_(active) {
   if (subtitle) subtitle.textContent = active ? (isFullAdminActor_(_adminPreviewActor) ? '전체 대회 디브리핑 미리보기' : '담당 대회 디브리핑 미리보기') : '휴대폰 인증 후 결과를 확인하세요.';
 }
 function populateDebriefCompetitions_(configs, includeClosed) {
-  _configs = (configs || []).filter(KCLCompetitions.isListed).filter(function(config){return !includeClosed||!_adminPreviewAllowedCodes||_adminPreviewAllowedCodes.indexOf(config.code)>=0;});
+  _configs = (configs || []).filter(KCLCompetitions.isReady).filter(function(config){return !includeClosed||!_adminPreviewAllowedCodes||_adminPreviewAllowedCodes.indexOf(config.code)>=0;});
   var scoped=includeClosed?null:publicDebriefCompetition_();
   if(scoped)_configs=_configs.filter(function(config){return config.code===scoped.code;});
   var sel = document.getElementById('sel-comp');

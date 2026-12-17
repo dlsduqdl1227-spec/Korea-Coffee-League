@@ -40,7 +40,7 @@ try{
  const guide=home.getByRole('region',{name:'대회 안내',exact:true}),sandbox={window:{}};
  runInNewContext(fs.readFileSync('public/assets/competition-catalog.js','utf8'),sandbox);
  const advertised=Array.from(sandbox.window.KCLCompetitions.all).filter(c=>!c.paused);
- const homeNames={KBC:'코리아 바리스타 챔피언쉽',KTCC:'코리아 팀 커핑 챔피언쉽',IKRC:'이카와 코리아 로스팅 챔피언쉽'};
+ const homeNames={KBC:'코리아 바리스타 챔피언쉽',KTCC:'코리아 팀 커핑 챔피언쉽',KCAC:'코리아 커피 아트 챔피언쉽'};
  assert.equal(await guide.locator('a,button,[onclick],[role=button],[tabindex]').count(),0,'the guide is not a public competition selection menu');
  const listings=await guide.getByRole('listitem').evaluateAll(rows=>rows.map(row=>({
   name:row.querySelector('h3').textContent,
@@ -173,13 +173,15 @@ try{
  assert.equal(await registry.locator('#comp').inputValue(),'MOB');
  await check(registry,'registry');
  await registry.getByRole('button',{name:'선수·팀 추가',exact:true}).click();await check(registry,'registry-dialog','#registry-editor-dialog');
- const ops=await qa.page();await ops.goto(qa.origin+'/assessment/?admin=1&competition=IKRC');await ops.evaluate(a=>{_judge=a;loadAdminPanel();},api.actor);
- await ops.locator('#admin-workspace-competition [data-kcl-code=IKRC][aria-pressed=true]').waitFor();
+ const ops=await qa.page();await ops.goto(qa.origin+'/assessment/?admin=1&competition=KCAC');await ops.evaluate(a=>{_judge=a;loadAdminPanel();},api.actor);
+ await ops.locator('#admin-workspace-competition [data-kcl-code=KCAC][aria-pressed=true]').waitFor();
+ assert.match(await ops.locator('.ops-current').innerText(),/규정 개편 중/);
+ assert.equal(await ops.locator('#pAdmin .ops-steps:visible,#admin-section-run:visible,#admin-section-planning:visible').count(),0);
  assert.equal(await ops.locator('#admin-kcr-class-link').isVisible(),false);
  await ops.locator('#admin-workspace-competition [data-kcl-code=KCR]').click();
  assert.equal(await ops.locator('#admin-kcr-class-link').isVisible(),true);
- assert.equal(await ops.locator('#admin-workspace-competition [data-kcl-code=KCAC]').count(),0);
- assert.equal(await registry.locator('#comp option[value=KCAC]').count(),0);
+ assert.equal(await ops.locator('#admin-workspace-competition [data-kcl-code=IKRC]').count(),0);
+ assert.equal(await registry.locator('#comp option[value=IKRC]').count(),0);
  await ops.locator('#admin-workspace-competition [data-kcl-code=MOB]').click();
  assert.equal(await ops.locator('#admin-kcr-class-link').isVisible(),false);
  assert.deepEqual(await ops.locator('#admin-comp-list [data-workspace-competition]:visible').evaluateAll(ns=>ns.map(n=>n.dataset.workspaceCompetition)),['MOB']);

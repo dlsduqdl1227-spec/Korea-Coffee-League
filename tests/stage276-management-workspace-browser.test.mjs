@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createRpcFixture} from './helpers/rpc-fixture.mjs';
 import {createBrowserFixture,inspectPage} from './helpers/browser-fixture.mjs';
-const api=await createRpcFixture(),qa=await createBrowserFixture({apiHandler:api.handle});
+const api=await createRpcFixture(),qa=await createBrowserFixture({includePaused:true,apiHandler:api.handle});
 fs.mkdirSync('tmp/stage276-qa',{recursive:true});
 try{
  await api.rpc('upsertOperatorAccount',{accountType:'ADMIN',name:'검수 QA',phone:'01099990000'},api.actor);
