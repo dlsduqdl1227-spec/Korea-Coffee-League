@@ -151,7 +151,8 @@
     font-size:var(--type-note) !important;
     line-height:1.4 !important;
   }
-  #pResult .score-card-header { gap:8px; flex-wrap:wrap; }
+  #pResult .score-card-header { gap:8px; flex-wrap:nowrap; }
+  #pResult .judge-name { min-width:0; word-break:keep-all; }
   #pResult .judge-name, #pResult .comment-text {
     font-size:var(--type-body) !important;
     letter-spacing:-.012em !important;

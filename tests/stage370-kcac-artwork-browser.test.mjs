@@ -73,6 +73,9 @@ test('KCAC photos: select by player, inspect as assigned judge, move crosshair, 
   await cmd('close');
   await form.locator('.kc-five [data-point="4"]').first().click();
   await cmd('next');await cmd('photo');
+  // The saved guide is drawn on image load. A second dialog may mount
+  // before the browser finishes decoding its copy of the JPEG.
+  await form.locator('.kc-cross').waitFor({state:'visible'});
   assert.equal(await form.locator('.kc-cross').evaluate(el=>el.style.getPropertyValue('--cx')),cx);
   await cmd('reset');assert.equal(await form.locator('.kc-cross').isVisible(),false);await cmd('close');
   for(let i=0;i<4;i++){await form.locator('.kc-five [data-point="4"]').first().click();await cmd('next');}
