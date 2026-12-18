@@ -50,6 +50,11 @@ test('KCAC photos: select by player, inspect as assigned judge, move crosshair, 
   const form=mobile.locator('dialog.kc27[open]').last();
   await form.getByText('7번 컵',{exact:false}).click();
   await form.locator('.kc-thumbnail img').waitFor();
+  const type=await form.evaluate(root=>['h2','.kc-value strong','.kc-five small','footer button'].map(selector=>{
+    const style=getComputedStyle(root.querySelector(selector));
+    return style.fontFamily.startsWith('Pretendard')?parseFloat(style.fontSize):-1;
+  }));
+  assert.deepEqual(type,[18,30,12,16]);
   assert.doesNotMatch(await mobile.locator('body').innerText(),/실명확인용|소속확인용/);
   await mobile.screenshot({path:'tmp/stage370/score.png'});
   for(const width of [320,390,768,1440]){
