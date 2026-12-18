@@ -3,7 +3,7 @@
 window.KCACArtwork=function({make,simple,btn,rpc,auth,e,error,alertBox,bar}){
   const cup=number=>String(number)+'번 컵';
   const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
-  const get=(round,id,number,revision)=>rpc('getKcacArtwork',{round,id,number,revision},auth());
+  const get=(round,id,number,revision,actor=auth())=>rpc('getKcacArtwork',{round,id,number,revision},actor);
   async function encode(file){
     if(!file||!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>25*1024*1024)
       throw new Error('25MB 이하 JPG, PNG 또는 WebP 사진을 선택해주세요.');

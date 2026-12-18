@@ -73,8 +73,81 @@ async function manage(){
       else if(key)preview(key.slice(0,2),key.slice(2));
     };
   }
+  // The desk opens the same blind sheets as the assigned judges. A live ticket
+  // is limited to one cup/seat and cannot replace a submitted result.
+  async function desk(){
+    const round=_selComp.currentRound,owner=_judge.judgeToken;
+    const [box,body]=simple(round+' · 대회 평가 시작');
+    const scope={competitionCode:'KCAC',round,workflow:'kcac-live'};
+    const current=()=>box.open&&owner===_judge.judgeToken&&_selComp?.code==='KCAC'&&_selComp.currentRound===round;
+    const seats=R.required(round);
+    let people=[],judges,selected,loading=false;
+    const progress=p=>seats.filter(key=>p.status[key]&&p.status[key]!=='반려').length;
+    function paint(message=''){
+      const status=message?'<p role="status">'+e(message)+'</p>':'';
+      if(!selected){
+        body.innerHTML='<div class="kc-line"><strong>컵 선택 · '+people.length+'명</strong>'+btn('refresh','새로고침')+'</div>'+status+
+          (people.length?people.map((p,i)=>{
+            const done=progress(p),pending=done===3&&p.status.head==='판정 대기';
+            return '<button type="button" class="kc-person" data-cup="'+i+'"><span>'+e(art.cup(p.unit))+'</span><b>'+
+              (pending?'헤드 판정':done===3?'완료':done+' / 3')+'</b></button>';
+          }).join(''):'<p>명단·권한에서 이 단계의 컵 번호를 배정해주세요.</p>')+alertBox;
+      }else{
+        const p=selected;
+        body.innerHTML='<div class="kc-line"><strong>'+e(art.cup(p.unit))+'</strong>'+btn('back','컵 변경')+'</div>'+status+
+          '<p>배정된 심사위원을 선택하세요. 제출한 평가는 평가 내역에서 수정할 수 있습니다.</p>'+
+          seats.map(seat=>{
+            const judge=judges.get(p.kcacSeats[seat]),state=p.status[seat];
+            const decide=state==='판정 대기'&&progress(p)===3;
+            return '<button type="button" class="kc-person" data-seat="'+seat+'" '+(!judge||state&&!decide?'disabled':'')+'><span>'+
+              e(judge?.name||'배정 확인 필요')+'<small>'+label(round,seat)+'</small></span><b>'+(decide?'판정하기':state||'평가하기')+'</b></button>';
+          }).join('')+alertBox;
+      }
+      body.scrollTop=0;
+    }
+    async function refresh(message=''){
+      if(loading||!current())return;
+      loading=true;
+      try{
+        const [list,panel]=await Promise.all([rpc('getPaperEntryParticipants',scope,auth()),rpc('getKcacPanel2027',auth())]);
+        if(!current())return;
+        people=list.participants;
+        judges=new Map(panel.judges.map(j=>[j.id,j]));
+        selected=people.find(p=>p.key===selected?.key);
+        paint(message);
+      }catch(ex){
+        body.innerHTML='<p role="alert">'+e(ex.message)+'</p>'+btn('refresh','다시 확인')+btn('preview','양식 확인');
+      }finally{loading=false;}
+    }
+    body.onclick=async ev=>{
+      const button=ev.target.closest('button');
+      if(!button||loading||!current())return;
+      const {cup,seat,action}=button.dataset;
+      if(action==='preview')return manager();
+      if(action==='refresh')return refresh();
+      if(action==='back'){selected=null;return refresh();}
+      if(cup!==undefined){selected=people[Number(cup)];return paint();}
+      if(!seat||!selected)return;
+      const p=selected,id=p.kcacSeats[seat];
+      loading=true;button.disabled=true;
+      try{
+        const res=await rpc('createPaperEntrySessions',{...scope,participantKey:p.key,operatorIds:[id]},auth());
+        if(!current())return;
+        const ticket=res.entries[0];
+        const roster=await rpc('getParticipantAssignments','KCAC',{judgeToken:ticket.token,kcacYear:2027,round});
+        if(!current())return;
+        const a=roster.assignments[0];
+        if(roster.currentRound!==round||roster.assignments.length!==1||a.seat!==seat||a.evaluationCompleted&&!a.judgment)
+          throw new Error('제출 상태나 심사팀이 바뀌었습니다. 다시 확인해주세요.');
+        form(a,round,{after:refresh,edit:a.judgment,ticket});
+      }catch(ex){
+        loading=false;await refresh(ex.message);
+      }finally{loading=false;button.disabled=false;}
+    };
+    await refresh();
+  }
   async function open(){
-    if(!_judge.paperEntry&&(isAdminRole()||isTeamLeaderForCode_('KCAC')))return manager();
+    if(!_judge.paperEntry&&(isAdminRole()||isTeamLeaderForCode_('KCAC')))return desk();
     const round=_selComp.currentRound,token=_judge.judgeToken;
     const [box,body]=simple(round+' · 내 심사');
     let serial=0;
@@ -129,13 +202,14 @@ async function manage(){
     form({...saved,number:item.unit},item.round,{edit,locked,reason:item.returnReason,
       after:()=>goReviewByCode('KCAC',_reviewState.name,_reviewState.backPanel)});
   }
-  function form(a,round,{preview=false,locked=false,edit=null,after,reason=''}={}){
+  function form(a,round,{preview=false,locked=false,edit=null,after,reason='',ticket=null}={}){
     const {seat,team,order,number}=a,head=seat==='head',pre=round==='예선',kind=R.sheet(round,seat);
     const defs=R.fields[kind],max=R.max(round,seat),onlyDecision=!!a.judgment;
     const paper=!!window._judge?.paperEntry;
     const needsDecision=head&&(!pre||onlyDecision||preview||paper||edit?.input.decision);
     const box=make(round+' '+label(round,seat));
-  const draftKey=['KCAC27',round,seat,team,order,number,a.rowIndex||a.playerId,edit?.revision||'new',preview||paper?'':kclDraftActor_('KCAC')].join(':')+(a.photoRevision?':'+a.photoRevision:'');
+    const draftOwner=paper?_paperEntryFrameContext?.draftScope||kclDraftActor_('KCAC'):preview?'':kclDraftActor_('KCAC');
+    const draftKey=['KCAC27',round,seat,team,order,number,a.rowIndex||a.playerId,edit?.revision||'new',draftOwner].join(':')+(ticket?':live:'+ticket.operatorId:'')+(a.photoRevision?':'+a.photoRevision:'');
     const draftable=!preview&&!locked;
     const owner=window._judge?.judgeToken;
   const viewState={};
@@ -221,7 +295,7 @@ async function manage(){
     if(loading||owner!==_judge.judgeToken)return;
     loading=true;photoError='';paintPhoto();
     try{
-      const res=await art.get(round,a.rowIndex||a.playerId,number,a.photoRevision);
+        const res=await art.get(round,a.rowIndex||a.playerId,number,a.photoRevision,{judgeToken:ticket?.token||owner});
       const image=new Image();
       image.src=res.image;await image.decode();
       if(box.open&&owner===_judge.judgeToken)photo=res.image;
@@ -276,7 +350,7 @@ async function manage(){
     const main=step.weight?score(step):reviewing?summary():step.key==='notes'?notes():step.key==='checks'?
       '<h2>제출 요건</h2><p>화이트커피 2잔 → 창작 라떼아트 1잔<br>제출 순서대로 확인하세요. 위반 사항은 판정에서 기록합니다.</p><div class="kc-checks">'+checks(R.needs)+'</div>':adjudicate();
     const where=e(art.cup(number))+' · '+team+'팀';
-      const detail=round+' · '+label(round,seat)+(preview?' · 미리보기':locked?' · 읽기 전용':'');
+      const detail=round+' · '+label(round,seat)+(ticket?' · '+e(ticket.name):preview?' · 미리보기':locked?' · 읽기 전용':'');
       box.innerHTML='<header>'+btn('close','닫기')+'<div><strong>'+where+'</strong><small>'+detail+'</small></div>'+
         '<b>'+total().toFixed(1)+'<small> / '+max+'점</small></b></header>'+
         '<nav aria-label="평가 진행">'+steps.map((s,i)=>'<button data-step="'+i+'" aria-label="'+e(s.title)+(ready(s.key)?' 입력 완료':'')+'" aria-current="'+(index===i?'step':'false')+'" class="'+(ready(s.key)?'filled':'')+'">'+
@@ -325,20 +399,21 @@ async function manage(){
         validate();
         if(owner!==_judge.judgeToken)throw new Error('로그인이 변경되었습니다. 화면을 다시 열어주세요.');
     if(a.photoRevision&&!photo)throw new Error('등록된 사진을 확인한 뒤 제출해주세요.');
-    const text=art.cup(number)+' · '+label(round,seat);
+        const text=art.cup(number)+' · '+label(round,seat)+(ticket?' · '+ticket.name:'');
         if(!confirm(text+'\n개인 점수 '+total().toFixed(1)+' / '+max+'점\n'+(penalty()?penalty()+'\n':'')+(paper?'같은 심사위원의 기존 기록이 있으면 교체합니다.\n':'')+'저장할까요?'))return;
         saving=true;box.querySelector('footer .primary').textContent='저장 중…';box.inert=true;
         let result;
         if(edit){
           const updates={kcac27:state,revision:edit.revision};
-          const actor=onlyDecision?auth():reviewActorPayload_('KCAC');
+          const actor=onlyDecision?(ticket?{...auth(),reviewScope:'manage'}:auth()):reviewActorPayload_('KCAC');
           result=pre?await rpc('updateReviewRow','KCAC',edit.rowIndex,updates,'수정완료','',actor):
             await rpc('resubmitFinalEvaluations',{competitionCode:'KCAC',round,entries:[{rowIndex:edit.rowIndex,revision:edit.revision,updates}]},actor);
         }else{
-          result=await rpc('submitScores',{competitionCode:'KCAC',round,mode:'judge',judgeToken:owner,clientSubmissionId:id,
+          result=await rpc('submitScores',{competitionCode:'KCAC',round,mode:'judge',judgeToken:ticket?.token||owner,clientSubmissionId:id,
         participantId:a.rowIndex,photoRevision:a.photoRevision||'',kcac27:{...state,team,seat,order},rows:[{data:[number]}]});
         }
         try{localStorage.removeItem(draftKey);}catch{}
+        if(paper&&window.parent!==window)window.parent.postMessage({type:'kcl-paper-submitted',inserted:result.inserted||1},location.origin);
         box.close();
         if(owner===_judge.judgeToken)after?.(pre&&head&&!needsDecision?'저장 완료 · 3인 채점 후 판정해주세요.':'저장 완료 · '+text);
       }catch(ex){

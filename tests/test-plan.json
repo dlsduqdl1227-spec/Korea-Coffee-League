@@ -277,7 +277,8 @@
     "tests/stage356-mobile-judging-browser.test.mjs",
     "tests/stage369-kcac-2027-browser.test.mjs",
     "tests/stage370-kcac-artwork-browser.test.mjs",
-    "tests/stage371-shared-typography-browser.test.mjs"
+    "tests/stage371-shared-typography-browser.test.mjs",
+    "tests/stage372-live-desk-browser.test.mjs"
   ],
   "critical": [
     "tests/stage113-full-flow.test.mjs",

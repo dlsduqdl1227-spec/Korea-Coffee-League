@@ -2033,8 +2033,8 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <script src="/assets/shared-sensory-tags.js?v=228"></script>
 <script src="/assets/vendor/qrcode.min.js?v=stage112"></script>
 <script src="/assets/kcac-2027-rules.js?v=369"></script>
-<script src="/assets/kcac-artwork.js?v=370"></script>
-<script src="/assets/kcac-2027.js?v=370"></script>
+<script src="/assets/kcac-artwork.js?v=372"></script>
+<script src="/assets/kcac-2027.js?v=372"></script>
 <link rel="stylesheet" href="/assets/kcac-2027.css?v=370">
 <script src="/assets/judge-role-preview-frame.js?v=369"></script>
 <script src="/assets/kcl-api-shim.js?v=stage351"></script>
@@ -2077,7 +2077,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <link rel="stylesheet" href="/assets/ktcc-finals.css?v=302">
 <script defer src="/assets/ktcc-finals.js?v=312"></script>
 <link rel="stylesheet" href="/assets/paper-entry.css?v=361">
-<script defer src="/assets/paper-entry.js?v=369"></script>
+<script defer src="/assets/paper-entry.js?v=372"></script>
 <link rel="stylesheet" href="/assets/kcl-refinement.css?v=327">
 <link rel="stylesheet" href="/assets/kcl-shell.css?v=331">
 <script defer src="/assets/kcl-page-motion.js?v=331"></script>
@@ -5805,6 +5805,7 @@ function filterConfigsByAccessAll_(configs) {
 }
 function assertCanEvaluate(code) {
   if (isAdminRole()) return true;
+  if (code==='KCAC' && _selComp?.kcacYear===2027 && isTeamLeaderForCode_('KCAC')) return true;
   if (isPaperEntryFrame_() && _paperEntryFrameContext && _judge.paperEntry && (code === 'MOC' || code === 'KTCC')) return true;
   if (code === 'KCAC' && _selComp?.kcacYear!==2027 && !(isAdminRole() || isTeamLeaderForCode_(code) || isHeadRoleForCode_(code))) {
     toast('KCAC 예선·결선 공식 평가는 헤드 심사위원이 진행합니다.', true);
@@ -6499,8 +6500,7 @@ function adminRenderRunCards_(savedCode) {
     if(isSeedOnlyFinal_(c))showSeedActions_(div,c);else bindStationWorkspace_(div,c,'admin-station');
     var evaluateButton = div.querySelector('[data-act="eval"]');
     if(code==='KCAC'&&c.kcacYear===2027)bindKcac27Panel_(div,evaluateButton);
-    if (isKcacFinalConfig_(c)) evaluateButton.textContent = '결선 평가표';
-    if(code==='KCAC'&&c.kcacYear===2027)evaluateButton.textContent='평가표 미리보기';
+    else if (isKcacFinalConfig_(c)) evaluateButton.textContent = '결선 평가표';
     if (ikrcPreview) evaluateButton.textContent = '결선 평가표 미리보기';
     evaluateButton.onclick = function(){ adminOpenEval_(c, ''); };
     div.querySelector('[data-act="rank"]').onclick = function(){ adminOpenRanking_(c); };
@@ -13339,7 +13339,7 @@ function kcacSplitFinalPanel_() {
   return !!kcacAssignedFinalArea_() || !!(_selComp && _selComp.optionSettings && _selComp.optionSettings.kcacFinalPanelMode === 'split-four-heads-160');
 }
 function bindKcac27Panel_(div,action){
-  action.textContent='평가표 미리보기';
+  action.textContent='대회 평가 시작';
   const assign=document.createElement('button');
   assign.textContent='심사팀 배정';assign.dataset.act='kcac-panel';
   assign.onclick=()=>KCLArt.manage();
@@ -13358,7 +13358,7 @@ function bindKcac27Panel_(div,action){
   if(qr)prepare.append(qr);
 }
 function startKcac(finalArea) {
-  if(_selComp?.kcacYear===2027)return KCLArt.open();
+  if(_selComp?.kcacYear===2027){setEvaluationPurpose_('competition');return KCLArt.open();}
   // 이전 시즌에 저장된 평가표 전용. 2027 운영은 위에서 담당별로 진입한다.
   // 이전 대회에서 남은 공통 켈리브레이션 상태가 KCAC에 유입되지 않도록 항상 초기화합니다.
   setEvaluationPurpose_('competition');

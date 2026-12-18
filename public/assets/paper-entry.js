@@ -29,7 +29,7 @@ function paperWorkspacePanel_(){
  '<div id="paper-judge-tabs" role="group" aria-label="수기 입력 심사위원"></div><div id="paper-frames"></div></div>'
  ].join('');
  document.body.appendChild(panel);var replaceNote=document.createElement('p');replaceNote.className='paper-replace-note';replaceNote.textContent='예선·본선·결선 모두 팀장 입력이 우선 반영됩니다. 같은 심사위원·참가자·경기의 기존 평가는 저장 시 새 내용으로 교체되며, 다른 라운드와 심사위원의 평가는 유지됩니다.';panel.querySelector('.paper-confirm').before(replaceNote);panel.querySelector('.paper-confirm').lastChild.textContent='종이 평가표를 확인했으며, 저장 시 기존 평가를 교체하는 데 동의합니다.';panel.querySelector('#paper-close').onclick=paperWorkspaceClose_;panel.querySelector('#paper-draft-save').onclick=function(){paperWorkspaceSave_();document.getElementById('paper-message').textContent='각 심사위원의 작성 내용을 이 기기에 임시저장했습니다.';};
- panel.querySelector('#paper-select-all').onclick=function(){panel.querySelectorAll('#paper-roster input').forEach(function(input,index){input.checked=index<12;});};panel.querySelector('#paper-clear-all').onclick=function(){panel.querySelectorAll('#paper-roster input').forEach(function(input){input.checked=false;});};
+ panel.querySelector('#paper-select-all').onclick=function(){panel.querySelectorAll('#paper-roster input:enabled').forEach(function(input,index){input.checked=index<12;});};panel.querySelector('#paper-clear-all').onclick=function(){panel.querySelectorAll('#paper-roster input').forEach(function(input){input.checked=false;});};
  panel.querySelector('#paper-start').onclick=paperWorkspaceStart_;panel.querySelector('#paper-round').onchange=paperWorkspaceLoadParticipants_;panel.querySelector('#paper-day').onchange=paperWorkspaceLoadParticipants_;
  panel.querySelector('#paper-participant').onchange=paperWorkspaceParticipant_;panel.querySelector('#paper-stage').onchange=function(){++_paperWorkspace.selectionTicket;};
  panel.querySelector('#paper-reselect').onclick=function(){if(confirm('현재 작성 내용을 임시저장하고 선수·심사위원 선택으로 돌아갈까요?')){paperWorkspaceSave_();document.getElementById('paper-setup').hidden=false;document.getElementById('paper-editor').hidden=true;}};
@@ -100,7 +100,7 @@ async function openPaperEntry_(cfg){
  }catch(error){if(ticket===_paperWorkspace.ticket)panel.querySelector('#paper-message').textContent=error.message||'목록을 불러오지 못했습니다.';}
 }
 async function paperWorkspaceStart_(){
- var ids=Array.from(document.querySelectorAll('#paper-roster input:checked')).map(function(input){return Number(input.value);}),button=document.getElementById('paper-start');
+ var ids=Array.from(document.querySelectorAll('#paper-roster input:enabled:checked')).map(function(input){return Number(input.value);}),button=document.getElementById('paper-start');
  var participant=_paperWorkspace.participants.find(function(item){return item.key===document.getElementById('paper-participant').value;});
  if(!participant){document.getElementById('paper-message').textContent='선수를 먼저 선택해주세요.';return;}
  if(!ids.length||ids.length>12||!document.getElementById('paper-confirm').checked){document.getElementById('paper-message').textContent='심사위원을 1~12명 선택하고 종이 평가표 확인에 체크해주세요.';return;}

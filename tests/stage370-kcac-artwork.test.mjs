@@ -55,6 +55,17 @@ test('KCAC: same system lead, scoped manager & judges, binding to a player, blin
   assert.equal((await list('결선'))[1].revision,'');
   await deny('saveKcacArtwork',record,lead);
   const spec={round,id:first.id,number:first.number,revision:saved.revision};
+  const scope={competitionCode:'KCAC',round,workflow:'kcac-live'};
+  await deny('getPaperEntryParticipants',scope,other);
+  await deny('getPaperEntryParticipants',scope,judges[2]);
+  const cups=(await rpc('getPaperEntryParticipants',scope,lead)).participants;
+  assert.doesNotMatch(JSON.stringify(cups),/실명테스트|소속테스트/);
+  const assignment={...scope,participantKey:cups[0].key,operatorIds:[ids[2]]};
+  await deny('createPaperEntrySessions',{...assignment,operatorIds:[ids[4]]},lead);
+  const entry=(await rpc('createPaperEntrySessions',assignment,lead)).entries[0];
+  const live={judgeToken:entry.token};
+  assert.ok((await rpc('getKcacArtwork',spec,live)).image.startsWith(jpg));
+  await deny('getKcacArtwork',{...spec,id:second.id,number:second.number},live);
   await deny('getKcacArtwork',spec,judges[4]);
   await deny('getKcacArtwork',{...spec,round:'결선'},judges[2]);
   for(const who of [lead,judges[2],judges[0]]){
@@ -77,10 +88,14 @@ test('KCAC: same system lead, scoped manager & judges, binding to a player, blin
     kcac27:{team:a.team,seat:a.seat,order:a.order,scores:Object.fromEntries(globalThis.KCAC27Rules.fields.pattern.map(([k])=>[k,4]))}};
   await deny('submitScores',payload);
   await rpc('submitScores',{...payload,photoRevision:secondSave.revision});
+  await deny('submitScores',{...payload,...live,photoRevision:secondSave.revision});
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM scores WHERE competition_code='KCAC'").get().n,1);
   await deny('saveKcacArtwork',{...record,revision:secondSave.revision,remove:true},actor);
   assert.equal((await list())[0].locked,true);
   assert.doesNotMatch(db.prepare("SELECT payload_json FROM scores WHERE competition_code='KCAC'").get().payload_json,/data:image|실명테스트|소속테스트/);
   await rpc('updateCompetitionAdminSettings',{code:'KCAC',currentRound:'결선',isActive:true},actor);
+  await deny('getParticipantAssignments','KCAC',live);
+  await deny('createPaperEntrySessions',assignment,lead);
   const b=await mine();
   assert.equal(b.rowIndex,second.id);
   assert.equal(b.number,'1');assert.equal(b.photoRevision,'');
