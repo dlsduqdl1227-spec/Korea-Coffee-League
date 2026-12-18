@@ -2034,13 +2034,14 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <script src="/assets/shared-sensory-tags.js?v=228"></script>
 <script src="/assets/vendor/qrcode.min.js?v=stage112"></script>
 <script src="/assets/kcac-2027-rules.js?v=369"></script>
-<script src="/assets/kcac-2027.js?v=369"></script>
-<link rel="stylesheet" href="/assets/kcac-2027.css?v=369">
+<script src="/assets/kcac-artwork.js?v=370"></script>
+<script src="/assets/kcac-2027.js?v=370"></script>
+<link rel="stylesheet" href="/assets/kcac-2027.css?v=370">
 <script src="/assets/judge-role-preview-frame.js?v=369"></script>
 <script src="/assets/kcl-api-shim.js?v=stage351"></script>
 <link rel="stylesheet" href="/assets/judge-screen-preview.css?v=335">
 <script src="/assets/kcl-phone.js?v=328"></script>
-<script src="/assets/competition-catalog.js?v=369"></script>
+<script src="/assets/competition-catalog.js?v=370"></script>
 <script src="/assets/site-copy.js?v=338"></script>
 <script src="/assets/account-security.js?v=321"></script>
 <link rel="stylesheet" href="/assets/operator-accounts.css?v=329">
@@ -2086,7 +2087,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <link rel="stylesheet" href="/assets/competition-screen.css?v=328">
 <link rel="stylesheet" href="/assets/admin-flow.css?v=357">
 <script defer src="/assets/ikrc-final-timetable.js?v=282"></script>
-<link rel="stylesheet" href="/assets/kcl-layout.css?v=348">
+<link rel="stylesheet" href="/assets/kcl-layout.css?v=370">
 </head>
 <body>
 
@@ -7803,7 +7804,7 @@ function sortReviewGroupItems_(items, code) {
 function reviewGroupTitle_(item, code) {
   if(code==='KCAC'&&item?.payload?.kcac27){
     const sheet=item.payload.kcac27;
-    return (sheet.round==='예선'?'심사번호 '+item.unit:'경기 '+sheet.order+'번')+' · '+sheet.team+'팀 · '+KCAC27Rules.roles[sheet.seat];
+      return item.unit+'번 컵 · '+sheet.team+'팀 · '+KCAC27Rules.roles[sheet.seat];
   }
   var c = String(code || (_reviewState && _reviewState.code) || '').toUpperCase();
   if (c === 'IKRC' || c === 'KCR') {
@@ -13341,7 +13342,19 @@ function bindKcac27Panel_(div,action){
   const assign=document.createElement('button');
   assign.textContent='심사팀 배정';assign.dataset.act='kcac-panel';
   assign.onclick=()=>KCLArt.manage();
-  action.after(assign);
+  const prepare=document.createElement('div');
+  prepare.className='admin-comp-actions kc-prepare';
+  const title=document.createElement('h3');title.textContent='심사 준비';
+  div.querySelector('.ops-group-title').before(title,prepare);
+  prepare.append(assign);
+  if(_judge.managedBlindCodes?.includes('KCAC')){
+    const photo=document.createElement('button');
+    photo.type='button';photo.textContent='선수 사진';photo.dataset.act='kcac-photos';
+    photo.onclick=()=>KCLArt.photos();
+    prepare.append(photo);
+  }
+  const qr=div.querySelector('[data-act=judge-qr]');
+  if(qr)prepare.append(qr);
 }
 function startKcac(finalArea) {
   if(_selComp?.kcacYear===2027)return KCLArt.open();

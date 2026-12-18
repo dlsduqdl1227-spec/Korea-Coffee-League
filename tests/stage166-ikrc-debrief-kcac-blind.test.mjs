@@ -43,8 +43,8 @@ const commentBox = functionSource(debriefing, "buildCommentBox");
 assert.match(commentBox, /comp === 'IKRC' && hasSmartTags/, "IKRC 스마트태그가 있으면 표시용 종합 코멘트를 보완해야 합니다");
 assert.match(commentBox, /buildProfessionalOverallComment_/, "IKRC 디브리핑 보완 문장은 기존 평가 근거에서 생성해야 합니다");
 
-assert.match(functionSource(rpc, "actorCanSeeParticipantIdentity_"), /code\)\.toUpperCase\(\) === 'KCAC'[\s\S]*?hasAdmin\(actor\)/, "KCAC 선수 신원은 관리자만 확인해야 합니다");
-assert.match(functionSource(rpc, "getReviewList"), /code === 'KCAC' && !hasAdmin\(auth\.actor\)/, "KCAC 검수 응답도 비관리자 신원을 제거해야 합니다");
+assert.match(functionSource(rpc, "actorCanSeeParticipantIdentity_"), /code\)\.toUpperCase\(\) === 'KCAC'[\s\S]*?canLinkKcacArtwork_\(actor\)/, "KCAC 선수 신원은 담당 팀장·시스템 관리자만 확인합니다");
+assert.match(functionSource(rpc, "getReviewList"), /code === 'KCAC' && !canLinkKcacArtwork_\(auth\.actor\)/, "KCAC 검수 응답도 심사 화면에서 신원을 제거해야 합니다");
 assert.match(functionSource(rpc, "getRanking"), /redactKcacIdentityForActor_/, "KCAC 순위 응답도 비관리자 신원을 제거해야 합니다");
 assert.match(functionSource(assessment, "syncKcacRoundParticipantUi_"), /identityHidden = !isAdminRole\(\)/, "KCAC 평가 입력 화면의 이름은 관리자 외에는 숨겨야 합니다");
 assert.match(functionSource(assessment, "kcacSubmitAll"), /!isQualSubmission && isAdminRole\(\)/, "KCAC 비관리자 제출에는 선수명을 포함하면 안 됩니다");

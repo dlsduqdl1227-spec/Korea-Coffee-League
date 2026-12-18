@@ -5,14 +5,30 @@
   const ops=by('admin-overview-competition'),scope=by('site-copy-target');
   for(const competition of KCLCompetitions.all.filter(KCLCompetitions.isListed)){
     const label=competition.code+' · '+competition.label+(competition.preparing?' · 준비 중':'');
-    ops.add(new Option(label,competition.code));
+    ops.add(new Option(competition.label,competition.code));
     if(KCLCompetitions.isReady(competition))scope.add(new Option(label,competition.code));
   }
   const setCompetition=KCLAdminFlow.mount(document.querySelector('#adminMain .kcl-admin-cards'),'overview');
+  const picker=document.querySelector('.desk-switch'),status=by('desk-status');
+  const choices=KCLCompetitions.all.filter(KCLCompetitions.isListed);
+  const configs=new Map();
+  function drawPicker(){
+    KCLAdminFlow.renderPicker(picker,choices,ops.value,code=>{
+      if(ops.value===code)return;
+      ops.value=code;ops.dispatchEvent(new Event('change',{bubbles:true}));
+    });
+    for(const button of picker.querySelectorAll('button:not(:has(img))')){
+      const img=new Image(34,34);img.alt='';img.src='/assets/logos/'+KCLCompetitions.get(button.dataset.kclCode).logo;
+      button.prepend(img);
+    }
+    by('desk-name').textContent=KCLCompetitions.get(ops.value)?.label||'';
+    const config=configs.get(ops.value);
+    status.textContent=config?config.currentRound+(config.isActive?' 평가 중':' 평가 닫힘')+' · 디브리핑 '+(config.debriefing?'공개':'비공개'):'';
+  }
   const requested=KCLCompetitions.get(new URLSearchParams(location.search).get('competition'));
   if(requested&&KCLCompetitions.isListed(requested))ops.value=requested.code;
-  ops.parentElement.hidden=false;
   function updateDestinations(){
+    drawPicker();
     const code=ops.value,competition=KCLCompetitions.get(code);
     const notice=by('admin-competition-preparing');
     const ready=!!competition&&KCLCompetitions.isReady(competition);
@@ -30,6 +46,16 @@
   updateDestinations();
   ops.addEventListener('change',updateDestinations);
   window.addEventListener('pageshow',updateDestinations);
+  window.addEventListener('kcl:desk-ready',async ev=>{
+    const actor=ev.detail;
+    by('admin-backup-link').hidden=!actor.managedBlindCodes?.includes('KCAC');
+    try{
+      const result=await KCLAccount.rpc('getAdminConsoleData',[{judgeToken:actor.judgeToken}]);
+      if(!result.success)return;
+      for(const c of result.configs)configs.set(c.code,c);
+      drawPicker();
+    }catch{status.textContent='대회 상태 조회 불가';}
+  });
   const preview=by('site-icon-preview'),mode=by('site-icon-mode'),file=by('site-icon-file');
   const save=by('site-icon-save'),remove=by('site-icon-remove'),form=by('site-copy-form');
   const title=by('site-copy-title'),description=by('site-copy-description'),copySave=by('site-copy-save');

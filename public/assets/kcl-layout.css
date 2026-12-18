@@ -116,6 +116,23 @@
     #pAdmin.panel.active .ops-save{display:grid;grid-template-columns:1fr!important}
     .registry-workspace .top .brand{font-size:28px}
   }
+  /* Hidden legacy actions must not affect the visible grid. */
+  #registry-context .registry-extra #registry-utilities .btn:last-child{grid-column:auto}
+  :is(#pAdmin,#pTeam).panel.active .admin-comp-actions.kc-prepare{
+    display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;
+    margin:8px 0 18px;gap:8px
+  }
+  :is(#pAdmin,#pTeam).panel.active .kc-prepare:has(>button:nth-child(2):last-child){
+    grid-template-columns:repeat(2,minmax(0,1fr))!important
+  }
+  :is(#pAdmin,#pTeam).panel.active .kc-prepare button{padding-inline:4px;grid-column:auto;min-width:0}
+  :is(#pAdmin,#pTeam).panel.active .kc-prepare~.ops-results:has(> :nth-child(3):last-child){
+    grid-template-columns:repeat(3,minmax(0,1fr))!important
+  }
+  @media(max-width:500px){
+    :is(#pAdmin,#main,.ops-placeholder) .ops-current{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;margin-top:12px}
+    :is(#pAdmin,#main,.ops-placeholder) .ops-current span{font-size:13px}
+  }
   @media(prefers-reduced-motion:no-preference) and (hover:hover){
     #adminMain .kcl-admin-card{transition:transform .18s ease,box-shadow .18s ease}
     #adminMain .kcl-admin-card:hover{transform:translateY(-3px);box-shadow:0 8px 22px rgb(29 29 31 / 9%)}

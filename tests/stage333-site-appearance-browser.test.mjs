@@ -17,9 +17,9 @@ test('admin overview, icon upload/restore and public copy work on a touch screen
     await page.reload();
     await page.locator('#adminMain:not(.hidden)').waitFor();
     assert.deepEqual(await page.locator('#adminMain h2').allTextContents(),['대회 운영','계정·보안','사이트 설정']);
-    await page.locator('#admin-overview-competition').selectOption('KCR');
+    await page.locator('.desk-switch [data-kcl-code=KCR]').click();
     assert.equal(await page.locator('#admin-overview-kcr-class').isVisible(),true);
-    await page.locator('#admin-overview-competition').selectOption('MOB');
+    await page.locator('.desk-switch [data-kcl-code=MOB]').click();
     assert.equal(await page.locator('#admin-overview-kcr-class').isVisible(),false);
     assert.equal(await page.locator('#admin-overview-registry').getAttribute('href'),'/registry/?comp=MOB');
     assert.equal(await page.locator('#admin-overview-operations').getAttribute('href'),'/assessment/?admin=1&competition=MOB');

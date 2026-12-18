@@ -49,10 +49,11 @@ test('three shared admin steps keep competition information and schedule drafts 
     assert.equal(await page.locator('#admin-overview-competition option[value=IKRC],#site-copy-target option[value=IKRC]').count(),0);
     assert.equal(await page.locator('#admin-competition-preparing').isVisible(),false);
     await page.locator('.kcl-admin-cards:visible').first().waitFor();
-    await page.locator('#admin-overview-competition').selectOption('KBC');
+    await page.locator('.desk-switch [data-kcl-code=KBC]').click();
+    assert.equal(await page.locator('#desk-name').innerText(),'코리아 바리스타 챔피언십');
     assert.equal(await page.locator('#admin-competition-preparing').isVisible(),false);
     await layout('home');
-    await page.locator('#admin-overview-competition').selectOption('KCR');
+    await page.locator('.desk-switch [data-kcl-code=KCR]').click();
     await page.locator('#admin-overview-planning').click();
     await page.locator('#admin-tab-planning[aria-pressed=true]').waitFor();
     const kcrInfo=page.locator('#admin-section-planning #admin-config-card-KCR');
@@ -103,7 +104,8 @@ test('three shared admin steps keep competition information and schedule drafts 
       const card=page.locator('#admin-comp-list [data-workspace-competition]:visible');
       assert.equal(await card.getAttribute('data-workspace-competition'),code);
       assert.equal(await card.locator('details:visible').count(),0);
-      assert.ok(await card.locator('.ops-evaluation-actions [data-act=judge-qr]').isVisible());
+      assert.ok(await card.locator((code==='KCAC'?'.kc-prepare':'.ops-evaluation-actions')+' [data-act=judge-qr]').isVisible());
+      assert.equal(await card.locator('.kc-prepare [data-act=kcac-photos]').count(),code==='KCAC'?1:0);
       assert.equal(await card.locator('[data-act=score-backup],.workspace-operation-extras').count(),0);
       assert.equal(await card.locator('[data-act=paper-entry]').count(),1);
       assert.equal(await card.locator('[data-act=debrief-preview]').getAttribute('href'),'/debriefing/?from=admin&preview=1&comp='+code);

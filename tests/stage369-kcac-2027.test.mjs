@@ -68,7 +68,9 @@ test('official workflow: 3 independent submissions; only the assigned head judge
   assert.deepEqual((await list(1)).map(p=>p.number),['2','4','6','8']);
   assert.equal((await list(6)).length,0);
   const b=(await list(0))[0];
-  assert.equal(b.name,'비공개1');
+  assert.equal(b.name,'');
+  assert.equal(b.identityHidden,true);
+  assert.doesNotMatch(JSON.stringify(b),/비공개1/);
   for(const [i,seat] of [[0,'head'],[2,'sensory1'],[3,'sensory2']]){
     assert.equal((await ranking('결선')).length,0);
     const s=sheet('결선',seat);if(i===0)s.decision.sec='30.19';

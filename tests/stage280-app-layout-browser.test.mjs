@@ -40,7 +40,7 @@ try{
  const guide=home.getByRole('region',{name:'대회 안내',exact:true}),sandbox={window:{}};
  runInNewContext(fs.readFileSync('public/assets/competition-catalog.js','utf8'),sandbox);
  const advertised=Array.from(sandbox.window.KCLCompetitions.all).filter(c=>!c.paused);
- const homeNames={KBC:'코리아 바리스타 챔피언쉽',KTCC:'코리아 팀 커핑 챔피언쉽',KCAC:'코리아 커피 아트 챔피언쉽'};
+ for(const c of advertised)if(['KBC','KTCC','KCAC'].includes(c.code))assert.match(c.label,/^코리아 .+ 챔피언십$/);
  assert.equal(await guide.locator('a,button,[onclick],[role=button],[tabindex]').count(),0,'the guide is not a public competition selection menu');
  const listings=await guide.getByRole('listitem').evaluateAll(rows=>rows.map(row=>({
   name:row.querySelector('h3').textContent,
@@ -48,7 +48,7 @@ try{
   english:row.querySelector('p').textContent,
   lang:row.querySelector('p').lang
  })));
- assert.deepEqual(listings,advertised.map(c=>({name:homeNames[c.code]||c.label,logo:'/assets/logos/'+c.logo,english:c.name,lang:'en'})),'the public guide shows each visible competition’s full Korean and English name with its existing mark');
+ assert.deepEqual(listings,advertised.map(c=>({name:c.label,logo:'/assets/logos/'+c.logo,english:c.name,lang:'en'})),'the public guide shows each visible competition’s full Korean and English name with its existing mark');
  await home.waitForFunction(()=>[...document.querySelectorAll('.home-guide-item img')].every(img=>img.complete&&img.naturalWidth>0));
  const paletteDiff=await home.evaluate(()=>{
   const sample=document.createElement('span');

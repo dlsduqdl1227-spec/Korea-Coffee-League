@@ -45,10 +45,10 @@ test('system administrator can compare isolated sensory, technical and head prev
     await page.locator('#judge-preview-role').selectOption('sensory-head');
     await child.getByText('센서리 헤드 심사위원 · 미리보기 · 저장 안 됨',{exact:true}).waitFor();
     assert.match(await child.locator('#mobCalibrationNotice').textContent(),/켈리브레이션/);
-    await page.locator('#admin-overview-competition').selectOption('KCR');
+    await page.locator('.desk-switch [data-kcl-code=KCR]').click();
     await child.locator('#evalCupping.active').waitFor();
     assert.equal(await child.locator('#cupping-attr-tabs').isVisible(),true);
-    await page.locator('#admin-overview-competition').selectOption('KCAC');
+    await page.locator('.desk-switch [data-kcl-code=KCAC]').click();
     await page.locator('#judge-preview-round').selectOption('결선');
     await page.locator('#judge-preview-role').selectOption('sensory');
     await child.locator('.kc27[open]').waitFor();

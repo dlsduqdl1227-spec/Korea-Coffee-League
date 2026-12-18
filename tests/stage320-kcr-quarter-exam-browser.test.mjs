@@ -34,7 +34,7 @@ test('manager workflow reviews a private question file, keeps quarters independe
   const api=await createSmsFixture(),qa=await createBrowserFixture({pagesHeaders:true,apiHandler:api.handle});
   try{
     const page=await qa.page(390,1000);await page.addInitScript(actor=>localStorage.setItem('kclAdminActor',JSON.stringify(actor)),api.actor);await page.goto(qa.origin+'/admin/');
-    await page.locator('#admin-overview-competition').selectOption('KCR');
+    await page.locator('.desk-switch [data-kcl-code=KCR]').click();
     await page.getByRole('link',{name:'KCR 시험 문제',exact:true}).click();
     await page.getByText('등록된 문제가 없습니다',{exact:true}).waitFor();assert.equal(await page.locator('#class-tab-config').getAttribute('aria-pressed'),'true');assert.equal(await page.locator('#class-candidate-panel').isVisible(),false);
     await page.locator('#class-bank-file').setInputFiles({name:'QA-private-bank.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(bank))});await page.getByRole('button',{name:'1번 문항 수정',exact:true}).click();

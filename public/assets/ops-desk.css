@@ -1,0 +1,52 @@
+/* A single competition workspace; shared controls keep their own column. */
+@media screen{
+#adminMain[hidden],#adminMain [hidden]{display:none!important}
+#adminMain:not(.hidden){display:grid;grid-template-columns:minmax(0,1.85fr) minmax(310px,1fr);gap:20px;align-items:start}
+#adminMain .kcl-account-row{grid-column:1/-1}
+#adminMain .desk-switch{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px}
+#adminMain .desk-switch button{display:flex;align-items:center;flex-direction:column;justify-content:center;border:1px solid var(--kcl-shell-line);border-radius:14px;min-height:78px;gap:5px;color:inherit;background:#fff;cursor:pointer;font-size:14px;padding:5px 0}
+#adminMain .desk-switch button small{display:none}
+#adminMain .desk-switch img{object-fit:contain;background:#252528;border-radius:10px}
+#adminMain .desk-switch button[aria-pressed=true]{background:#252528;border-color:#252528;color:white}
+#adminMain .desk-switch button:hover{border-color:var(--kcl-shell-action)}
+#adminMain .desk-switch strong{font-weight:700}
+#adminMain .ops-desk .kcl-ops-section-head{margin:20px 0 0;gap:5px 12px;align-items:center}
+#desk-name{font-size:18px;letter-spacing:-.035em;font-weight:700}
+#desk-status{font-size:14px;color:var(--kcl-shell-muted);font-weight:500}
+#adminMain .admin-shared{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start}
+#adminMain .admin-shared .kcl-ops-section{padding:20px 24px}
+#adminMain .admin-shared h2{margin-bottom:10px;font-size:20px}
+#adminMain .kcl-admin-cards{display:grid;grid-template-columns:minmax(0,1fr);gap:0;background:white;box-shadow:var(--kcl-panel-depth);border-radius:20px;padding:0 18px;margin:14px 0}
+#adminMain .kcl-admin-card{display:grid;grid-template-columns:42px minmax(0,1fr) auto;grid-template-rows:auto auto;gap:3px 14px;padding:18px 4px;box-shadow:none;border-radius:0;margin:0;min-height:82px;align-items:center}
+#adminMain .kcl-admin-card+.kcl-admin-card{border-top:1px solid var(--kcl-shell-line)}
+#adminMain .kcl-admin-card:hover{transform:none;box-shadow:none}
+#adminMain .kcl-admin-card:hover .flow-number{background:#252528;color:white}
+#adminMain .flow-number{grid-area:1/1/3/2}
+#adminMain .kcl-card-arrow{grid-area:1/3/3/4}
+#adminMain .kcl-admin-card strong{grid-area:1/2;margin:0;font-size:19px}
+#adminMain .kcl-card-note{grid-area:2/2;font-size:14px;color:var(--kcl-shell-muted)}
+#adminMain .ops-desk>.kcl-admin-tools{gap:8px 20px}
+#adminMain .ops-desk>.kcl-admin-tools a{display:flex;justify-content:space-between;min-height:44px;padding:0 6px}
+#adminMain .ops-desk>.kcl-admin-details{padding-inline:6px}
+#adminMain:has(.admin-shared details[open]){grid-template-columns:minmax(0,1.15fr) minmax(400px,1fr)}
+@media(max-width:950px){
+ #adminMain:not(.hidden),#adminMain:has(.admin-shared details[open]){grid-template-columns:minmax(0,1fr);gap:16px}
+ #adminMain .kcl-account-row{margin-top:-8px;min-width:0}
+ #adminMain .kcl-account-row .msg{font-size:13px;word-break:keep-all;overflow-wrap:anywhere}
+ #adminMain .kcl-account-row button{flex:none}
+ #adminMain .ops-desk .kcl-ops-section-head{align-items:flex-start;flex-direction:column;gap:8px;margin-top:12px}
+ #desk-name{font-size:17px}
+ #adminMain .admin-shared .kcl-ops-section{padding:18px}
+}
+@media(max-width:620px){
+ #adminMain .desk-switch{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #adminMain .desk-switch button{flex-direction:row;min-height:48px;gap:6px}
+ #adminMain .desk-switch img{width:28px;height:28px;border-radius:8px}
+ #adminMain .kcl-admin-cards{padding-inline:14px;margin:12px 0 6px}
+ #adminMain .kcl-admin-card{min-height:72px;padding:10px 0;gap:2px 8px}
+ #adminMain .kcl-admin-card strong{font-size:17px}
+ #adminMain .kcl-card-note{font-size:13px}
+ #adminMain .kcl-ops-section h2{font-size:19px}
+}
+@media(max-width:360px){#adminMain .desk-switch img{display:none}}
+}

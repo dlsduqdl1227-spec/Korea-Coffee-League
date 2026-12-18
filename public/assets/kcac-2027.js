@@ -21,7 +21,8 @@
     box.querySelector('button').onclick=()=>box.close();
     return [box,box.querySelector('section')];
   }
-  async function manage(){
+const art=window.KCACArtwork({make,simple,btn,rpc,auth,e,error,alertBox,bar});
+async function manage(){
     const [box,body]=simple('심사팀 배정');
     try{
       const data=await rpc('getKcacPanel2027',auth());
@@ -59,7 +60,7 @@
   const label=(round,seat)=>R.roles[seat]+' 심사위원';
   function preview(round,role){
     const seat=role==='head'?'head':(round==='예선'?'pattern1':'sensory1');
-    form({seat,number:'1',team:'A',order:1,name:round==='결선'?'샘플 선수':''},round,{preview:true});
+  form({seat,number:'1',team:'A',order:1},round,{preview:true});
   }
   function manager(){
     const [box,body]=simple('평가표 미리보기');
@@ -87,9 +88,9 @@
         const entries=res.assignments||[];
         const row=(p,i)=>{
           const status=p.pending?(p.judgment?'판정하기':'채점 '+p.count+'/3'):p.evaluationCompleted?'완료':'평가하기';
-          const caption=round==='예선'?'심사번호 '+p.number:p.order+'번 · '+p.name;
+      const caption=art.cup(p.number);
           const disabled=p.evaluationCompleted&&!p.judgment;
-          return '<button type="button" class="kc-person" data-i="'+i+'" '+(disabled?'disabled':'')+'><span>'+e(caption)+'<small>'+p.team+'팀 · '+label(round,p.seat)+'</small></span><b>'+status+'</b></button>';
+      return '<button type="button" class="kc-person" data-i="'+i+'" '+(disabled?'disabled':'')+'><span>'+e(caption)+'<small>'+p.team+'팀 · '+label(round,p.seat)+(p.photoRevision?' · 사진':'')+'</small></span><b>'+status+'</b></button>';
         };
         body.innerHTML='<div class="kc-line"><strong>'+entries.filter(p=>p.evaluationCompleted&&!p.pending).length+' / '+entries.length+' 완료</strong>'+btn('refresh','새로고침')+'</div>'+
           (message?'<p role="status">'+e(message)+'</p>':'')+
@@ -134,10 +135,11 @@
     const paper=!!window._judge?.paperEntry;
     const needsDecision=head&&(!pre||onlyDecision||preview||paper||edit?.input.decision);
     const box=make(round+' '+label(round,seat));
-  const draftKey=['KCAC27',round,seat,team,order,number,a.rowIndex||a.playerId,edit?.revision||'new',preview||paper?'':kclDraftActor_('KCAC')].join(':');
+  const draftKey=['KCAC27',round,seat,team,order,number,a.rowIndex||a.playerId,edit?.revision||'new',preview||paper?'':kclDraftActor_('KCAC')].join(':')+(a.photoRevision?':'+a.photoRevision:'');
     const draftable=!preview&&!locked;
     const owner=window._judge?.judgeToken;
-    let draft=null,saving=false,storageWarning=false,photo='',grid=false;
+  const viewState={};
+  let draft=null,saving=false,storageWarning=false,photo='',loading=false,photoError='';
     if(draftable)try{draft=JSON.parse(localStorage.getItem(draftKey));}catch{}
     const state=draft?.state||structuredClone(edit?.input||{scores:{},tags:{},checks:[],notes:{},comment:''});
     const decision=state.decision||{status:'정상'};
@@ -175,8 +177,6 @@
       const guide=['','매우 미흡','미흡','기준 충족','우수','매우 우수'];
       return '<div class="kc-line"><strong>'+group+'</strong><span>'+weight*5+'점 만점</span></div>'+
         '<h2>'+title+(weight>1?' <small>×2</small>':'')+'</h2><p>'+hint+'</p>'+
-        (pre?'<div class="kc-line">'+btn('photo',photo?'항공샷 확대':'항공샷 열기')+
-          (photo?'<img src="'+photo+'" alt="심사 작품" data-action="photo">':'<small>검수된 캡처 1장</small>')+'</div>':'')+
         '<div class="kc-value" aria-live="polite"><strong>'+(ready(key)?points==='미수행'?'미수행':value.toFixed(1):'—')+'</strong><span>'+
           (ready(key)?'반영 '+(value*weight||0).toFixed(1)+'점':'점수를 선택하세요')+'</span></div>'+
         '<div class="kc-five" aria-label="기본 점수">'+[1,2,3,4,5].map(n=>pick(n,n+'<small>'+guide[n]+'</small>',n===whole)).join('')+'</div>'+
@@ -208,30 +208,35 @@
       };
       sheet.addEventListener('close',()=>render());
     }
-    function showPhoto(){
-      const [sheet,body]=simple('심사번호 '+e(number));
-      function draw(){
-        body.innerHTML='<p>검수된 캡처 1장 · 이 기기에서만 표시됩니다.</p>'+
-          (photo?'<div class="kc-image '+(grid?'guide':'')+'"><img alt="항공샷" src="'+photo+'"></div>'+btn('grid',grid?'기준선 끄기':'중앙 기준선'):'')+
-          '<label>항공샷 선택<input type="file" accept="image/png,image/jpeg"></label>'+
-          '<p>로제타 윗부분을 12시로 맞춥니다. 기준선은 음료 표면의 정중앙에 맞춰주세요. 좌우 끝점 높이 차는 지름의 5% 이내, 양쪽 잎 모두 선 위 면적 50% 이상이어야 합니다.</p>';
-        body.querySelector('input').onchange=ev=>{
-          const file=ev.target.files[0];
-          if(file&&['image/jpeg','image/png'].includes(file.type)){
-            if(photo)URL.revokeObjectURL(photo);
-            photo=URL.createObjectURL(file);draw();
-          }
-        };
-        const guide=body.querySelector('[data-action=grid]');
-        if(guide)guide.onclick=()=>{grid=!grid;draw();};
-      }
-      draw();sheet.addEventListener('close',()=>render());
-    }
+  function paintPhoto(){
+    const slot=box.querySelector('[data-artwork]');
+    if(!slot)return;
+    const compact=!steps[index].weight;
+    slot.innerHTML=btn('photo',photo?'<img alt="심사 작품"><span>확대 · 중심선</span>':loading?'사진을 불러오는 중…':'사진 다시 불러오기',
+      'kc-thumbnail'+(compact?' compact':''))+(photoError?'<p class="kc-alert">'+e(photoError)+'</p>':'');
+    if(photo)slot.querySelector('img').src=photo;
+    slot.querySelector('button').disabled=loading;
+  }
+  async function loadPhoto(){
+    if(loading||owner!==_judge.judgeToken)return;
+    loading=true;photoError='';paintPhoto();
+    try{
+      const res=await art.get(round,a.rowIndex||a.playerId,number,a.photoRevision);
+      const image=new Image();
+      image.src=res.image;await image.decode();
+      if(box.open&&owner===_judge.judgeToken)photo=res.image;
+    }catch(ex){photoError=ex.message||'사진을 표시할 수 없습니다.';}
+    finally{loading=false;if(box.open)paintPhoto();}
+  }
+  function showPhoto(){
+    if(photo)art.viewer(number,photo,viewState);
+    else loadPhoto();
+  }
     function adjudicate(){
       const checkFlag=(key,title)=>'<label class="kc-check"><input type="checkbox" data-decision="'+key+'" '+(decision[key]?'checked':'')+'>'+title+'</label>';
       const status=decision.status;
       return '<h2>헤드 판정</h2>'+
-        (pre?'<p>0쌍은 9점 감점입니다. 로제타 구조가 전혀 없을 때만 미수행 실격입니다.</p>'+btn('photo','항공샷 확인'):'')+
+      (pre?'<p>0쌍은 9점 감점입니다. 로제타 구조가 전혀 없을 때만 미수행 실격입니다.</p>':'')+
         select('status','판정',['정상','재확인','실격',...(pre?['무효','보완 요청']:[])])+
         (status==='실격'?select('reason','실격 사유',['',...R.violations[round]]):'')+
         (status==='정상'?'<p>테크니컬 타임을 제외한 공식 기록 · 0.1초 미만 버림</p><div class="kc-pair">'+
@@ -270,16 +275,18 @@
       const step=steps[index],reviewing=step.key==='review';
     const main=step.weight?score(step):reviewing?summary():step.key==='notes'?notes():step.key==='checks'?
       '<h2>제출 요건</h2><p>화이트커피 2잔 → 창작 라떼아트 1잔<br>제출 순서대로 확인하세요. 위반 사항은 판정에서 기록합니다.</p><div class="kc-checks">'+checks(R.needs)+'</div>':adjudicate();
-      const where=(pre?'심사번호 '+e(number):order+'번 '+e(a.name))+' · '+team+'팀';
+    const where=e(art.cup(number))+' · '+team+'팀';
       const detail=round+' · '+label(round,seat)+(preview?' · 미리보기':locked?' · 읽기 전용':'');
       box.innerHTML='<header>'+btn('close','닫기')+'<div><strong>'+where+'</strong><small>'+detail+'</small></div>'+
         '<b>'+total().toFixed(1)+'<small> / '+max+'점</small></b></header>'+
         '<nav aria-label="평가 진행">'+steps.map((s,i)=>'<button data-step="'+i+'" aria-label="'+e(s.title)+(ready(s.key)?' 입력 완료':'')+'" aria-current="'+(index===i?'step':'false')+'" class="'+(ready(s.key)?'filled':'')+'">'+
       (s.weight?i-offset+1:s.title)+'</button>').join('')+'</nav>'+
-        '<section class="kc-scroll" data-slide="'+direction+'">'+(reason?'<p>반려 사유 · '+e(reason)+'</p>':'')+main+'</section>'+
+      '<section class="kc-scroll" data-slide="'+direction+'">'+(reason?'<p>반려 사유 · '+e(reason)+'</p>':'')+
+      (a.photoRevision?'<div data-artwork></div>':pre&&step.weight?'<small>사진 미등록</small>':'')+main+'</section>'+
         '<footer>'+alertBox+'<small data-hint></small><div>'+btn('prev','이전')+'<span>'+(index+1)+' / '+steps.length+'</span>'+
         btn('next',reviewing?(preview||locked?'닫기':onlyDecision?'판정 확정':edit?'수정 저장':paper?'수기 저장':'제출'):'다음','primary')+'</div></footer>';
       box.querySelector('[data-action=prev]').disabled=index===0;
+    paintPhoto();
       if(locked||onlyDecision&&step.key!=='decision'){
         box.querySelectorAll('section input,section textarea,section select,section button:not([data-step]):not([data-action=photo])').forEach(el=>el.disabled=true);
       }
@@ -317,7 +324,8 @@
       try{
         validate();
         if(owner!==_judge.judgeToken)throw new Error('로그인이 변경되었습니다. 화면을 다시 열어주세요.');
-        const text=(pre?'심사번호 '+number:order+'번 '+(a.name||''))+' · '+label(round,seat);
+    if(a.photoRevision&&!photo)throw new Error('등록된 사진을 확인한 뒤 제출해주세요.');
+    const text=art.cup(number)+' · '+label(round,seat);
         if(!confirm(text+'\n개인 점수 '+total().toFixed(1)+' / '+max+'점\n'+(penalty()?penalty()+'\n':'')+(paper?'같은 심사위원의 기존 기록이 있으면 교체합니다.\n':'')+'저장할까요?'))return;
         saving=true;box.querySelector('footer .primary').textContent='저장 중…';box.inert=true;
         let result;
@@ -328,7 +336,7 @@
             await rpc('resubmitFinalEvaluations',{competitionCode:'KCAC',round,entries:[{rowIndex:edit.rowIndex,revision:edit.revision,updates}]},actor);
         }else{
           result=await rpc('submitScores',{competitionCode:'KCAC',round,mode:'judge',judgeToken:owner,clientSubmissionId:id,
-            participantId:a.rowIndex,kcac27:{...state,team,seat,order},rows:[{data:[number]}]});
+        participantId:a.rowIndex,photoRevision:a.photoRevision||'',kcac27:{...state,team,seat,order},rows:[{data:[number]}]});
         }
         try{localStorage.removeItem(draftKey);}catch{}
         box.close();
@@ -375,8 +383,8 @@
       if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.6)move(index+(dx<0?1:-1));
     };
     box.oncancel=ev=>{if(saving)ev.preventDefault();};
-    box.addEventListener('close',()=>{if(photo)URL.revokeObjectURL(photo);});
     render();
+  if(a.photoRevision)loadPhoto();
   }
-  window.KCLArt=Object.freeze({open,preview,review,manage});
+window.KCLArt=Object.freeze({open,preview,review,manage,photos:art.manage});
 })();
