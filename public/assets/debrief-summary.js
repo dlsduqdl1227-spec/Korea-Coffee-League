@@ -11,6 +11,10 @@
   function role(row){return text(row['역할']||row.role||row.Role||row.JudgeRole);}
   function scope(code,row,header){
     if(code==='KCAC'){
+      if(row.kcac27){
+        if(row.round==='예선')return row.kcac27.seat==='head'?'헤드 · 로제타':'패턴 · 로제타';
+        return row.kcac27.seat==='head'?'헤드 · 창작 패턴·종합 프레젠테이션·테크니컬':'센서리 · 화이트커피';
+      }
       var cup=text(row['패턴종류']||row['Pattern Type'])+' '+text(row['잔용도']||row['컵용도']||row['평가용도']);
       if(/fast|패스트/i.test(cup))return 'FAST Rosetta';
       if(/slow|슬로우/i.test(cup))return 'SLOW Rosetta';
@@ -65,6 +69,27 @@
     });
     selected.forEach(function(row){
       var seenTags=new Set(),rowScores=new Map();
+      if(code==='KCAC'&&row.kcac27&&root.KCAC27Rules){
+        // Use only the public, role-specific fields. In particular, never
+        // classify a 2027 sensory comment by legacy milk/cup column names.
+        const rules=root.KCAC27Rules,record=row.kcac27,data=group(scope(code,row,''));
+        for(const [id,label] of rules.fields[rules.sheet(round,record.seat)]){
+          const values=record.tags?.[id];
+          if(!Array.isArray(values))continue;
+          if(!data.tags.has(label))data.tags.set(label,new Map());
+          const stats=data.tags.get(label);
+          for(const v of values){
+            const tag=text(v),k=key(tag),token=label+'::'+k;
+            if(!tag||seenTags.has(token))continue;
+            seenTags.add(token);
+            if(!stats.has(k))stats.set(k,{label:tag,count:0});
+            stats.get(k).count++;
+          }
+        }
+        const note=excerpt(tools.comment('종합코멘트',record.comment,row));
+        if(note)data.comments.set(key(note),note);
+        return;
+      }
       Object.keys(row).forEach(function(header){
         if(privateHeader.test(header)||!tools.allows(header,row,code))return;
         var raw=row[header];if(raw==null||!text(raw))return;
