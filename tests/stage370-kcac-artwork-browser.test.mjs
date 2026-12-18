@@ -57,8 +57,9 @@ test('KCAC photos: select by player, inspect as assigned judge, move crosshair, 
   assert.deepEqual(type,[18,30,12,16]);
   assert.doesNotMatch(await mobile.locator('body').innerText(),/실명확인용|소속확인용/);
   await mobile.screenshot({path:'tmp/stage370/score.png'});
-  for(const width of [320,390,768,1440]){
-    await mobile.setViewportSize({width,height:844});
+  for(const [width,height] of [[320,568],[320,844],[360,640],[390,844],[768,844],[1440,844]]){
+    await mobile.setViewportSize({width,height});
+    await mobile.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
     assert.ok(await form.locator('section').evaluate(s=>s.scrollWidth<=s.clientWidth+1&&s.scrollHeight<=s.clientHeight+1),'photo at '+width);
   }
   await mobile.setViewportSize({width:390,height:844});

@@ -203,3 +203,27 @@
     .attr-card:has(>.score-display)>h3 { margin-block:1px !important; }
   }
 }
+/* Layout only: follow the event styles in the ordinary screen cascade. */
+@media screen {
+  @media(max-width:420px) {
+    .registry-workspace .workspace-tabs .tab-btn {
+      flex-direction:column;
+      gap:2px;
+      padding:5px 3px;
+      word-break:keep-all;
+      font-size:var(--type-label);
+    }
+    .registry-workspace .workspace-tabs .workspace-tab-count { font-size:var(--type-caption); line-height:1.15; }
+  }
+  @media(max-height:670px) and (orientation:portrait) {
+    dialog.kc27 .kc-scroll:has(.kc-five) { padding-block:6px; }
+    dialog.kc27 .kc-scroll:has(.kc-five) .kc-thumbnail { height:62px; margin-bottom:5px; }
+    dialog.kc27 .kc-scroll > :is([data-point="미수행"],[data-point="미수행"] + [data-action=tags]) {
+      display:inline-block;
+      width:calc(50% - 3px);
+      vertical-align:top;
+      padding-inline:4px;
+    }
+    dialog.kc27 .kc-scroll > [data-point="미수행"] + [data-action=tags] { margin-left:6px; }
+  }
+}
