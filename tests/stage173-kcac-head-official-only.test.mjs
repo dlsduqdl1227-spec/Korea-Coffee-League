@@ -22,7 +22,7 @@ assert.doesNotMatch(canCalibration, /'KCAC'/, 'KCAC must not be in the calibrati
 
 const goCalibration = functionSource(assessment, 'goCalibration');
 assert.match(goCalibration, /code === 'KCAC'[\s\S]*setEvaluationPurpose_\('competition'\)/);
-assert.match(goCalibration, /헤드 심사위원 4명이 공식 대회평가/);
+assert.match(goCalibration, /배정된 심사팀의 공식 평가만/);
 
 const assertCanEvaluate = functionSource(assessment, 'assertCanEvaluate');
 assert.match(assertCanEvaluate, /code === 'KCAC'[\s\S]*isHeadRoleForCode_/);
@@ -41,7 +41,8 @@ assert.doesNotMatch(submitKcac, /evaluationModeValue_\(|evaluationPurposeExtraFi
 
 const submitScores = functionSource(rpc, 'submitScores');
 assert.match(submitScores, /initial\.code === 'KCAC'[\s\S]*requestedEvaluationCategory !== 'competition'/);
-assert.match(submitScores, /KCAC는 별도 켈리브레이션 없이 헤드 심사위원의 공식 대회평가만 저장합니다/);
+assert.match(submitScores, /KCAC는 별도 켈리브레이션 없이 공식 대회평가만 저장합니다/);
+assert.match(submitScores, /!panel27 && !hasManageAccess/);
 assert.match(submitScores, /initial\.code === 'KCAC'[\s\S]*!\/헤드\|head\/i\.test\(actorRole\)/);
 
 const aggregateRanking = functionSource(rpc, 'aggregateRankingGroup_');

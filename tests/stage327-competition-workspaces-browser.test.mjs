@@ -81,15 +81,14 @@ try{
  await page.locator('#pSelect.active').waitFor();
  assert.equal(await page.locator('#comp-list .comp-card').count(),0);
  assert.equal(await page.locator('#btn-eval').isDisabled(),true);
- // Even a legacy assignment to a previously open event must not select its old form.
+ // The active KCAC event is isolated from archived IKRC assignments.
  await page.evaluate(()=>{_judge.access='KCAC,IKRC';renderCompList();});
- assert.match(await page.locator('#comp-list').innerText(),/규정 개편 중/);
- assert.deepEqual(await page.locator('#comp-list [role=button],#btn-eval:visible,#btn-review:visible').allTextContents(),[]);
- assert.equal(await page.evaluate(()=>_selComp),null);
+ assert.equal(await page.locator('#comp-list .comp-card[data-kcl-code=KCAC]').count(),1);
+ assert.equal(await page.locator('#comp-list .comp-card[data-kcl-code=IKRC]').count(),0);
  // Stored QR codes have no workspace parameter. The other active assignment
  // must never be automatically selected in their place.
  const qr=await qa.page(360,740);
- for(const code of ['KCAC','IKRC']){
+ for(const code of ['IKRC']){
   await qr.goto(await page.evaluate(code=>judgeEntryUrl_({code}),code));
   await qr.evaluate(configs=>{
     _judge={role:'심사위원',accountType:'JUDGE',access:'KCAC,IKRC,KCR'};
@@ -121,8 +120,9 @@ try{
  await player.locator('#debrief-entry-context').click();await player.waitForURL(qa.origin+'/debriefing/');
  await player.locator('#debrief-comp-field').waitFor();
  assert.equal(await player.locator('#sel-comp option[value=MOB]').count(),1);
- assert.equal(await player.locator('#sel-comp option[value=KCAC],#sel-comp option[value=IKRC]').count(),0);
- for(const code of ['IKRC','KCAC']){
+ assert.equal(await player.locator('#sel-comp option[value=KCAC]').count(),1);
+ assert.equal(await player.locator('#sel-comp option[value=IKRC]').count(),0);
+ for(const code of ['IKRC']){
    await open(player,'/debriefing/?comp='+code);
    await player.locator('#debrief-public-status:not([hidden])').waitFor();
    assert.equal(await player.locator('#public-identity-fields').isVisible(),false);

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createBrowserFixture,inspectPage,selectOperationsCompetition} from './helpers/browser-fixture.mjs';
 import {createRpcFixture} from './helpers/rpc-fixture.mjs';
-const api=await createRpcFixture(),qa=await createBrowserFixture({includePaused:true,apiHandler:api.handle});
+const api=await createRpcFixture(),qa=await createBrowserFixture({includePaused:true,archivedKcac:true,apiHandler:api.handle});
 const roles=['패턴디자인 헤드 심사위원','패턴디자인 헤드 심사위원','일반우유 센서리 헤드 심사위원','오트 센서리 헤드 심사위원'];
 const types=['final-pattern','final-pattern','sensory-regular','sensory-oat'];
 async function login(page,name,phone) {
@@ -111,7 +111,7 @@ try{
  assert.equal((await api.rpc('getRanking','KCAC',api.actor,'결선')).ranking[0].score,160);
  const page=await qa.page(390,900);await page.goto(qa.origin+'/registry/');
  const options=await page.evaluate(()=>{const comp=document.getElementById('comp');comp.innerHTML='<option value="KCAC">KCAC</option>';document.getElementById('opType').value='JUDGE';syncOperatorRoleOptions();return [...document.getElementById('opRole').options].map(o=>o.value)});
- for(const role of new Set(roles))assert.ok(options.includes(role));
+ assert.deepEqual(options.filter(Boolean),['패턴 심사위원','헤드 심사위원']);
  await page.close();
  console.log('Stage261 browser: admin and team lead open all three real menus; drafts survive switching; four heads log in, open assigned forms and submit for 160 points.');
 }finally{await qa.close();api.close();}

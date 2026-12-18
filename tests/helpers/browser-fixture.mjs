@@ -47,7 +47,12 @@ export async function createBrowserFixture(options = {}) {
         try {
           let body=''; for await (const chunk of req) body+=chunk;
           const response=await options.apiHandler(JSON.parse(body || '{}'),{headers:req.headers,url:new URL(req.url,'http://'+req.headers.host).href});
-          res.writeHead(response.status,{'Content-Type':'application/json',...(response.headers.get('Set-Cookie')?{'Set-Cookie':response.headers.get('Set-Cookie')}:{})});res.end(await response.text());
+          res.writeHead(response.status,{'Content-Type':'application/json',...(response.headers.get('Set-Cookie')?{'Set-Cookie':response.headers.get('Set-Cookie')}:{})});
+          // Only archived 2026 form tests use a pre-2027 config response.
+          if(options.archivedKcac){
+            const data=await response.json();
+            res.end(JSON.stringify(data,(k,v)=>k==='kcacYear'?undefined:v));
+          }else res.end(await response.text());
         } catch (err) { res.writeHead(500,{'Content-Type':'application/json'});res.end(JSON.stringify({success:false,message:String(err)})); }
         return;
       }

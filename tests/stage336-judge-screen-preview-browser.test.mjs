@@ -50,9 +50,10 @@ test('system administrator can compare isolated sensory, technical and head prev
     assert.equal(await child.locator('#cupping-attr-tabs').isVisible(),true);
     await page.locator('#admin-overview-competition').selectOption('KCAC');
     await page.locator('#judge-preview-round').selectOption('결선');
-    await page.locator('#judge-preview-role').selectOption('sensory-oat');
-    await child.getByText('오트 센서리 헤드 · 미리보기 · 저장 안 됨',{exact:true}).waitFor();
-    assert.match(await child.locator('#kcac-sub').textContent(),/오트우유 센서리 평가표/);
+    await page.locator('#judge-preview-role').selectOption('sensory');
+    await child.locator('.kc27[open]').waitFor();
+    assert.match(await child.locator('.kc27').innerText(),/두 잔 모두 100 mL/);
+    assert.deepEqual(await page.locator('#judge-preview-role option').evaluateAll(opts=>opts.map(o=>o.value)),['head','sensory']);
     assert.deepEqual(frameWrites,[]);
     assert.deepEqual(page.qaErrors,[]);
     assert.equal(JSON.stringify(api.db.prepare('SELECT * FROM scores ORDER BY id').all()),before);

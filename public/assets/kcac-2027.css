@@ -1,0 +1,75 @@
+/* Isolated from the archived multi-cup form and its mobile score-flow controls. */
+body:has(dialog.kc27[open]){overflow:hidden}
+dialog.kc27{--ink:#1d1d1f;--line:#dadce1;--muted:#595d65;position:fixed;inset:0;margin:auto;padding:0;
+ width:min(100vw,580px);height:min(100dvh,830px);max-width:100vw;max-height:100dvh;background:#fff;color:var(--ink);color-scheme:light;
+ border:none;border-radius:24px;overflow:hidden;text-align:left;box-shadow:0 16px 80px #0002;font:inherit;letter-spacing:-.02em}
+dialog.kc27[open]{display:flex;flex-direction:column}
+.kc27::backdrop{background:#16171b77;backdrop-filter:blur(8px)}
+dialog.kc27 *{box-sizing:border-box;min-width:0}
+.kc27 header,.kc27 footer>div,.kc27 .kc-line,.kc27 .kc-person,.kc27 .kc-review button{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.kc27 header{padding:max(env(safe-area-inset-top),12px) 18px 12px;flex:none;text-align:center;border-bottom:1px solid var(--line)}
+.kc27 header strong,.kc27 header b{font-size:18px;overflow-wrap:anywhere;line-height:1.3}
+.kc27 header>span,.kc27 header b{min-width:54px;font-variant-numeric:tabular-nums}
+.kc27 header button,.kc27 .kc-line button{width:auto;padding:0 14px}
+.kc27 nav,.kc27 .kc-five{display:flex;gap:5px;align-items:stretch}
+.kc27 nav{padding:10px 12px;background:#f5f5f7;flex:none}
+dialog.kc27 button{touch-action:manipulation;cursor:pointer;border:1px solid var(--line);background:white;color:var(--ink);font:inherit;font-weight:650;font-size:16px;line-height:1.25;min-height:44px;border-radius:13px;text-align:center;letter-spacing:-.025em;padding:6px 12px}
+dialog.kc27 button:disabled{cursor:default;background:#f5f5f7;color:#53565a}
+.kc27 .kc-scroll>button{width:100%;margin:5px 0}
+dialog.kc27 nav button{flex:1;font-size:14px;padding:0;min-height:40px;border-radius:10px}
+dialog.kc27 nav button:first-child:not(:only-child),dialog.kc27 nav button:nth-last-child(-n+2){flex:1.5}
+dialog.kc27 nav button.filled{border-bottom:4px solid var(--ink)}
+dialog.kc27 button:is([aria-current=step],[aria-pressed=true],.primary){background:#202125;color:#fff;border-color:#202125}
+dialog.kc27 button[aria-pressed=true] small{color:#fff}
+.kc27 .kc-scroll{flex:auto;overflow:auto;overscroll-behavior:contain;min-height:0;padding:18px 22px 24px;scroll-padding:12px}
+.kc27 .kc-scroll h2{font-size:clamp(20px,5.8vw,26px);font-weight:750;line-height:1.26;letter-spacing:-.04em;margin:14px 0 6px;color:var(--ink)}
+.kc27 .kc-scroll h2:first-child{margin-top:0}
+dialog.kc27 :is(p,small){font-size:14px;line-height:1.48;color:var(--muted);overflow-wrap:anywhere}
+dialog.kc27 p{margin:6px 0 12px}
+dialog.kc27 small{display:block;font-size:13px}
+.kc27 h2 small{display:inline}
+.kc27 .kc-line{font-size:15px}
+.kc27 .kc-line img{width:84px;height:62px;object-fit:contain}
+.kc27 .kc-value{margin:16px 0 12px;display:flex;align-items:baseline;justify-content:center;gap:14px}
+.kc27 .kc-value strong{font-size:42px;font-weight:750;line-height:1.1;font-variant-numeric:tabular-nums}
+.kc27 .kc-five{margin:8px 0}
+dialog.kc27 .kc-five button{font-size:21px;flex:1;padding:7px 0}
+dialog.kc27 .kc-steps button{font-size:17px}
+dialog.kc27 .kc-five small{font-size:clamp(10px,2.8vw,13px);margin-top:3px;white-space:nowrap}
+.kc27 .kc-steps{margin-bottom:15px}
+.kc27 .kc-person span{text-align:left}
+.kc27 .kc-person b{font-size:14px}
+.kc27 .kc-person{min-height:62px;padding:12px 14px}
+.kc27 .kc-image{position:relative}
+.kc27 .kc-image img{display:block;width:100%;max-height:54dvh;object-fit:contain}
+.kc27 .kc-image.guide::after,.kc27 .kc-image.guide::before{content:'';position:absolute;inset:50% 0 auto;border-top:1px solid #ff4040}
+.kc27 .kc-image.guide::before{inset:0 auto 0 50%;border-left:1px solid #ff4040}
+dialog.kc27 label{display:block;font-size:14px;font-weight:600;margin:8px 0 0}
+dialog.kc27 .kc-scroll label>input{margin-bottom:0}
+@media(max-width:500px){
+  dialog.kc27 nav:has(button:nth-child(12)){display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding:6px 12px;gap:4px}
+}
+dialog.kc27 :is(input:not([type=checkbox]),select,textarea){display:block;padding:10px 12px;min-height:44px;font:inherit;font-size:16px;background:#fff;color:var(--ink);width:100%;margin-top:5px;border-radius:12px;border:1px solid #aaaeb5}
+dialog.kc27 .kc-check{display:flex;align-items:center;gap:8px;min-height:44px;margin-top:0}
+.kc27 .kc-check input{height:22px;width:22px;flex:none;accent-color:var(--ink)}
+.kc27 .kc-checks{margin-top:12px}
+.kc27 .kc-row,.kc27 .kc-pair,.kc27 .kc-review,.kc27 .kc-tags{display:grid;gap:6px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.kc27 .kc-row{grid-template-columns:40px 1fr 1fr;align-items:center}
+dialog.kc27 .kc-review button{font-size:14px}
+.kc27 .kc-review button:last-child:nth-child(odd){grid-column:1/-1}
+.kc27 footer{padding:8px 16px max(10px,env(safe-area-inset-bottom));border-top:1px solid var(--line);text-align:center;flex:none}
+.kc27 footer>div>button{flex:1}
+.kc27 footer span{font-size:14px;min-width:62px}
+dialog.kc27 .kc-alert{color:#a62712;font-weight:650}
+dialog.kc27 .kc-alert:empty{display:none}
+@media(max-width:600px){dialog.kc27{border-radius:0;height:100dvh}}
+@media(max-width:380px),(max-height:720px){
+ .kc27 .kc-scroll{padding:10px 12px}.kc27 nav{padding:6px;gap:3px}.kc27 .kc-value{margin:6px 0}
+ .kc27 .kc-review{gap:4px}dialog.kc27 .kc-review button{padding:5px;font-size:13px}
+ dialog.kc27 nav button{font-size:12px}.kc27 header{padding:8px 10px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .kc27 [data-slide="1"]{animation:kc27in .19s ease-out}
+ .kc27 [data-slide="-1"]{animation:kc27in .19s ease-out;--travel:-32px}
+ @keyframes kc27in{from{transform:translateX(var(--travel,32px));opacity:.35}}
+}

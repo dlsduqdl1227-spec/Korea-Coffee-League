@@ -55,7 +55,7 @@ test('Dec 15 schedule: direct MOC, day-specific KBC, no reserve week, no KCR or 
     for(const code of ['KCR','KCAC'])assert.equal((await read(api,code)).meeting,null);
   }finally{api.close();}
 });
-async function setPlan(api,code,{limit=2,target=['MOC','KBC'].includes(code)?'본선':'결선'}={},actor){
+async function setPlan(api,code,{limit=code==='KCAC'?8:2,target=['MOC','KBC'].includes(code)?'본선':'결선'}={},actor){
   const cfg=await read(api,code,actor);
   assert.equal(cfg.success,true,cfg.message);
   cfg.plan.dates.예선={start:'2027-04-02',end:'2027-04-03'};
@@ -100,7 +100,7 @@ test('admin can set explicit preliminary/final dates for all events; non-manager
 test('all seven events take the official previous-round rank, keep prior scores and add reverse order only to the next stage',async()=>{
   const api=await createRpcFixture();
   try{
-    for(const code of competitionCodes)await planningPlayers(api,code);
+    for(const code of competitionCodes)await planningPlayers(api,code,code==='KCAC'?8:2);
     const scores=table(api,'scores'),before=table(api,'participants'),settings=table(api,'competitions');
     for(const code of competitionCodes){
       const targetRound=['MOC','KBC'].includes(code)?'본선':'결선',input={competitionCode:code,targetRound};
@@ -115,11 +115,11 @@ test('all seven events take the official previous-round rank, keep prior scores 
       assert.equal((await call(api,'applyCompetitionAdvancement',apply)).success,false,'unranked participant requires confirmation');
       const result=await call(api,'applyCompetitionAdvancement',{...apply,confirmUnranked:true});
       assert.equal(result.success,true,code+': '+result.message);
-      assert.equal(result.assigned,2);
+      assert.equal(result.assigned,code==='KCAC'?8:2);
       assert.equal((await call(api,'getCompetitionAdvancement',input)).ready,false,'existing assignments are protected');
       const column=targetRound==='본선'?'main_cup_no':'final_cup_no';
       const assigned=table(api,'participants').filter(p=>p.competition_code===code&&p[column]);
-      assert.deepEqual(assigned.map(p=>p[column]).sort(),code==='KCR'?['201','202']:['1','2']);
+      assert.deepEqual(assigned.map(p=>p[column]).sort(),code==='KCR'?['201','202']:code==='KCAC'?['1','2','3','4','5','6','7','8']:['1','2']);
       if(code==='KBC')assert.deepEqual(assigned.sort((a,b)=>a.main_cup_no-b.main_cup_no).map(p=>JSON.parse(p.extra_json).roundSchedules.본선),
         [{order:1,day:'1',date:'2027-04-05'},{order:2,day:'2',date:'2027-04-06'}]);
       assert.ok(assigned.every(row=>JSON.parse(row.extra_json).roundSchedules[targetRound].order>0));

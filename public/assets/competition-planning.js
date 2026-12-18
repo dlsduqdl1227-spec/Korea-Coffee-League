@@ -65,10 +65,10 @@
         if(competitionCode==='KBC'&&round==='본선')dates.append(make('p','본선은 날짜별로 배정된 선수를 표시합니다.','planning-note'));
         readDates.set(round,{start,end});
         if(!index)return;
-        const finalKbc=competitionCode==='KBC'&&round==='결선';
-        const limit=integer(1,finalKbc?6:400);
+      const fixed=round==='결선'&&({KCAC:8,KBC:6})[competitionCode];
+      const limit=integer(1,fixed||400);
         const rule=model.plan.advancement[round];
-        limit.value=finalKbc?6:rule.limit||'';limit.placeholder='직접 선택';limit.readOnly=finalKbc;
+      limit.value=fixed||rule.limit||'';limit.placeholder='직접 선택';limit.readOnly=!!fixed;
         limits.append(label(round+' 진출 '+(unit==='팀'?'팀 수':'인원'),limit));
         readRules.set(round,limit);
       });

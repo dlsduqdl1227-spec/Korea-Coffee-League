@@ -9,7 +9,7 @@
     MOB:{view:'evalMob',rounds:['예선','결선'],roles:['sensory','technical','sensory-head','technical-head']},
     KCR:{view:'evalCupping',rounds:['예선','결선'],roles:['sensory','head']},
     IKRC:{view:'evalIkrc',rounds:['예선','결선'],roles:['sensory','head']},
-    KCAC:{view:'evalKcac',rounds:['예선','결선'],roles:['head','pattern','sensory-regular','sensory-oat']},
+    KCAC:{view:'evalKcac',rounds:['예선','결선'],roles:['head','pattern','sensory']},
     MOC:{view:'evalMoc',rounds:['예선','본선','결선'],roles:['staff']},
     KTCC:{view:'evalKtcc',rounds:['예선','결선'],roles:['staff']}
   };
@@ -19,7 +19,7 @@
   function start(selection){
     const {code,round,role}=selection,menu=Object.hasOwn(menus,code)?menus[code]:null;
     if(!menu||!menu.rounds.includes(round)||!menu.roles.includes(role))return;
-    if(code==='KCAC'&&((round==='예선')!==(role==='head')))return;
+    if(code==='KCAC'&&role!=='head'&&role!==(round==='예선'?'pattern':'sensory'))return;
     const form=document.getElementById(menu.view);
     const label=titles[role],head=label.includes('헤드');
     // This actor is entirely synthetic: no admin token or participant record
@@ -47,19 +47,9 @@
         startMob();break;
       case 'KCR':initCuppingEval([1,2,3],round+' 평가','Blending',round==='결선',false,station);break;
       case 'IKRC':window._ikrcPreviewOnly=true;initIkrcSamples(['A-1','A-2','A-3'],station);break;
-      case 'KCAC':
-        startKcac(round==='결선'?role:undefined);
-        if(round==='예선'){
-          document.getElementById('kcac-num').value='1';
-          onKcacParticipantSelected_();setKcacQualFirstPattern_('dynamic');
-        }
-        break;
+      case 'KCAC': KCLArt.preview(round,role);break;
       case 'MOC':initMocTargets([1,2]);break;
       case 'KTCC':initKtccTargets([{num:1,teamName:'샘플 팀'}]);break;
-    }
-    if(code==='KCAC'&&round==='결선'){
-      document.getElementById('kcac-num').value='1';
-      onKcacParticipantSelected_();
     }
   }
   function listen(){

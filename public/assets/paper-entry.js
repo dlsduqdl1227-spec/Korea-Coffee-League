@@ -50,7 +50,15 @@ function paperWorkspaceParticipant_(){
  document.getElementById('paper-judge-step').disabled=!selected;
  document.getElementById('paper-start').disabled=!selected;
  document.getElementById('paper-confirm').checked=false;
- document.querySelectorAll('#paper-roster input').forEach(function(input){input.checked=false;});
+  document.querySelectorAll('#paper-roster input').forEach(function(input){
+    input.checked=false;
+    const label=input.closest('label'),role=label.querySelector('small');
+    const seats=selected?.kcacSeats,seat=seats&&Object.keys(seats).find(k=>seats[k]===Number(input.value));
+    if(!role.dataset.original)role.dataset.original=role.textContent;
+    role.textContent=seat?KCAC27Rules.roles[seat]+' 심사위원':role.dataset.original;
+    label.hidden=input.disabled=!!seats&&!seat;
+    label.style.display=label.hidden?'none':'';
+  });
 }
 async function paperWorkspaceLoadParticipants_(){
  paperWorkspaceDay_();

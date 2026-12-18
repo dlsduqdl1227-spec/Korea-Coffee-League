@@ -79,7 +79,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{cursor:pointer;filter:inve
 <script defer src="/assets/registry-rounds.js?v=361"></script>
 <script src="/assets/kcl-phone.js?v=328"></script>
 <script defer src="/assets/registry-bulk.js?v=352"></script>
-<script src="/assets/competition-catalog.js?v=368"></script>
+<script src="/assets/competition-catalog.js?v=369"></script>
 <script src="/assets/admin-flow.js?v=357"></script>
 <script defer src="/assets/registry-workspace.js?v=368"></script>
 <link rel="stylesheet" href="/assets/kcl-shell.css?v=331">
@@ -404,7 +404,7 @@ var PARTICIPANT_SAMPLE_MAP={
   MOB:['MOB','0806-01','MOB 선수1','로스터리A','','0806-01','','2026-08-06','1','1','09:45~09:50','09:50~09:55','09:55~10:05','10:05~10:10','연락처는 나중에 입력 가능'],
   KCR:['KCR','KCR-P001','KCR-F001','KCR 선수1','로스터리A','01044445555','블라인드 출품번호'],
   IKRC:['IKRC','1','A-1','F-1','IKRC 선수1','카페A','01055556666','2026-08-12','','1','A','09:10~09:25','09:25~09:30','09:30~09:55','09:55~10:00','샘플번호 중심'],
-  KCAC:['KCAC','KCAC-P001','KCAC-F001','KCAC 선수1','카페A','01066667777','온라인 예선 블라인드 번호'],
+ KCAC:['KCAC','KCAC-P001','1','KCAC 선수1','카페A','01066667777','예선 심사번호 · 결선 경기 순번 1~8'],
   KTCC:['KTCC','1','팀커핑A','홍길동','', '01077778888','김커피','', '01077779999','1','F1','2026-08-08','','1','','','09:50~09:55','09:55~10:05','10:05~10:10','팀 단위 등록']
 };
 var PARTICIPANT_FIELD_HELP={
@@ -696,11 +696,11 @@ function syncOperatorRoleOptions(){
   var role=document.getElementById('opRole');if(!role)return;
   var isAdmin=type==='ADMIN',kcac=document.getElementById('comp').value==='KCAC';
   var roles=isAdmin?['관리자']:(type==='TEAMLEAD'?['팀장']:(type==='STAFF'?['운영진']:['센서리 심사위원','테크니컬 심사위원','센서리 헤드 심사위원','테크니컬 헤드 심사위원']));
-  if(kcac&&type==='JUDGE')roles=['패턴디자인 헤드 심사위원','일반우유 센서리 헤드 심사위원','오트 센서리 헤드 심사위원','헤드 심사위원'];
+  if(kcac&&type==='JUDGE')roles=['패턴 심사위원','헤드 심사위원'];
   role.innerHTML=roles.map(function(r){return '<option value="'+esc(r)+'">'+esc(r)+'</option>';}).join('');
   Array.prototype.forEach.call(document.querySelectorAll('.operator-role-field,.operator-team-field,.operator-date-field'),function(el){el.classList.toggle('field-hidden',isAdmin);});
   var help=document.getElementById('operatorTeamHelp');
-  if(help)help.textContent=isAdmin?'관리자는 모든 대회의 대회팀장·헤드·운영 기능을 사용할 수 있으며 날짜·평가팀 지정이 필요하지 않습니다.':kcac?'결선은 패턴디자인 2명·일반우유 센서리 1명·오트 센서리 1명으로 역할을 지정합니다. 각 심사위원은 담당 한 잔만 평가합니다.':'평가팀·스테이션은 대회 운영 방식에 맞춰 지정합니다. 적용일을 비우면 상시 권한으로 저장됩니다.';
+  if(help)help.textContent=isAdmin?'관리자는 모든 대회의 대회팀장·헤드·운영 기능을 사용할 수 있으며 날짜·평가팀 지정이 필요하지 않습니다.':kcac?'헤드 2명과 패턴 8명을 등록한 뒤 평가·결과 → 심사팀 배정에서 예선 팀과 결선 센서리 4명을 지정하세요.':'평가팀·스테이션은 대회 운영 방식에 맞춰 지정합니다. 적용일을 비우면 상시 권한으로 저장됩니다.';
 }
 function setHidden_(id, hidden){var el=document.getElementById(id);if(el)el.classList.toggle('hidden',!!hidden);}
 function openDatePicker_(input){if(!input||input.disabled)return;try{if(typeof input.showPicker==='function')input.showPicker();}catch(e){}}

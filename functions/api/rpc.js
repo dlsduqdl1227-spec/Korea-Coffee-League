@@ -6,6 +6,7 @@ import {OPERATOR_ACCOUNT_ONLY,OPERATOR_ACCOUNT_TABLE,OPERATOR_ACCOUNT_ACTIONS,ac
 import {siteCopyScope,siteIconSettings,readSiteCopy,changeSiteIcon,changeSiteCopy} from '../../lib/site-appearance.mjs';
 import {isTrustedRequestOrigin,readBoundedJson} from '../../lib/http-security.mjs';
 import {COMPETITION_PLANNING_ACTIONS,runCompetitionPlanningAction,evaluationAt,evaluationPlanColumn,plannedFinalFormat} from '../../lib/competition-planning.mjs';
+import {panel2027,seats2027,mark2027,ranking2027,compare2027,rule2027} from '../../lib/kcac-2027.mjs';
 
 const COMPETITION_CODES = ['KBC', 'KTCC', 'MOC', 'MOB', 'KCR', 'IKRC', 'KCAC'];
 const COMPETITION_NAMES = {
@@ -738,6 +739,8 @@ function resolveRpcHandler_(action,args,env,request){
     bulkUpdateParticipantPrelimDate: () => bulkUpdateParticipantPrelimDate(env, args[0], args[1]),
     getRegistrationTemplates: () => getRegistrationTemplates(),
     getParticipantAssignments: () => getParticipantAssignments(env, args[0], args[1]),
+    getKcacPanel2027: () => manageKcac27_(env, args[0]),
+    saveKcacPanel2027: () => manageKcac27_(env, args[1], args[0]),
     checkIkrcFinalJudgeAccess: () => checkIkrcFinalJudgeAccess(env, args[0]),
     getParticipantRoundOrder: () => getParticipantRoundOrder(env, args[0], args[1]),
     saveParticipantRoundOrder: () => saveParticipantRoundOrder(env, args[0], args[1]),
@@ -845,6 +848,7 @@ function containsPaperToken_(args){
 }
 
 const REGISTRY_SECURITY_ACTIONS_=new Map([
+  ['saveKcacPanel2027','OPERATOR_REGISTRY_CHANGED'],
   ...['upsertOperatorAccount','deleteOperatorAccount','importOperators','applyOperatorDateSchedule','bulkApplyOperatorEffectiveDate','bulkUpdateOperatorAssignments','applyRegistryBatch','restoreRegistryBatch'].map(key=>[key,'OPERATOR_REGISTRY_CHANGED']),
   ...['clearOperators','clearParticipants','clearScores','deleteSelectedParticipantData','deleteSelectedScoreData'].map(key=>[key,'REGISTRY_RESET'])
 ]);
@@ -897,7 +901,10 @@ async function paperParticipantOptions_(env,request,actor){
   const cfg=await readEvaluationCompetition_(env,code);
   if(round==='본선'&&plannedFinalFormat(cfg)==='direct')return {error:{success:false,message:'MOC는 예선과 결선만 운영합니다.'}};
   let rows=(await env.DB.prepare('SELECT * FROM participants WHERE competition_code=? ORDER BY id').bind(code).all()).results||[];
-  if(code==='KCAC')rows=dedupeKcacParticipantRows_(rows,round);
+  const panel27=code==='KCAC'?parseJson(await kcacPanel27_(env),null):null;
+  const teams=panel27?kcac27Assignments_(rows,panel27,round,actor):null;
+  if(panel27&&!teams)return {error:{success:false,message:'KCAC 심사팀과 경기 순번을 확인해주세요.'}};
+  if(code==='KCAC'&&!panel27)rows=dedupeKcacParticipantRows_(rows,round);
   rows=sortRoundParticipants_(sortParticipantRowsForCompetition_(rows,code),code,round).filter(row=>paperParticipantUnit_(row,code,round)&&!(code==='KCR'&&round==='예선'&&kcrPrelimPending_(row)));
   const counts=new Map();rows.forEach(row=>{const key=paperUnitKey_(paperParticipantUnit_(row,code,round));counts.set(key,(counts.get(key)||0)+1);});
   const policy=participantRoundPolicy_(code,round),hideIdentity=policy.identityHidden&&!actorCanSeeParticipantIdentity_(actor,code),targets=[];
@@ -910,7 +917,10 @@ async function paperParticipantOptions_(env,request,actor){
     const affiliation=hideIdentity?'':safeStr(code==='KTCC'?ktccMemberSummaryFromRow_(row,parseJson(row.extra_json,{})):row.affiliation);
     const display=code==='KTCC'&&round!=='예선'?[name,affiliation?'팀원 '+affiliation:''].filter(Boolean).join(' · '):[(policy.numberLabel||'참가자번호')+' '+unit,name,affiliation,station?.label].filter(Boolean).join(' · ')+(hideIdentity?' · 블라인드':'');
     const key=await sha256Hex_(JSON.stringify([code,round,eventDate||day,paperParticipantFingerprint_(row),unit,station]));
-    targets.push({key,unit,name,affiliation,display,identityHidden:!!hideIdentity,stationId:station?.id||'',station,row});
+    const team=teams?.get(normalizeKcacParticipantUnit_(unit));
+    if(teams&&!team){excluded++;continue;}
+    targets.push({key,unit,name,affiliation,display,identityHidden:!!hideIdentity,stationId:station?.id||'',station,row,
+      ...(team?{kcacSeats:team.seats}:{})});
   }
   return {targets,cfg,day,excluded};
 }
@@ -964,6 +974,11 @@ async function createPaperEntrySessions_(env,request,actorArg){
     const choices=await paperParticipantOptions_(env,{...request,competitionCode:code},manager.actor);if(choices.error)return choices.error;
     participant=choices.targets.find(item=>item.key===request.participantKey);
     if(!participant)return {success:false,stale:true,message:'선수를 먼저 선택해주세요. 선수 등록·배정이 변경되었다면 목록을 새로 확인해주세요.'};
+    if(participant.kcacSeats){
+      const seats=participant.kcacSeats;
+      if(!ids.every(id=>Object.values(seats).includes(Number(id))))return {success:false,message:'담당 심사팀에서만 선택해주세요.'};
+      ids.sort((a,b)=>Number(Number(a)===seats.head)-Number(Number(b)===seats.head));
+    }
     if(code==='KTCC'&&round==='결선'&&format!=='points'&&!KTCC_MATCH_STAGES.includes(request.ktccStage))return {success:false,message:'KTCC 경기 단계를 선택해주세요.'};
   }
   const targets=[];
@@ -1248,6 +1263,7 @@ async function getKcrStationEvaluationState(env, actorArg) {
 }
 function rowToConfig(r) {
   return {
+    ...(r.code==='KCAC'?{kcacYear:2027}:{}),
     rowIndex: r.id,
     code: r.code,
     name: r.name,
@@ -4377,6 +4393,87 @@ async function saveParticipantRoundOrder(env,payload,actorArg) {
   if(Number(result.meta && result.meta.changes)!==changes.length)return {success:false,message:'동시에 변경된 선수 정보가 있습니다. 새로고침 후 다시 저장해주세요.'};
   return {success:true,message:`${code} ${round==='본선'?'본선 경기':'결선'} 경연순서 ${changes.length}명·팀 저장 완료`};
 }
+const KCAC_PANEL_27='KCAC_2027_PANEL';
+function applyKcac27_(payload,input,context){
+  const {info,columns}=mark2027(input,context);
+  payload.kcac27=info;
+  payload.disqualified=info.decision?.status==='실격';
+  payload.disqualificationReason=info.decision?.reason||'';
+  payload.rows=[{data:[payload.unit],extraFields:columns}];
+  payload.totalScore=payload.computedTotalScore=info.gross;
+}
+async function kcacPanel27_(env){
+  const row=await env.DB.prepare('SELECT setting_value FROM system_settings WHERE setting_key=?').bind(KCAC_PANEL_27).first();
+  return row?.setting_value||'';
+}
+async function manageKcac27_(env,actorArg,input){
+  const auth=await requireManageActorForCode_(env,actorArg,'KCAC','KCAC 팀장 또는 관리자만 심사팀을 배정할 수 있습니다.');
+  if(!auth.ok)return auth.res;
+  const old=await kcacPanel27_(env),panel=parseJson(old,null);
+  const judges=(await env.DB.prepare('SELECT * FROM operators ORDER BY name,id').all()).results.filter(row=>
+    paperEntryTargetAllowed_(row,'KCAC')&&normalizeAccountType_(row.account_type,row.role)==='JUDGE');
+  const revision=await sha256Hex_(old);
+  if(!input)return {success:true,revision,panel,judges:judges.map(row=>({id:row.id,name:row.name,head:isHeadRole_(row.role),team:row.team_group}))};
+  if(input.revision!==revision)return {success:false,message:'배정이 변경되었습니다. 심사팀을 다시 열어주세요.'};
+  let next;
+  try{next=panel2027(input,judges,p=>operatorIdentityKey_(p.name,p.phone));}
+  catch(e){return {success:false,message:e.message};}
+  // Store only operator IDs. Changing seats after a submission would orphan a vote.
+  const samePrelim=panel&&['heads','patterns'].every(k=>JSON.stringify(panel[k])===JSON.stringify(next[k]));
+  const result=await env.DB.prepare(`INSERT INTO system_settings(setting_key,setting_value,updated_at,updated_by)
+    SELECT ?,?,?,? WHERE COALESCE((SELECT setting_value FROM system_settings WHERE setting_key=?),'')=?
+    AND NOT EXISTS (SELECT 1 FROM scores WHERE competition_code='KCAC' AND json_extract(payload_json,'$.kcac27') IS NOT NULL
+      AND (round='결선' OR ?=0))
+    ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value,updated_at=excluded.updated_at,updated_by=excluded.updated_by`)
+    .bind(KCAC_PANEL_27,JSON.stringify(next),nowIso(),auth.actor.name,KCAC_PANEL_27,old,samePrelim?1:0).run();
+  return result.meta.changes?{success:true,message:'KCAC 심사팀 배정을 저장했습니다.'}:{success:false,message:'이미 채점한 단계의 배정은 바꿀 수 없습니다. 최신 배정을 확인해주세요.'};
+}
+function kcac27Assignments_(players,panel,round,actor){
+  const ids=new Set((actor.operatorRows||[]).filter(r=>accessCodes_(r.access).some(c=>c==='ALL'||c==='KCAC')).map(r=>Number(r.rowIndex||r.id)));
+  const list=sortRoundParticipants_(players.filter(p=>safeStr(round==='예선'?p.prelim_cup_no:p.final_cup_no)), 'KCAC',round);
+  const seen=new Set(),result=new Map();
+  for(const [index,row] of list.entries()){
+    const unit=normalizeKcacParticipantUnit_(round==='예선'?row.prelim_cup_no:row.final_cup_no);
+    const scheduled=participantScheduleForRound_(row,round);
+    const order=round==='예선'?index+1:participantRoundOrder_(row,'KCAC',round);
+    const team=seats2027(panel,round,order,scheduled.team);
+    if(!team||seen.has(order)||result.has(unit))return null;
+    seen.add(order);
+    const seat=Object.keys(team.seats).find(k=>ids.has(team.seats[k]));
+    result.set(unit,{row,team:team.team,order,seat,operator:team.seats[seat],seats:team.seats});
+  }
+  return result;
+}
+async function kcac27Roster_(env,players,panel,round,actor){
+  const assigned=kcac27Assignments_(players,panel,round,actor);
+  if(!assigned)return {success:false,message:round==='결선'&&!panel.sensory.length?'결선 센서리 4명을 먼저 배정해주세요.':'중복 번호 또는 결선 경기 순번(1~8)을 확인해주세요.'};
+  const saved=await env.DB.prepare("SELECT * FROM scores WHERE competition_code='KCAC' AND round=?").bind(round).all();
+  const buckets=new Map();
+  for(const row of saved.results){
+    const data=parseJson(row.payload_json,{}).kcac27;
+    if(!data)continue;
+    if(!buckets.has(row.unit))buckets.set(row.unit,[]);
+    buckets.get(row.unit).push({row,data});
+  }
+  const assignments=[];
+  for(const [unit,a] of assigned){
+    if(!a.seat||actor._paperEntry?.participant&&a.row.id!==actor._paperEntry.participant.row.id)continue;
+    const group=buckets.get(unit)||[];
+    const own=group.find(v=>v.data.operator===a.operator);
+    const ready=group.length===3&&group.every(v=>!returnedEvaluation_(v.row));
+    const name=round==='결선'?a.row.name:'';
+    const entry={number:unit,rowIndex:a.row.id,currentRound:round,competitionCode:'KCAC',seat:a.seat,order:a.order,
+      identityHidden:round==='예선',name,team:a.team,display:[unit,name,a.team+'팀'].filter(Boolean).join(' · '),
+      evaluationCompleted:!!own&&!actor._paperEntry,ready,count:group.length};
+    if(own&&a.seat==='head'){
+      entry.pending=own.data.pending;
+      if(ready)entry.totals=Object.fromEntries(group.map(v=>[v.data.seat,v.data.gross]));
+      if(own.data.pending&&ready&&!actor._paperEntry)entry.judgment={rowIndex:own.row.id,revision:await finalEvaluationRevision_(own.row),input:own.data};
+    }
+    assignments.push(entry);
+  }
+  return {success:true,competitionCode:'KCAC',currentRound:round,assignments,policy:{identityHidden:round==='예선'},evaluationCompletionScope:'currentJudge'};
+}
 async function getParticipantAssignments(env, competitionCode, actorArg) {
   const code = safeStr(competitionCode).toUpperCase();
   const actor = await getActor(env, actorArg);
@@ -4384,6 +4481,11 @@ async function getParticipantAssignments(env, competitionCode, actorArg) {
   const cfg = paperEntryConfig_(await readEvaluationCompetition_(env,code),actor);
   const currentRound = normalizeRoundForCompetition_(code, cfg && cfg.current_round || '예선');
   const rows = await env.DB.prepare('SELECT * FROM participants WHERE competition_code=? ORDER BY id').bind(code).all();
+  if(code==='KCAC'){
+    const panel=parseJson(await kcacPanel27_(env),null);
+    if(panel)return kcac27Roster_(env,rows.results,panel,currentRound,actor);
+    if(actorArg?.kcacYear===2027)return {success:false,message:'팀장·관리자가 평가·결과에서 심사팀을 먼저 배정해주세요.'};
+  }
   const policy = participantRoundPolicy_(code, currentRound);
   const canSeeIdentity = actorCanSeeParticipantIdentity_(actor, code);
   const hideIdentity = !!(policy.identityHidden && !canSeeIdentity);
@@ -4897,6 +4999,7 @@ async function finalEvaluationRevision_(row) {
   return sha256Hex_(JSON.stringify([row.id,row.review_status,row.payload_json,row.total_score]));
 }
 function finalSubmissionScope_(code,payload,role) {
+  if(code==='KCAC'&&payload?.kcac27)return 'kcac27:'+payload.kcac27.seat;
   const rows=Array.isArray(payload?.rows)?payload.rows:[];
   if(code==='KCAC'){
     const items=rows.map((row,i)=>extractExtraSingleRow_(payload,code,i));
@@ -5231,6 +5334,7 @@ function extractExtraSingleRow_(payload, code='', rowIndex=0) {
 
 function kcacRowTotalFromExtra_(extra) {
   extra = extra || {};
+  if(extra['심사기준']==='KCAC 2027')return toNumber(extra['소계']);
   const subDirect = firstNumberFromKeys_(extra, ['소계','Subtotal']);
   const subRaw = subDirect !== null ? subDirect : kcacSubtotalFromRaw_(extra);
   const leaf = positivePenaltyValue_(firstNumberFromKeys_(extra, ['리프수감점','리프 수 감점','Leaf Penalty']));
@@ -6372,9 +6476,13 @@ async function submitScores(env, payload, signature, request = null) {
     return { success:false, message:'KBC는 별도 켈리브레이션 없이 공식 대회평가만 저장합니다. 대회평가 화면에서 다시 제출해주세요.' };
   }
   if (initial.code === 'KCAC' && requestedEvaluationCategory !== 'competition') {
-    return { success:false, message:'KCAC는 별도 켈리브레이션 없이 헤드 심사위원의 공식 대회평가만 저장합니다. 대회평가 화면에서 다시 제출해주세요.' };
+    return { success:false, message:'KCAC는 별도 켈리브레이션 없이 공식 대회평가만 저장합니다.' };
   }
-  if (initial.code === 'KCAC' && !hasManageAccess(auth.actor, 'KCAC') && !/헤드|head/i.test(actorRole)) {
+  const panelRaw=initial.code==='KCAC'?await kcacPanel27_(env):'';
+  const panel27=parseJson(panelRaw,null);
+  let kcContext=null,kcPlayer=null;
+  if(initial.code==='KCAC'&&!!basePayload.kcac27!==!!panel27)return {success:false,message:'KCAC 2027 심사팀 배정과 최신 평가표를 확인해주세요.'};
+  if (initial.code === 'KCAC' && !panel27 && !hasManageAccess(auth.actor, 'KCAC') && !/헤드|head/i.test(actorRole)) {
     return { success:false, message:'KCAC 예선·결선 공식 평가는 등록된 헤드 심사위원이 진행합니다.' };
   }
   const receiptInfo = await scoreSubmissionReceipt_(env, initial.code, basePayload.clientSubmissionId, actorIdentityKey);
@@ -6457,7 +6565,25 @@ async function submitScores(env, payload, signature, request = null) {
     }
   }
   let kcacSplitFinal = false;
-  if (initial.code === 'KCAC' && roundName_(submitRound) === '결선') {
+  if(panel27){
+    const players=(await env.DB.prepare("SELECT * FROM participants WHERE competition_code='KCAC' ORDER BY id").all()).results;
+    const unit=normalizeKcacParticipantUnit_(initial.unit);
+    const match=kcac27Assignments_(players,panel27,submitRound,auth.actor)?.get(unit);
+    const input=basePayload.kcac27;
+    if(!match?.seat||match.seat!==input.seat||match.team!==input.team||match.order!==input.order||
+       match.row.id!==basePayload.participantId||!requestedRound||rows.length!==1)
+      return {success:false,message:'본인의 담당과 선수 배정을 다시 확인해주세요. 입력은 유지됩니다.'};
+    kcPlayer=match.row;
+    kcContext={seat:match.seat,team:match.team,operator:match.operator,round:submitRound,order:match.order,playerId:kcPlayer.id};
+    // Never trust browser totals, deductions, role, hidden columns or other competitors' data.
+    const safe={competitionCode:'KCAC',mode:'judge',round:submitRound,unit,participantId:kcPlayer.id,clientSubmissionId:safeStr(basePayload.clientSubmissionId),officialRegistration:1};
+    try{applyKcac27_(safe,input,kcContext);}catch(e){return {success:false,message:e.message};}
+    if(submitRound==='예선'&&input.decision&&!paperReplacing)return {success:false,message:'세 명 모두 채점을 마친 뒤 헤드 판정을 진행해주세요.'};
+    Object.keys(basePayload).forEach(k=>delete basePayload[k]);
+    Object.assign(basePayload,safe);
+    rows[0]=safe.rows[0];
+  }
+  if (!panel27 && initial.code === 'KCAC' && roundName_(submitRound) === '결선') {
     const panelMode=parseJson(cfg && cfg.option_settings,{}).kcacFinalPanelMode;
     const assigned=kcacFinalRoleScope_(actorRole);
     if (panelMode==='split-four-heads-160' || assigned) {
@@ -6606,7 +6732,8 @@ async function submitScores(env, payload, signature, request = null) {
       return { success:false, message:'IKRC 전체 켈리브레이션은 운영하지 않습니다. 켈리브레이션용 스테이션을 선택해주세요.' };
     }
     const stationTeam = ['KCR','IKRC'].includes(initial.code) ? safeStr(onePayload.stationLabel || basePayload.stationLabel) : '';
-    const securedTeam = evaluationCategory === 'calibration:all' ? '전체 켈리브레이션팀' : (stationTeam || actorTeam);
+    const securedTeam = kcContext?.team || (evaluationCategory === 'calibration:all' ? '전체 켈리브레이션팀' : (stationTeam || actorTeam));
+    if(kcContext)onePayload.judgeRole=onePayload.role=onePayload.rows[0].extraFields['담당']+' 심사위원';
     if (securedTeam) {
       onePayload.team = securedTeam;
       onePayload.teamGroup = securedTeam;
@@ -6653,6 +6780,15 @@ async function submitScores(env, payload, signature, request = null) {
         if(manualSelection&&(!owner||Number(basePayload.participantId)!==Number(owner.id)))return {success:false,message:'결선 선수 배정이 변경되었습니다. 작성 내용은 유지됩니다. 선수 목록을 새로고침해 본인 평가 대상을 확인해주세요.'};
       }
       const existing=(await env.DB.prepare('SELECT * FROM scores WHERE competition_code=? AND round=? AND unit=?').bind(x.code,x.round,x.unit).all()).results || [];
+      if(kcContext){
+        const versions=existing.map(row=>parseJson(row.payload_json,{}).kcac27);
+        if(versions.some(k=>!k||k.playerId!==kcContext.playerId||k.team!==kcContext.team||k.order!==kcContext.order))
+          return {success:false,message:'기존 경기와 선수·심사팀 정보가 다릅니다. 배정을 확인해주세요.'};
+        if(versions.some(k=>k.seat===kcContext.seat&&(!paperReplacing||k.operator!==kcContext.operator)))
+          return {success:false,duplicate:true,message:'이미 제출한 담당입니다. 평가 내역에서 수정해주세요.'};
+        if(x.round==='예선'&&onePayload.kcac27.decision&&versions.filter(v=>v.seat!=='head').length!==2)
+          return {success:false,message:'패턴 심사위원 두 명의 채점을 먼저 완료해주세요.'};
+      }
       const finalScope=finalSubmissionScope_(x.code,onePayload,x.role);
       const owned=existing.filter(row=>scoreOwnedByActor_(row,auth.actor)&&scoreEvaluationCategoryKey_(row.mode)===scoreEvaluationCategoryKey_(x.mode)&&(['IKRC','KCR'].includes(x.code)||kcacSplitFinal||finalSubmissionScope_(x.code,parseJson(row.payload_json,{}),row.role)===finalScope));
       if(!paperContext&&owned.some(row=>!!parseJson(row.payload_json,{}).paperEntryAudit))return {success:false,message:'팀장·관리자가 최종 반영한 평가입니다. 변경이 필요하면 팀장에게 요청해주세요.'};
@@ -6800,6 +6936,12 @@ async function submitScores(env, payload, signature, request = null) {
     if(paperReplacing&&guardKbcFinal)paperParticipantGuards.set(Number(basePayload.participantId),{id:Number(basePayload.participantId),number:safeStr(x.unit)});
     const paperGuard=paperContext?paperEntryScoreGuard_(paperContext):null;
     const guardParts=[],guardParams=[];
+    if(kcContext){
+      guardParts.push("EXISTS(SELECT 1 FROM system_settings WHERE setting_key=? AND setting_value=?)",
+        "EXISTS(SELECT 1 FROM participants WHERE competition_code='KCAC' AND id=? AND updated_at IS ?)",
+        "NOT EXISTS(SELECT 1 FROM scores WHERE competition_code='KCAC' AND round=? AND unit=? AND json_extract(payload_json,'$.kcac27.seat')=?)");
+      guardParams.push(KCAC_PANEL_27,panelRaw,kcPlayer.id,kcPlayer.updated_at,x.round,x.unit,kcContext.seat);
+    }
     if(guardKbcFinal){guardParts.push("EXISTS(SELECT 1 FROM participants WHERE competition_code='KBC' AND id=? AND final_cup_no=?)");guardParams.push(Number(basePayload.participantId),safeStr(x.unit));}
     if(paperGuard){guardParts.push('('+paperGuard.sql+')');guardParams.push(...paperGuard.params);}
     const codeValue=guardParts.length?'CASE WHEN '+guardParts.join(' AND ')+' THEN ? ELSE NULL END':'?';
@@ -7101,6 +7243,11 @@ async function getReviewList(env, competitionCode, actorArg) {
     list = list.map(item => redactParticipantIdentityObject_(item, headers));
   }
   if (code === 'KCR' && !hasAdmin(auth.actor)) list = list.map(item => redactKcrParticipantIdentity_(item, headers));
+  if(code==='KCAC'){
+    const versions=new Map();
+    for(const row of raw)if(parseJson(row.payload_json,{}).kcac27)versions.set(row.id,await finalEvaluationRevision_(row));
+    list.forEach(item=>{if(versions.has(item.scoreRowId))item.kcacRevision=versions.get(item.scoreRowId);});
+  }
   const finalMeta=new Map();
   for(const row of raw.filter(finalOfficialEvaluation_)) finalMeta.set(Number(row.id),{finalWorkflow:true,finalRevision:await finalEvaluationRevision_(row),returnReason:safeStr(parseJson(row.payload_json,{}).finalReview?.reason)});
   list=list.map(item=>{
@@ -7264,6 +7411,27 @@ async function updateReviewRow(env, competitionCode, rowIndex, updates, newStatu
   if (!canReviewScoreRow_(current, actor, code, manager)) return { success: false, message: '본인이 제출한 평가만 직접 검수할 수 있습니다. 전체 검수는 관리자 또는 대회팀장 권한이 필요합니다.' };
   if(parseJson(current.payload_json,{}).paperEntryAudit&&!manager&&!finalPreparation)return {success:false,message:'팀장·관리자가 최종 반영한 평가입니다. 변경이 필요하면 팀장에게 요청해주세요.'};
   const requestedStatus=safeStr(newStatus);
+  const previous27=code==='KCAC'?parseJson(current.payload_json,{}):null;
+  if(previous27?.kcac27){
+    if(!updates?.kcac27||updates.revision!==await finalEvaluationRevision_(current))
+      return {success:false,message:'평가가 바뀌었습니다. 최신 평가표에서 다시 확인해주세요.'};
+    const {seat,round,team,order,operator,playerId}=previous27.kcac27;
+    if(round==='예선'&&seat==='head'&&updates.kcac27.decision){
+      const peers=await env.DB.prepare("SELECT * FROM scores WHERE competition_code='KCAC' AND round=? AND unit=?").bind(round,current.unit).all();
+      if(!['pattern1','pattern2'].every(key=>peers.results.some(r=>!returnedEvaluation_(r)&&parseJson(r.payload_json,{}).kcac27?.seat===key)))
+        return {success:false,message:'패턴 심사위원 두 명의 채점이 완료된 후 판정해주세요.'};
+    }
+    if(previous27.kcac27.decision&&!updates.kcac27.decision)return {success:false,message:'기존 헤드 판정을 확인해주세요.'};
+    try{applyKcac27_(previous27,updates.kcac27,{seat,round,team,order,operator,playerId});}
+    catch(e){return {success:false,message:e.message};}
+    if(current.disqualified&&!previous27.disqualified&&!manager)return {success:false,message:'실격 해제는 팀장 또는 관리자만 가능합니다.'};
+    const next={...current,payload_json:JSON.stringify(previous27),total_score:previous27.totalScore,
+      disqualified:boolInt(previous27.disqualified),disqualification_reason:previous27.disqualificationReason};
+    if(finalPreparation)return {success:true,row:next};
+    const result=await env.DB.prepare("UPDATE scores SET total_score=?,disqualified=?,disqualification_reason=?,payload_json=?,review_status='수정완료' WHERE id=? AND competition_code='KCAC' AND payload_json=? AND review_status=?")
+      .bind(next.total_score,next.disqualified,next.disqualification_reason,next.payload_json,id,current.payload_json,current.review_status).run();
+    return result.meta.changes?{success:true,status:'수정완료',message:'수정 완료'}:{success:false,message:'다른 수정이 먼저 저장되었습니다. 새로고침해주세요.'};
+  }
   const statusRequested = !isCalibrationMode_(current.mode)&&(code==='KCR'||isRegisteredEvaluation_(current)||parseJson(current.payload_json,{}).officialRegistration===1)
     ? (code!=='KCR'&&requestedStatus==='검수완료'?'검수완료':'수정완료') : (requestedStatus || current.review_status || '미검수');
   if (safeStr(current.review_status) === '검수완료' && statusRequested === '미검수' && !manager) {
@@ -8408,6 +8576,7 @@ function tieInfoForItem_(code, item, round) {
 function compareTie_(code, a, b, round) {
   code = safeStr(code).toUpperCase();
   const r = roundName_(round);
+  if(code==='KCAC'&&a.kcac27&&b.kcac27)return compare2027(a,b,r);
   const order = {
     KCR:[['sweetness','desc'],['overall','desc']],
     IKRC:[['flavor','desc'],['sweetness','desc'],['mouthfeel','desc']],
@@ -9156,8 +9325,16 @@ async function buildRankingData_(env, competitionCode, selectedRound='', summary
   }
   const ikrcSelections=code==='IKRC'?await loadIkrcOfficialSelections_(env):null;
   if (ikrcSelections) converted = ikrcApplyOfficialSelections_(converted,ikrcSelections);
+  const newRounds=new Set(code==='KCAC'?converted.filter(i=>i.payload?.kcac27).map(i=>i.round):[]);
+  if(code==='KCAC'&&(newRounds.size||await kcacPanel27_(env))){
+    for(const round of ['예선','결선'])if(!selectedRound||selectedRound===round)newRounds.add(round);
+  }
+  // Historical rows stay available to the audit and backup routes. Never
+  // combine an earlier score sheet with a 2027 panel for the same round.
+  if(newRounds.size)converted=converted.filter(i=>!newRounds.has(i.round)||i.payload?.kcac27);
   const groups = new Map();
   converted.forEach(item => {
+    if(newRounds.has(item.round))return;
     if (!shouldCountItemInRanking_(code, item)) return;
     const round = roundName_(item.round || item['라운드'] || (cfg && cfg.current_round));
     const unit = itemNumber_(item) || String(item.rowIndex);
@@ -9310,9 +9487,21 @@ async function buildRankingData_(env, competitionCode, selectedRound='', summary
   if(code==='MOC'&&plannedFinalFormat(cfg)!=='direct')await applyMocManualFinalRanking_(env,ranking,participantRows,selectedRound);
   if(seedOnly&&(!selectedRound||selectedRound==='결선'))ranking.push(...seedFinalRanking_(participantRows,ikrcSeedMap));
   const result={cfg,headers,rows:converted,ranking,participantRows,ktccStageCounts,ktccStageResults};
+  if(newRounds.size){
+    result.kcacPending=[];
+    for(const round of ['예선','결선'].filter(r=>newRounds.has(r))){
+      const sheet=ranking2027(converted.filter(i=>i.round===round).map(i=>({...i,eligible:shouldCountItemInRanking_(code,i)})),round);
+      ranking.push(...sheet.ranked);
+      result.kcacPending.push(...sheet.pending);
+    }
+  }
   if(forAdvancement){
     result.pending=converted.some(item=>!item.ikrcRankingSuppressed&&!isCalibrationMode_(item.mode||item['모드'])&&!shouldCountItemInRanking_(code,item));
     result.disqualifiedUnits=converted.filter(item=>shouldCountItemInRanking_(code,item)&&itemOfficialDq_(item)).map(itemNumber_);
+    for(const item of result.kcacPending||[]){
+      if(['실격','무효'].includes(item.reason))result.disqualifiedUnits.push(item.unit);
+      else result.pending=true;
+    }
     result.occupiedRounds=new Set((rowsRaw.results||[]).map(row=>{
       if(safeStr(row.round))return roundName_(row.round,'');
       const payload=parseJson(row.payload_json,{});
@@ -9341,7 +9530,7 @@ async function getRanking(env, competitionCode, actorArg, requestedRound, reques
     }
     return redactKcacIdentityForActor_(auth.actor, code, item, data.headers);
   });
-  return { success: true, compCode: code, compName: data.cfg ? data.cfg.name : code, currentRound: data.cfg ? data.cfg.current_round : '', selectedRound, ...(code==='KTCC'?{selectedKtccStage:scope.stage,ktccStageCounts:data.ktccStageCounts,finalFormat:plannedFinalFormat(data.cfg)}:{}), unitLabel: code === 'KTCC' ? '팀번호' : '참가자번호', ranking, tieBreakRule: selectedRound==='결선'&&plannedFinalFormat(data.cfg)==='seed'?'Seed to Cup 점수 · 동점 공동 순위':tieRuleLabel_(code, selectedRound || (data.cfg ? data.cfg.current_round : '')) };
+  return { success: true, compCode: code, compName: data.cfg ? data.cfg.name : code, currentRound: data.cfg ? data.cfg.current_round : '', selectedRound, ...(code==='KTCC'?{selectedKtccStage:scope.stage,ktccStageCounts:data.ktccStageCounts,finalFormat:plannedFinalFormat(data.cfg)}:{}), unitLabel: code === 'KTCC' ? '팀번호' : '참가자번호', ranking, ...(data.kcacPending?{kcacPending:data.kcacPending}:{}), tieBreakRule: data.kcacPending?rule2027(selectedRound||data.cfg.current_round):selectedRound==='결선'&&plannedFinalFormat(data.cfg)==='seed'?'Seed to Cup 점수 · 동점 공동 순위':tieRuleLabel_(code, selectedRound || (data.cfg ? data.cfg.current_round : '')) };
 }
 
 // Read-only diagnostics: use the same fresh source records as the ranking API.
@@ -9886,9 +10075,7 @@ async function getJudgeScreenPreview_(env,actorArg){
     if(code==='MOB')return [sensory,technical,['sensory-head','센서리 헤드 심사위원'],['technical-head','테크니컬 헤드 심사위원']];
     if(code==='KBC')return [sensory,technical,head];
     if(code==='KCR'||code==='IKRC')return [sensory,head];
-    if(code==='KCAC')return round==='결선'
-      ? [['pattern','패턴디자인 헤드 심사위원'],['sensory-regular','일반우유 센서리 헤드'],['sensory-oat','오트 센서리 헤드']]
-      : [head];
+    if(code==='KCAC')return round==='결선'?[head,sensory]:[head,['pattern','패턴 심사위원']];
     return [staff];
   };
   const direct=plannedFinalFormat(await readEvaluationCompetition_(env,'MOC'))==='direct';
@@ -10104,6 +10291,12 @@ function publicDebriefScore_(item, headers=[]) {
   // Raw batch payloads may also contain other entrants and are not public data.
   const clean=input=>Array.isArray(input)?input.map(clean):input&&typeof input==='object'?Object.fromEntries(Object.entries(input).filter(([key])=>!privateDebriefMetadata_(key)).map(([key,value])=>[key,clean(value)])):input;
   const publicItem=clean(item);
+  if(item.competitionCode==='KCAC'&&item.payload?.kcac27){
+    const {seat,scores,groups,gross,team,tags,comment}=item.payload.kcac27;
+    return {competitionCode:'KCAC',round:item.round,unit:item.unit,scoreRowId:item.scoreRowId,
+      '라운드':item.round,'참가자번호':item.unit,'총점':gross,totalScore:gross,'종합코멘트':comment,
+      kcac27:{seat,scores,groups,gross,team,tags,comment}};
+  }
   if(Array.isArray(headers))headers.forEach((header,index)=>{if(privateDebriefMetadata_(header)){delete publicItem['_col'+index];if(Array.isArray(publicItem.values))publicItem.values[index]='';}});
   if(safeStr(item.competitionCode||item['대회코드']).toUpperCase()==='KCAC'&&roundName_(item.round||item['라운드'],'')==='결선'){
     // Expose the same gross component used by ranking, without changing the
@@ -10137,6 +10330,7 @@ async function buildPublicDebriefBundle_(env, code, targets) {
   }
   const matches = item => targetKeys.has(debriefTargetKey_(code, item.round || item['라운드'], itemNumber_(item)));
   const scores = officialScoreItemsForOutput_(code, data.rows.filter(item =>
+    !(code==='KCAC'&&item.payload?.kcac27&&!data.ranking.some(r=>r.round===item.round&&r.unit===item.unit&&r.kcac27))&&
     matches(item) && shouldCountItemInRanking_(code, item) && officialReviewCompleted_(code, item)
   ));
   const publicKeys = new Set(scores.map(item => debriefTargetKey_(code, item.round || item['라운드'], itemNumber_(item))));

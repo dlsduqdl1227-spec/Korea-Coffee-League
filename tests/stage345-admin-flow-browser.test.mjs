@@ -47,8 +47,8 @@ test('three shared admin steps keep competition information and schedule drafts 
     assert.equal(await page.locator('#admin-overview-competition').inputValue(),'KCAC');
     assert.equal(await page.locator('#admin-overview-competition option').count(),6);
     assert.equal(await page.locator('#admin-overview-competition option[value=IKRC],#site-copy-target option[value=IKRC]').count(),0);
-    await page.locator('#admin-competition-preparing').waitFor();
-    assert.equal(await page.locator('#admin-overview-debrief:visible,#judge-screen-preview:visible,.kcl-admin-cards:visible').count(),0);
+    assert.equal(await page.locator('#admin-competition-preparing').isVisible(),false);
+    await page.locator('.kcl-admin-cards:visible').first().waitFor();
     await page.locator('#admin-overview-competition').selectOption('KBC');
     assert.equal(await page.locator('#admin-competition-preparing').isVisible(),false);
     await layout('home');
@@ -66,8 +66,8 @@ test('three shared admin steps keep competition information and schedule drafts 
     assert.equal(await page.locator('.ops-steps [data-step=run]').getAttribute('href'),'/assessment/?admin=1&competition=KCR');
     await layout('registry');
     await page.locator('#admin-workspace-competition [data-kcl-code=KCAC]').click();
-    assert.match(await page.locator('.ops-current').innerText(),/규정 개편 중/);
-    assert.equal(await page.locator('#main .ops-steps:visible,#tab-players:visible,#registry-context:visible').count(),0);
+    assert.equal(await page.locator('#comp').inputValue(),'KCAC');
+    await page.locator('#main .ops-steps:visible').waitFor();
     await page.locator('#admin-workspace-competition [data-kcl-code=MOB]').click();
     assert.equal(await page.locator('#comp').inputValue(),'MOB');
     await page.locator('#main [data-step=planning]').click();
@@ -98,10 +98,7 @@ test('three shared admin steps keep competition information and schedule drafts 
     assert.equal(await mobDate.inputValue(),'2027-04-03');
     await page.locator('#admin-tab-run').click();
     assert.equal(await page.locator('#admin-workspace-competition [data-kcl-code=IKRC]').count(),0);
-    await choose('KCAC');
-    assert.match(await page.locator('.ops-current').innerText(),/규정 개편 중/);
-    assert.equal(await page.locator('#admin-comp-list [data-workspace-competition=KCAC],#admin-config-card-KCAC,[data-planning-code=KCAC]').count(),0);
-    for(const code of ['KCR','MOC','MOB','KBC','KTCC']){
+    for(const code of ['KCAC','KCR','MOC','MOB','KBC','KTCC']){
       await choose(code);
       const card=page.locator('#admin-comp-list [data-workspace-competition]:visible');
       assert.equal(await card.getAttribute('data-workspace-competition'),code);

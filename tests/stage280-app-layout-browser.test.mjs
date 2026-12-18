@@ -175,8 +175,8 @@ try{
  await registry.getByRole('button',{name:'선수·팀 추가',exact:true}).click();await check(registry,'registry-dialog','#registry-editor-dialog');
  const ops=await qa.page();await ops.goto(qa.origin+'/assessment/?admin=1&competition=KCAC');await ops.evaluate(a=>{_judge=a;loadAdminPanel();},api.actor);
  await ops.locator('#admin-workspace-competition [data-kcl-code=KCAC][aria-pressed=true]').waitFor();
- assert.match(await ops.locator('.ops-current').innerText(),/규정 개편 중/);
- assert.equal(await ops.locator('#pAdmin .ops-steps:visible,#admin-section-run:visible,#admin-section-planning:visible').count(),0);
+ assert.doesNotMatch(await ops.locator('.ops-current').innerText(),/규정 개편 중/);
+ assert.ok(await ops.locator('#pAdmin .ops-steps:visible').count());
  assert.equal(await ops.locator('#admin-kcr-class-link').isVisible(),false);
  await ops.locator('#admin-workspace-competition [data-kcl-code=KCR]').click();
  assert.equal(await ops.locator('#admin-kcr-class-link').isVisible(),true);
