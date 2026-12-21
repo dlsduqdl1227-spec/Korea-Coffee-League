@@ -71,8 +71,13 @@
     background:transparent!important;border-color:#5c5e65!important
   }
   :is(.ops-context,.ops-placeholder) .ops-current:not(:empty){
-    padding:13px 16px;background:var(--mono-ink)!important;border:0!important;
+    /* Unlayered page resets set * { padding:0 }. Keep the inset with the dark surface. */
+    box-sizing:border-box;min-width:0;max-width:100%;padding:13px 16px!important;
+    background:var(--mono-ink)!important;border:0!important;
     color:white!important;border-radius:16px
+  }
+  :is(.ops-context,.ops-placeholder) .ops-current > :is(strong,span){
+    min-width:0;max-width:100%;white-space:normal;word-break:keep-all;overflow-wrap:anywhere
   }
   :is(.ops-context,.ops-placeholder) .ops-current strong{color:inherit!important}
   :is(.ops-context,.ops-placeholder) .ops-current span{color:#e3e4e9!important}
@@ -82,7 +87,7 @@
   body :is(.kcl-account-action,.kcl-credential-submit,.submit-btn-nav,.btn:not(.danger,.secondary,.btn-danger)):not(:disabled){
     background:var(--mono-ink)!important;border-color:var(--mono-ink)!important;color:#fff!important
   }
-  body :is(.attr-tab,.cup-btn,.ikrc-station-btn,.desk-switch button,.comp-card,.home-role-card,.home-admin-link,button.btn):focus-visible{
+  body :is(.attr-tab,.cup-btn,.ikrc-station-btn,.desk-switch button,.comp-card,.home-role-card,.home-secondary a,.home-legal a,button.btn):focus-visible{
     outline:3px solid #6a6b73!important;outline-offset:3px
   }
   @media(prefers-reduced-motion:no-preference){

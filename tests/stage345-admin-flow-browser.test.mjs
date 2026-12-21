@@ -13,14 +13,30 @@ test('three shared admin steps keep competition information and schedule drafts 
     },api.actor);
     const steps=['대회 설정','명단·권한','평가·결과'];
     const positions=new Map();
+    async function checkSummary(label){
+      const card=page.locator('.ops-context .ops-current:visible').first();
+      await card.locator('span').waitFor();
+      const result=await card.evaluate(el=>{
+        const box=el.getBoundingClientRect(),range=document.createRange();
+        const lines=Array.from(el.children).flatMap(child=>{
+          range.selectNodeContents(child);
+          return [...range.getClientRects()].filter(r=>r.width>1);
+        });
+        // Checking scrollWidth alone misses white text cut by a rounded dark corner.
+        return el.children.length===2&&lines.length>=2&&el.scrollWidth<=el.clientWidth+1&&
+          lines.every(r=>r.left>=box.left+12&&r.right<=box.right-12&&r.top>=box.top+8&&r.bottom<=box.bottom-8);
+      });
+      assert.ok(result,label+' keeps every line inset from the competition card edges');
+    }
     async function layout(id){
-      for(const width of [320,390,768,1440]){
+      for(const width of [320,390,393,768,1440]){
         await page.setViewportSize({width,height:880});
         const nav=page.locator('nav[aria-label="대회 운영 순서"]:visible');
         await nav.getByText('평가·결과',{exact:true}).waitFor({state:'visible'});
         await page.evaluate(async()=>{await document.fonts.ready;await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));});
         assert.deepEqual(await nav.locator('strong').allTextContents(),steps,id+' navigation at '+width);
         if(id!=='home'){
+          await checkSummary(id+' at '+width);
           const box=await nav.boundingBox();
           if(id==='settings')positions.set(width,box);
           if(id==='settings'||id==='registry'){
@@ -101,6 +117,7 @@ test('three shared admin steps keep competition information and schedule drafts 
     assert.equal(await page.locator('#admin-workspace-competition [data-kcl-code=IKRC]').count(),0);
     for(const code of ['KCAC','KCR','MOC','MOB','KBC','KTCC']){
       await choose(code);
+      await checkSummary(code+' results');
       const card=page.locator('#admin-comp-list [data-workspace-competition]:visible');
       assert.equal(await card.getAttribute('data-workspace-competition'),code);
       assert.equal(await card.locator('details:visible').count(),0);

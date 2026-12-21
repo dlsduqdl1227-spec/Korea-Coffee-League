@@ -5,7 +5,7 @@ import {createBrowserFixture,inspectPage} from './helpers/browser-fixture.mjs';
 const qa=await createBrowserFixture(),out='tmp/stage281-qa';fs.mkdirSync(out,{recursive:true});
 const visibleHome=async page=>{
  await page.waitForFunction(()=>getComputedStyle(document.querySelector('.home-shell')).opacity==='1');
- assert.equal(await page.locator('.home-role-nav a:visible').count(),3);
+ assert.equal(await page.locator('.home-role-nav a:visible').count(),4);
  assert.equal(await page.locator('.home-competitions, a[href^="/competition/"]').count(),0);
  assert.equal((await inspectPage(page)).pageOverflow,false);
  assert.deepEqual(page.qaErrors,[]);

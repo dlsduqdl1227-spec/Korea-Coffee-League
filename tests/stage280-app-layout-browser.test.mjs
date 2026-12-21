@@ -23,19 +23,18 @@ async function check(page,label,root='body'){
 try{
  const home=await qa.page();await home.goto(qa.origin+'/');
  await home.waitForFunction(()=>!document.documentElement.classList.contains('kcl-home-intro'));
- const title='Assessment System',labels=['대회 평가','선수 디브리핑','운영센터'];
+ const title='KCL 평가시스템',labels=['대회 평가','선수 디브리핑','회원가입','운영센터'];
  const welcome=home.locator('.home-welcome');
  assert.deepEqual(await home.getByRole('heading',{level:1}).allTextContents(),[title]);
  assert.equal(await home.title(),'코리아커피리그 평가 시스템');
- assert.equal(await home.getByRole('heading',{level:1}).getAttribute('lang'),'en');
- assert.equal(await welcome.innerText(),title);
+ assert.equal(await home.getByRole('heading',{level:1}).evaluate(el=>el.closest('[lang]').lang),'ko');
+ assert.equal(await welcome.locator('#home-title').innerText(),title);
  const menu=home.getByRole('navigation',{name:'홈 메뉴'});
  assert.equal((await menu.innerText()).replace(/[→\s]+/g,''),labels.join('').replace(/\s+/g,''),'the entry menu needs no explanatory copy');
  for(const label of labels)assert.equal(await menu.getByRole('link',{name:label,exact:true}).count(),1);
- const brand=welcome.locator('.home-welcome-brand img');
- assert.equal(await brand.getAttribute('src'),'/assets/logos/kcl-horizontal.svg');
- assert.equal(await brand.getAttribute('alt'),'Korea Coffee League');
- assert.equal(await brand.evaluate(img=>img.complete&&img.naturalWidth/img.naturalHeight>10),true,'the homepage uses the horizontal KCL lockup');
+ const brand=welcome.locator('.home-welcome-brand');
+ assert.equal(await brand.textContent(),'코리아커피리그');
+ assert.ok(await brand.evaluate(el=>getComputedStyle(el).fontFamily===getComputedStyle(el.nextElementSibling).fontFamily),'both lines use the same typeface');
  assert.equal(await home.locator('.home-coffee-art').count(),0);
  const guide=home.getByRole('region',{name:'대회 안내',exact:true}),sandbox={window:{}};
  runInNewContext(fs.readFileSync('public/assets/competition-catalog.js','utf8'),sandbox);
@@ -58,7 +57,7 @@ try{
    ['.home-welcome','backgroundColor','action'],
    ['.home-welcome','borderTopColor','line'],
    ['#home-title','color','paper'],
-   ['.home-welcome-brand','backgroundColor','action'],
+   ['.home-welcome-brand','color','paper'],
    ['.home-role-card:first-child','backgroundColor','action'],
    ['.home-role-card:first-child','color','paper'],
    ['.home-role-card:nth-child(2)','backgroundColor','paper'],
@@ -75,7 +74,8 @@ try{
   } finally {sample.remove();}
  });
  assert.deepEqual(paletteDiff,[],'the homepage uses existing KCL shell colors, not a separate palette');
- assert.deepEqual(await home.locator('.home-role-nav a').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('href'))),['/assessment/?workspace=judge','/debriefing/','/admin/']);
+ const entrances=['/assessment/?workspace=judge','/debriefing/','/account/?view=signup','/admin/'];
+ assert.deepEqual(await home.locator('.home-role-nav a').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('href'))),entrances);
  assert.equal(await home.locator('.home-competitions, [data-kcl-code], a[href^="/competition/"]').count(),0);
  assert.equal(await home.getByRole('link',{name:'KCR 이론시험 응시',exact:true}).count(),0);
  await check(home,'home');
@@ -88,23 +88,27 @@ try{
    await document.fonts.ready;
    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
    const box=sel=>document.querySelector(sel).getBoundingClientRect().toJSON();
-   return {hero:box('.home-welcome'),heading:box('#home-title'),logo:box('.home-welcome-brand'),nav:box('.home-role-nav')};
+   const size=sel=>parseFloat(getComputedStyle(document.querySelector(sel)).fontSize);
+   return {hero:box('.home-welcome'),heading:box('#home-title'),logo:box('.home-welcome-brand'),nav:box('.home-role-nav'),
+    brandLarger:size('.home-welcome-brand')>size('#home-title')};
   });
  }
  for(const width of [768,1440]){
-  const {hero,heading,logo,nav}=await measureHome(home,width,900);
+  const {hero,heading,logo,nav,brandLarger}=await measureHome(home,width,900);
+  assert.ok(brandLarger);
   assert.ok(logo.y+logo.height<=heading.y&&heading.y+heading.height<nav.y&&nav.y<hero.y+hero.height,'menu overlaps the dark base without covering the title');
   assert.ok(Math.abs(logo.x-heading.x)<1&&Math.abs(logo.width-heading.width)<1,'the logo and headline share the same horizontal bounds');
   const tops=await home.locator('.home-role-nav a:visible').evaluateAll(cards=>cards.map(card=>card.getBoundingClientRect().top));
   assert.equal(tops[0],tops[1],'judge and player entrances sit together on desktop');
-  assert.ok(tops[2]>tops[0],'admin entrance stays secondary');
+  assert.ok(tops[2]>tops[0]&&tops[2]===tops[3],'signup and admin share the secondary row');
   const guideBox=await guide.boundingBox();
   assert.ok(nav.y+nav.height<guideBox.y&&guideBox.y+guideBox.height<=900,'the six guide items fit below the public menu');
  }
  const phone=await qa.page(320,568,{isMobile:true,hasTouch:true,reducedMotion:'reduce'});
  await phone.goto(qa.origin+'/');
  for(const [width,height] of [[320,568],[360,720],[390,844],[620,740]]){
-  const {logo,heading}=await measureHome(phone,width,height);
+  const {logo,heading,brandLarger}=await measureHome(phone,width,height);
+  assert.ok(brandLarger);
   const list=await phone.locator('.home-role-nav').evaluate(el=>{
    const {left,width,bottom}=el.getBoundingClientRect();
    const rows=Array.from(el.querySelectorAll('a')).filter(a=>a.getClientRects().length).map(a=>{
@@ -121,10 +125,12 @@ try{
     assert.equal(row.left,list.left);
     assert.equal(row.width,list.width,'each primary mobile menu fills its row');
    }
-   assert.ok(i===0||row.top>=list.rows[i-1].bottom,'one menu per row');
+   if(i===3)assert.ok(row.top===list.rows[2].top&&row.left>=list.rows[2].left+list.rows[2].width,'secondary links do not overlap');
+   else assert.ok(i===0||row.top>=list.rows[i-1].bottom,'each primary menu has its own row');
    assert.ok(row.height>=(i<2?68:44)&&row.nameSize>=(i<2?16:14)&&row.nameFits&&row.hasArrow,'readable role links at '+width);
   });
-  assert.ok(list.bottom<=height,'all three entrances are visible at '+width+'×'+height);
+  assert.ok(list.bottom<=height,'all four entrances are visible at '+width+'×'+height);
+  assert.ok(await phone.locator('.home-welcome-brand').evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.clientHeight<parseFloat(getComputedStyle(el).lineHeight)*1.5),'one-line KCL wordmark at '+width);
   assert.ok(logo.y+logo.height<=heading.y&&heading.y+heading.height<=list.rows[0].top,'mobile branding sits above the menu');
   assert.ok(Math.abs(logo.x-heading.x)<1&&Math.abs(logo.width-heading.width)<1,'logo and title align on a '+width+'px phone');
   const compactGuide=await phone.locator('.home-guide-item').evaluateAll(rows=>rows.map(row=>{
@@ -139,6 +145,25 @@ try{
   if(width===320||width===390)await phone.screenshot({path:out+'/home-touch-'+width+'.png'});
  }
  await phone.setViewportSize({width:320,height:568});
+ const signupLink=phone.getByRole('link',{name:'회원가입',exact:true});
+ await signupLink.tap();
+ await phone.getByRole('button',{name:'가입 신청',exact:true}).waitFor();
+ assert.equal(await phone.locator('#account-back').getAttribute('href'),'/');
+ const email='coffeemagazine@coffeero.com';
+ for(const hash of ['privacy','usage']){
+  const link=phone.locator('#account-signup-guide a[href="/guide/#'+hash+'"]');
+  assert.equal(await link.getAttribute('target'),'_blank','do not replace a half-completed form');
+ }
+ await phone.locator('#account-back').tap();
+ await phone.locator('.home-legal').waitFor();
+ for(const hash of ['privacy','usage']){
+  await phone.locator('.home-legal a[href="/guide/#'+hash+'"]').tap();
+  await phone.locator('#'+hash+':target').waitFor();
+  assert.ok(await phone.locator('#'+hash+' h2').evaluate(el=>el.getBoundingClientRect().top<innerHeight));
+  assert.equal((await inspectPage(phone)).pageOverflow,false);
+  assert.equal(await phone.locator('a[href="mailto:'+email+'"]').textContent(),email);
+  await phone.goto(qa.origin+'/');
+ }
  const playerRow=phone.locator('.home-role-nav a[href="/debriefing/"]');
  const playerBox=await playerRow.boundingBox();
  await playerRow.tap({position:{x:playerBox.width-12,y:playerBox.height/2}});
@@ -147,7 +172,7 @@ try{
  assert.deepEqual(phone.qaErrors,[]);assert.deepEqual(phone.qaMissing,[]);
  await phone.close();
  await home.setViewportSize({width:360,height:800});
- assert.ok(await home.locator('.home-role-nav').evaluate(el=>el.getBoundingClientRect().bottom<800),'all three role links are visible without scrolling');
+ assert.ok(await home.locator('.home-role-nav').evaluate(el=>el.getBoundingClientRect().bottom<800),'all four links are visible without scrolling');
  await home.keyboard.press('Tab');assert.equal(await home.locator('.kcl-skip-link').evaluate(el=>el===document.activeElement),true);
  await home.keyboard.press('Enter');await home.keyboard.press('Tab');assert.equal(await home.locator('.home-role-nav a').first().evaluate(el=>el===document.activeElement),true);
  for(const {code} of api.cases){
@@ -156,9 +181,9 @@ try{
   assert.doesNotMatch(html,/portal-(heading|logo)|\/assets\/logos\//);
   await home.goto(legacy);
   await home.waitForURL(qa.origin+'/');
-  assert.equal(await home.locator('.home-role-nav a:visible').count(),3);
+  assert.equal(await home.locator('.home-role-nav a:visible').count(),4);
  }
- for(const href of ['/assessment/?workspace=judge','/debriefing/','/admin/']){
+ for(const href of entrances){
   await home.goto(qa.origin+'/');await home.locator('.home-role-nav a[href="'+href+'"]').click();assert.equal(home.url(),qa.origin+href);
  }
  for(const route of ['/assessment/','/debriefing/','/admin/','/registry/','/camera/']){

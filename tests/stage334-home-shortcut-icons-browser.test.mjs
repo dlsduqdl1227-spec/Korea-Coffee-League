@@ -47,7 +47,7 @@ test('home-screen shortcuts have real PNG icons without replacing the admin-mana
       return {type:response.headers.get('content-type'),sizes:bitmap.width+'x'+bitmap.height,opaque,hasLogo,maskedSafe};
     })),images);
     assert.deepEqual(rendered,images.map(icon=>({type:icon.type,sizes:icon.sizes,opaque:true,hasLogo:true,maskedSafe:true})));
-    assert.equal(await phone.locator('.home-role-nav a:visible').count(),3);
+    assert.equal(await phone.locator('.home-role-nav a:visible').count(),4);
     assert.equal(await phone.locator('.home-competitions').count(),0);
     assert.deepEqual(phone.qaErrors,[]);assert.deepEqual(phone.qaMissing,[]);
   }finally{await qa.close();}

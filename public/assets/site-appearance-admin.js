@@ -85,7 +85,7 @@
     description.value=copy.description;
     const competition=KCLCompetitions.get(activeScope);
     descriptionLabel.hidden=description.hidden=!competition;
-    title.placeholder=competition?.label||'Assessment System';
+    title.placeholder=competition?.label||'KCL 평가시스템';
     description.placeholder='선택한 대회에 표시할 안내';
     const href=new URL(competition?KCLCompetitions.entry(competition.code,'judge'):'/',location.origin);
     if(copy.revision)href.searchParams.set('appearance',copy.revision);

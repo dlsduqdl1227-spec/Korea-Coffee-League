@@ -29,7 +29,7 @@
   }
   function verifyPage(own,channels){
     const labels={
-      signup:['회원가입','등록 명단과 같은 이름과 휴대폰 번호를 적어주세요. 관리자가 신청을 확인해 승인하면 로그인할 수 있습니다.','가입 신청'],
+      signup:['회원가입','심사·운영 계정은 관리자 승인 후 로그인할 수 있습니다. 선수는 가입 없이 홈에서 선수 디브리핑을 선택하세요.','가입 신청'],
       admin:['관리자 아이디 등록','현재 로그인한 관리자의 등록 휴대폰으로 본인을 확인합니다.','관리자 아이디 등록'],
       reset:['비밀번호 찾기','이메일 아이디와 등록된 휴대폰 번호를 입력한 뒤 문자로 인증합니다.','비밀번호 변경'],
       find:['아이디 찾기','이름과 등록된 휴대폰 번호를 입력한 뒤 문자로 인증합니다.','아이디 확인']
@@ -62,7 +62,11 @@
       const input=confirm.elements[field],ask=!find;
       input.closest('.kcl-account-field').hidden=!ask;input.required=ask;input.disabled=!ask;
     }
-    if(signup)get('account-request-button').textContent='가입 신청';
+    if(signup){
+      if(!params.has('next'))get('account-back').href='/';
+      get('account-signup-guide').hidden=false;
+      get('account-request-button').textContent='가입 신청';
+    }
     if(recovery&&channels?.sms===false){
       get('account-request-button').disabled=true;
       statusAt(status,'지금은 인증 문자를 보낼 수 없습니다. 운영팀에 문의해주세요.',true);

@@ -74,9 +74,9 @@ test('admin overview, icon upload/restore and public copy work on a touch screen
     assert.equal(await pub.locator('#comp-list [data-kcl-code=KCR] .assigned-kcr-exam').isVisible(),true);
     assert.equal((await inspectPage(pub)).pageOverflow,false);
     await pub.goto(qa.origin+'/');
-    assert.equal(await pub.locator('.home-role-nav a:visible').count(),3);
-    assert.equal(await pub.getByRole('heading',{level:1}).textContent(),'Assessment System');
-    assert.equal(await pub.getByRole('heading',{level:1}).getAttribute('lang'),'en');
+    assert.equal(await pub.locator('.home-role-nav a:visible').count(),4);
+    assert.equal(await pub.getByRole('heading',{level:1}).textContent(),'KCL 평가시스템');
+    assert.equal(await pub.getByRole('heading',{level:1}).evaluate(el=>el.closest('[lang]').lang),'ko');
     await page.locator('#site-copy-title').fill('');
     await page.locator('#site-copy-description').fill('');
     await page.locator('#site-copy-save').tap();
@@ -91,7 +91,7 @@ test('admin overview, icon upload/restore and public copy work on a touch screen
     const legacyDescription='기존에 저장된 홈 설명';
     assert.equal((await api.rpc('saveSiteCopy',{target:'home',title:'',description:legacyDescription,revision:stored.copy.revision},api.actor)).success,true);
     await page.locator('#site-copy-target').selectOption('home');
-    await page.waitForFunction(()=>!document.getElementById('site-copy-title').disabled&&document.getElementById('site-copy-title').placeholder==='Assessment System');
+    await page.waitForFunction(()=>!document.getElementById('site-copy-title').disabled&&document.getElementById('site-copy-title').placeholder==='KCL 평가시스템');
     assert.equal(await page.locator('#site-copy-description').isVisible(),false);
     await page.locator('#site-copy-title').fill('KCL 운영 홈');
     await page.locator('#site-copy-save').tap();

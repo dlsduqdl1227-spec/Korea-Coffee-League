@@ -13,7 +13,7 @@
   <meta name="theme-color" content="#f5f5f7">
   <link rel="stylesheet" href="/assets/kcl-ui.css?v=213">
   <link rel="stylesheet" href="/assets/kcl-shell.css?v=331">
-  <link rel="stylesheet" href="/assets/kcl-welcome.css?v=374">
+  <link rel="stylesheet" href="/assets/kcl-welcome.css?v=376">
   <link rel="stylesheet" href="/assets/home-intro.css?v=331">
   <link rel="stylesheet" href="/assets/home-install.css?v=353">
   <script src="/assets/home-intro.js?v=331"></script>
@@ -23,7 +23,7 @@
   <script defer src="/assets/home-install.js?v=353"></script>
 <link rel="stylesheet" href="/assets/kcl-font.css?v=1.3.9">
 <link rel="stylesheet" href="/assets/kcl-typography.css?v=371" media="screen">
-<link rel="stylesheet" href="/assets/kcl-mono.css?v=374" media="screen">
+<link rel="stylesheet" href="/assets/kcl-mono.css?v=376" media="screen">
 </head>
 <body class="kcl-home kcl-shell-page" data-kcl-page="home">
   <div id="kcl-home-splash" hidden aria-hidden="true">
@@ -32,13 +32,16 @@
   <main class="home-shell">
     <div class="home-hero">
     <header class="home-welcome">
-      <span class="home-welcome-brand"><img src="/assets/logos/kcl-horizontal.svg" width="1225" height="73" alt="Korea Coffee League" lang="en" decoding="async"></span>
-      <h1 id="home-title" lang="en">Assessment System</h1>
+      <span class="home-welcome-brand">코리아커피리그</span>
+      <h1 id="home-title">KCL 평가시스템</h1>
     </header>
     <nav class="home-role-nav" aria-label="홈 메뉴">
       <a href="/assessment/?workspace=judge" class="home-role-card"><strong>대회 평가</strong><span class="home-role-arrow" aria-hidden="true">→</span></a>
       <a href="/debriefing/" class="home-role-card"><strong>선수 디브리핑</strong><span class="home-role-arrow" aria-hidden="true">→</span></a>
-      <a href="/admin/" class="home-admin-link"><strong>운영센터</strong><span aria-hidden="true">→</span></a>
+      <div class="home-secondary">
+        <a href="/account/?view=signup" class="home-signup-link"><strong>회원가입</strong><span aria-hidden="true">→</span></a>
+        <a href="/admin/" class="home-admin-link"><strong>운영센터</strong><span aria-hidden="true">→</span></a>
+      </div>
     </nav>
     <div class="home-install">
       <button type="button" id="home-install-button" hidden>
@@ -59,6 +62,13 @@
         <li class="home-guide-item"><img src="/assets/logos/kcac.8fc71deb554e.png" alt="" width="54" height="54" loading="lazy" decoding="async"><h3>코리아 커피 아트 챔피언십</h3><p lang="en">Korea Coffee Art Championship</p></li>
       </ul>
     </section>
+    <footer class="home-legal">
+      <nav aria-label="이용 안내">
+        <a href="/guide/#privacy">개인정보 처리방침</a>
+        <a href="/guide/#usage">이용 안내</a>
+      </nav>
+      <small>© 코리아커피리그. All rights reserved.</small>
+    </footer>
   </main>
   <dialog id="home-install-guide" aria-labelledby="home-install-title">
     <div class="home-install-content">
