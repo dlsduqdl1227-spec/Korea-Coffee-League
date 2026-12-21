@@ -28,18 +28,24 @@ function functionSource(source, name) {
 }
 
 assert.match(assessment, /id="kcr-station-grid"/);
-assert.match(assessment, /팀장이 현재 라운드에 오픈한 스테이션/);
+assert.match(functionSource(assessment, "showCuppingSetup"), /모든 컵을 같은 기준으로 공정하게 평가해주세요/);
+assert.doesNotMatch(assessment, /선택한 평가 목적/);
 assert.match(functionSource(assessment, "renderKcrStationChoices_"), /kcrStationSettings_/);
 assert.match(functionSource(assessment, "renderKcrStationChoices_"), /startKcrStation_/);
 assert.match(functionSource(assessment, "startKcrStation_"), /initCuppingEval\(cups/);
 assert.match(functionSource(assessment, "startKcrStation_"), /station\.process/);
 assert.match(functionSource(assessment, "startKcrStation_"), /registeredTargetsForRange_\('KCR'/);
-assert.match(functionSource(assessment, "showCuppingSetup"), /refreshStationEvaluationList_\('KCR', true\)/);
+assert.match(functionSource(assessment, "showCuppingSetup"), /refreshStationEvaluationList_\('KCR', true, startSingle\)/);
+const refresh = functionSource(assessment, "refreshStationEvaluationList_");
+assert.match(refresh, /!startSingle\|\|!isCurrent\(\)\|\|!latest\.isActive/);
+assert.match(refresh, /choices\.length===1&&!choices\[0\]\.disabled\)startKcrStation_/);
 assert.doesNotMatch(functionSource(assessment, "showCuppingSetup"), /switchCuppingFinalsTab/);
 
 const configHtml = functionSource(assessment, "configSelectableOptionsHtml_");
 const configPayload = functionSource(assessment, "configSelectableOptionsPayload_");
-assert.match(configHtml, /컵 번호는 해당 라운드의 선수 번호와 연결됩니다/);
+assert.match(configHtml, /data-station-pane="list"[\s\S]*?data-station-pane="batch"/);
+assert.match(configHtml, /data-station-all[\s\S]*?data-station-delete/);
+assert.match(functionSource(assessment, "startKcrStation_"), /kcrStationParticipantNumber[\s\S]*?registeredTargetsForRange_\('KCR', cups\)[\s\S]*?registered\.missing\.length/);
 assert.match(configHtml, /kcrBatchHtml_\(cfg,kcrStations\)/);
 assert.match(functionSource(assessment, "goCalibration"), /startKcrPractice_\(\)/);
 assert.match(functionSource(assessment, "startKcrPractice_"), /directCalibration:true/);
