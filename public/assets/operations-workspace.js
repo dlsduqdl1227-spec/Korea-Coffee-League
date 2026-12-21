@@ -55,7 +55,7 @@
  });
  by('admin-config-list').addEventListener('input',event=>{
    const card=event.target.closest('[data-workspace-competition]');
-   if(!card||event.target.matches('[data-kcr-day-filter],[data-kcr-edit-round],[data-cup-station]'))return;
+   if(!card||event.target.matches('[data-kcr-day-filter],[data-kcr-edit-round],[data-cup-station],[data-station-select]'))return;
    if(!event.target.closest('[data-ikrc-station-row]'))card.dataset.edited='true';
    card.querySelector('.ops-save span').textContent='저장 전 변경사항';
  });

@@ -19,6 +19,67 @@
     return {ok:true,numbers:normalized};
   };
   function config(){return (_configs||[]).filter(function(c){return c.code==='KCR';})[0];}
+  function pane(panel,key){
+    panel.dataset.stationView=key;
+    panel.querySelectorAll('[data-station-pane]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.stationPane===key)));
+    if(key==='batch')batchPlan(panel);
+    else window.refreshStationSelection_(panel);
+  }
+  function selectable(panel){
+    const rows=Array.from(panel.querySelectorAll('[data-ikrc-station-row]'));
+    return rows.filter(row=>{
+      const input=row.querySelector('[data-station-select]');
+      if(!input)return false;
+      const day=Number(value(row,'prelimDay'));
+      const closed=day&&panel.dataset.kcrRound==='예선'&&panel.querySelector('[data-kcr-close-day="'+day+'"]')?.checked;
+      input.disabled=!!closed;
+      if(row.hidden||closed)input.checked=false;
+      return !row.hidden&&!closed;
+    });
+  }
+  const picked=row=>!!row.querySelector('[data-station-select]:checked');
+  window.refreshStationSelection_=function(panel){
+    if(!panel)return;
+    const bar=panel.querySelector('[data-station-selection]');
+    if(!bar)return;
+    const rows=selectable(panel),count=rows.filter(picked).length;
+    const all=panel.querySelector('[data-station-all]');
+    const visible=panel.querySelectorAll('[data-ikrc-station-row]:not([hidden])').length;
+    const total=panel.querySelectorAll('[data-ikrc-station-row]').length;
+    all.disabled=!rows.length;
+    all.textContent=rows.length&&count===rows.length?'선택 해제':visible===total?'전체 선택':'표시 항목 선택';
+    bar.hidden=!count;
+    bar.querySelector('strong').textContent=count+'개 선택';
+  };
+  window.removeSelectedKcrStations_=function(panel,rows){
+    if(!panel||panel.dataset.saving==='true'||!rows.length)return;
+    const allowed=new Set(selectable(panel));
+    if(rows.some(row=>!allowed.has(row)))return toast('마감된 스테이션은 삭제할 수 없습니다.',true);
+    const list=panel.querySelector('.ikrc-station-config-list');
+    const names=rows.slice(0,5).map(row=>row.dataset.stationLabel).join(', ')+(rows.length>5?' 외 '+(rows.length-5)+'개':'');
+    if(!confirm(panel.dataset.kcrRound+' · 스테이션 '+rows.length+'개를 목록에서 삭제할까요?\n'+names+
+      '\n제출된 평가 기록은 유지됩니다. 스테이션 저장을 누르면 적용됩니다.'))return;
+    rows.forEach(row=>row.remove());
+    list.dataset.cleared=String(!list.querySelector('[data-ikrc-station-row]'));
+    ikrcRenumberStationConfigRows_(list);
+    markStationEditorDirty_(list);
+    kcrFilterStationConfigRows_(panel);
+    batchPlan(panel,true);
+    const status=panel.querySelector('[data-station-edit-status]');
+    status.textContent=rows.length+'개 삭제 예정 · 스테이션 저장을 눌러주세요.';
+    toast(status.textContent);
+  };
+  document.addEventListener('click',event=>{
+    const button=event.target.closest('button[data-station-pane],[data-station-all],[data-station-delete]');
+    const panel=button?.closest('[data-kcr-station-manager]');
+    if(!panel||panel.dataset.saving==='true')return;
+    if(button.dataset.stationPane)return pane(panel,button.dataset.stationPane);
+    const rows=selectable(panel);
+    if(button.hasAttribute('data-station-delete'))return removeSelectedKcrStations_(panel,rows.filter(picked));
+    const checked=!rows.every(picked);
+    rows.forEach(row=>row.querySelector('[data-station-select]').checked=checked);
+    refreshStationSelection_(panel);
+  });
   window.kcrBatchHtml_=function(cfg,stations){
     const options=competitionOptionSettings_(cfg),prelim=cfg.currentRound==='예선';
     const raw=options.kcrStations||{};
@@ -93,6 +154,10 @@
   function refreshBatch(event){
     const panel=event.target.closest('[data-kcr-station-manager]');
     if(!panel)return;
+    if(event.target.matches('[data-station-select],[data-kcr-close-day]')){
+      refreshStationSelection_(panel);
+      if(event.target.matches('[data-station-select]'))return;
+    }
     if(event.target.matches('[data-kcr-day-filter]')){
       const day=panel.querySelector('[data-batch-day]');
       if(day)day.value=event.target.value==='all'?'':event.target.value;
@@ -130,6 +195,7 @@
     panel.querySelector('[data-batch-mode]').value='append';
     panel.querySelector('[data-batch-end]').value='';
     batchPlan(panel,true);
+    pane(panel,'list');
     const message=ranges.length+'개 배치 완료 · 확인 후 스테이션 저장을 눌러주세요.';
     panel.querySelector('[data-batch-preview]').textContent=message;
     toast(message);
@@ -177,6 +243,7 @@
       finish(res.message+((list.dataset.editRevision||'0')!==revision?' · 저장 중 바꾼 내용은 다시 저장해주세요.':''));
     }).withFailureHandler(function(){finish('연결을 확인한 뒤 다시 저장해주세요. 입력 내용은 유지됩니다.',true);})
       .saveKcrStationSettings({round:round,stations:stations,previousStations:previous,
+        clearRound:!stations.length,
         processes:parsed.kcrProcesses,previousProcesses:previousProcesses,
         ...(round==='예선'?{closedPrelimDays:parsed.kcrStations.closedPrelimDays,previousClosedDays:previousClosedDays}:{})},adminActorPayload_());
   });
@@ -237,7 +304,7 @@
     if(count>0)parts.push(count+'명');
     var status=row.querySelector('[data-cup-selection-status]');
     if(status)status.textContent=individual?(selected.ok?count+'컵 선택됨':selected.message):'';
-    parts.push({both:'대회평가 · 켈리브레이션',calibration:'켈리브레이션',competition:'대회평가'}[purpose]||'용도 미선택');
+    if(code!=='KCR'||purpose!=='competition')parts.push({both:'대회평가 · 켈리브레이션',calibration:'켈리브레이션',competition:'대회평가'}[purpose]||'용도 미선택');
     var panel=row.closest('[data-kcr-station-manager]');
     if(code==='KCR'&&(!panel||panel.dataset.kcrRound==='예선')&&value(row,'prelimDay'))parts.push(value(row,'prelimDay')+'일차');
     if(code==='KCR'&&value(row,'process'))parts.push(value(row,'process'));
@@ -255,6 +322,7 @@
     if(status)status.textContent='변경사항이 있습니다. 설정 저장을 눌러 반영하세요.';
   };
   function changed(event){
+    if(event.target.matches('[data-station-select]'))return;
     var row=event.target.closest('[data-ikrc-station-row]');
     if(!row){
       if(event.target.matches('[data-kcr-close-day],input[id*="-kcr-process-"]')){

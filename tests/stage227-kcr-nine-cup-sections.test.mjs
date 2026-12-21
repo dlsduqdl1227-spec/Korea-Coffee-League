@@ -112,6 +112,7 @@ try {
   await selectOperationsCompetition(editor,'KCR','stations');
   const panel=editor.locator('#admin-station-editor-KCR [data-kcr-station-manager]');
   const field=key=>panel.locator('[data-batch-'+key+']');
+  await panel.locator('[data-station-pane=batch]').tap();
   await field('mode').selectOption('replace');
   await field('end').fill('200');
   await field('day').selectOption('1');
@@ -123,6 +124,7 @@ try {
   assert.ok(await panel.evaluate(p=>p.scrollWidth<=p.clientWidth+1));
   await editor.evaluate(()=>{window.confirm=()=>true;});
   await field('apply').tap();
+  await panel.locator('[data-station-pane=batch]').tap();
   assert.equal(await field('start').inputValue(),'201');
   await field('start').fill('200');await field('end').fill('400');
   assert.ok(await field('apply').isDisabled());

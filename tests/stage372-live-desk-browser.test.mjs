@@ -166,7 +166,7 @@ test('mobile scoring: assigned judge/staff, signature, registration, correction,
         await p.locator('[onclick="start'+title+'Single()"]').click();
        }
       }
-      if(code==='KCR')await p.getByRole("button",{name:/스테이션 1/}).first().click();
+    if(code==='KCR')await form.waitFor(); // A single open station starts after the roster check.
       if(staff){
        const ox=p.locator('.kcl-placard');
        await form.locator('[data-ox-start]').click();

@@ -1,0 +1,146 @@
+/* Monochrome controls for live assessment and event setup. */
+body .comment-edit-warning{
+  display:flex;align-items:center;gap:10px;margin:10px 0 12px;
+  border-radius:14px;padding:13px 14px;background:#232428!important;color:#fff!important;
+  font-size:15px!important;font-weight:610;line-height:1.48;letter-spacing:-.02em;word-break:keep-all;overflow-wrap:anywhere;
+}
+body .comment-edit-warning:not([style*="none"]){display:flex!important}
+body .comment-edit-warning::before{
+  content:'!';display:grid;place-items:center;flex:none;width:22px;height:22px;border-radius:50%;
+  font-size:15px;font-weight:800;line-height:1;background:white;color:#202124
+}
+body .comment-edit-warning.ok{background:#e4f5ed!important;color:#105339!important}
+body .comment-edit-warning.ok::before{content:'✓';color:#105339}
+body :is(.station-cup-warning,.practice-state,.comment-error){color:#932c21!important}
+body :is(.mono-switch,.station-select-bar,.mono-selection,.practice-head,.practice-stats,.practice-rows,.station-check){box-sizing:border-box}
+body .mono-switch:not([hidden]){
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;
+  padding:4px;margin:4px 0 16px;background:white;border-radius:16px;
+  box-shadow:0 3px 12px #1e233612;border:1px solid #e1e2e6;position:relative
+}
+body :is([data-kcr-station-manager],#pReview) .mono-switch button{
+  width:auto!important;min-width:0!important;min-height:44px!important;padding:7px!important;
+  margin:0!important;border:0!important;border-radius:12px!important;
+  background:white!important;color:#4b4f59!important;font-size:15px!important;font-weight:650!important
+}
+body :is([data-kcr-station-manager],#pReview) .mono-switch button[aria-pressed=true]{
+  background:#232428!important;color:white!important
+}
+body :is([data-kcr-station-manager],#pReview) :is(.station-select-bar,.mono-selection:not([hidden]),.practice-head){
+  display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;flex-wrap:wrap
+}
+body :is([data-kcr-station-manager],#pReview) .station-select-bar button{
+  color:#24252a!important;background:none!important;border:0!important;font-size:15px!important;
+  width:auto!important;min-width:0!important;margin:0!important;padding:6px 4px!important;min-height:44px;
+  text-decoration:underline;text-underline-offset:4px
+}
+body .station-select-bar strong{font-size:16px;color:#1d1e22}
+body :is([data-kcr-station-manager],#pReview) .mono-selection:not([hidden]){
+  padding:12px 4px;margin:6px 0;position:sticky;bottom:0;z-index:4;
+  background:#fff;border-top:1px solid #dadce0;box-shadow:0 -6px 10px #1d202506
+}
+body :is([data-kcr-station-manager],#pReview) .mono-selection strong{color:#18191d;font-size:16px}
+body :is([data-kcr-station-manager],#pReview) .mono-selection button{
+  width:auto!important;min-height:46px!important;border:0!important;border-radius:24px!important;
+  padding:8px 24px!important;background:#202124!important;color:white!important;
+  font-size:16px!important;font-weight:670!important;margin:0!important
+}
+body :is(.mono-selection,.mono-switch)[hidden],body [data-kcr-station-manager] .station-editor[hidden]{display:none!important}
+body :is(.station-check,.practice-rows label) input[type=checkbox]{
+  appearance:none!important;display:grid!important;place-items:center;flex:none;cursor:pointer;
+  border:1.5px solid #777d88!important;width:24px!important;min-width:24px!important;
+  height:24px!important;min-height:24px!important;margin:0!important;padding:0!important;
+  border-radius:50%!important;background:white!important
+}
+body :is(.station-check,.practice-rows label) input[type=checkbox]:checked{background:#202124!important;border-color:#202124!important}
+body :is(.station-check,.practice-rows label) input[type=checkbox]:checked::before{content:'✓';font-weight:800;font-size:16px;color:white}
+body :is(.station-check,.practice-rows label) input:disabled{opacity:.45;cursor:default}
+body :is(.station-check input,.practice-rows input,.mono-switch button,.station-editor summary):focus-visible{outline:3px solid #575a65!important;outline-offset:2px}
+body :is(#pAdmin,#pTeam) [data-kcr-station-manager]{
+  border-radius:23px!important;border:1px solid #dedfe4!important;
+  padding:0 14px 14px!important;min-width:0;background:white!important;isolation:isolate;
+  overflow:visible;display:flex;flex-direction:column
+}
+body [data-kcr-station-manager]>:is(.station-cup-identities,details.station-config-help,.kcr-day-closure){order:3}
+body [data-kcr-station-manager]>.kcr-station-day-filter{display:flex;align-items:center;justify-content:space-between;gap:8px}
+body [data-kcr-station-manager]>.kcr-station-day-filter select{width:52%!important}
+body [data-kcr-station-manager] .kcr-station-round-actions{
+  margin:0 -14px -23px;padding:18px 15px 36px;border-radius:22px 22px 0 0;
+  background:#202124!important;align-items:end
+}
+body :is(#pAdmin,#pTeam) [data-kcr-station-manager] .kcr-station-round-actions label{color:#fff!important}
+body :is(#pAdmin,#pTeam) [data-kcr-station-manager] .kcr-station-round-actions select{
+  color:#fff!important;background-color:#393a40!important;border-color:#67686d!important;min-width:0;
+  width:100%!important;border-radius:14px!important;margin:0!important;color-scheme:dark
+}
+body :is(#pAdmin,#pTeam) [data-kcr-station-manager] .kcr-station-round-actions button{
+  border-radius:24px!important;background:white!important;color:#202124!important;
+  border:0!important;font-weight:680!important;font-size:15px!important;padding:6px!important;margin:0!important
+}
+body [data-kcr-station-manager]:not([data-station-view=batch])>.kcr-batch,
+body [data-kcr-station-manager][data-station-view=batch]>:is(.ikrc-station-config-list,.station-select-bar,.ikrc-station-add,.mono-selection,.kcr-station-day-filter){display:none!important}
+body [data-kcr-station-manager] .kcr-station-day-filter{margin:8px 0 0;max-width:none}
+body [data-kcr-station-manager] .kcr-day-closure{border-radius:16px;background:#f5f5f7;padding:12px;margin:10px 0}
+body [data-kcr-station-manager] :is(.station-config-help,.station-edit-status,.kcr-day-closure p,.station-select-bar,.kcr-station-day-filter){color:#484b53!important;font-size:14px!important;line-height:1.5}
+body :is(#pAdmin,#pTeam) [data-kcr-station-manager] .ikrc-station-config-list{
+  display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px;
+  margin:0 0 16px;padding:0;min-width:0
+}
+@media(max-width:600px){
+  body :is(#pAdmin,#pTeam) [data-kcr-station-manager] .ikrc-station-config-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+body :is(#pAdmin,#pTeam) [data-kcr-station-manager] details.station-editor{
+  margin:0!important;border-radius:18px!important;border:1px solid #c9cbd2!important;
+  min-width:0!important;background:#fff!important;padding:0!important
+}
+body :is(#pAdmin,#pTeam) [data-kcr-station-manager] details.station-editor:has(:checked){
+  border-color:#232429!important;box-shadow:inset 0 0 0 1px #232429;background:#f6f7fa!important
+}
+body :is(#pAdmin,#pTeam) [data-kcr-station-manager] details.station-editor[open]{grid-column:1/-1}
+body :is(#pAdmin,#pTeam) [data-kcr-station-manager] .station-editor>summary{
+  display:grid!important;grid-template-columns:1fr;gap:5px;position:relative;
+  padding:6px 12px 15px;align-items:start;word-break:keep-all
+}
+body [data-kcr-station-manager] .station-editor>summary:after{
+  position:absolute;top:12px;right:12px;font-size:18px;color:#444750;content:'+';font-weight:580
+}
+body [data-kcr-station-manager] .station-editor[open]>summary:after{content:'−'}
+body :is(#pAdmin,#pTeam) .station-editor .station-check{
+  display:grid!important;place-items:center;min-height:44px;width:44px;margin:0 0 0 -9px!important;cursor:pointer
+}
+body [data-kcr-station-manager] .station-check b{font-size:14px;color:#525461}
+body [data-kcr-station-manager] .station-summary-text [data-field=label]{color:#1a1b20!important;font-size:16px!important;line-height:1.4}
+body [data-kcr-station-manager] .station-summary-meta{font-size:14px!important;color:#535660!important}
+body [data-kcr-station-manager] .station-editor:has(fieldset[disabled]){background:#f4f4f6!important}
+body #pReview .practice-history{padding:0 2px 10px;min-width:0}
+body #pReview .practice-head{margin:18px 0 12px}
+body #pReview :is(.practice-head h3,.practice-compare-title){font-size:18px!important;letter-spacing:-.025em;line-height:1.4;margin:0}
+body #pReview .practice-head select{width:auto;max-width:100%;margin:0;font-size:16px;min-height:44px}
+.practice-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:#202124;border-radius:21px;text-align:center;padding:17px 0;margin-bottom:12px}
+body #pReview .practice-stats div{font-size:14px;color:#e6e7ec;border-right:1px solid #51525a}
+body #pReview .practice-stats div:last-child{border:0}
+body #pReview .practice-stats b{display:block;color:#fff;font-size:21px;margin-top:4px}
+.practice-rows{max-height:min(410px,44dvh);overflow:auto;margin:0 0 8px}
+body #pReview .practice-rows label{display:flex;align-items:center;gap:12px;min-height:66px;padding:10px;cursor:pointer;font-size:16px;margin:5px 0;border-radius:16px;border:1px solid #dddfe5;color:#212227;background:white}
+body #pReview .practice-rows label:has(input:checked){border-color:#202124;box-shadow:inset 0 0 0 1px #202124;background:#f7f7f9}
+.practice-rows label span{flex:1;min-width:0;overflow-wrap:anywhere}
+.practice-rows small{color:#50535a;display:block;font-size:13px;line-height:1.5;margin-top:3px}
+.practice-empty{text-align:center;padding:30px 0;color:#50535a}
+body #pReview .practice-history .mono-selection:not([hidden]){position:static}
+#pReview:has(.practice-history) :is(#review-logo,.review-nav .cup-btn){display:none!important}
+#pReview:has(.practice-history) .review-nav{justify-content:flex-end}
+body .review-autosave-error,body .login-security-message.err,body .smart-tag-group-label.refine{color:#9c281d!important}
+body .login-security-message.ok,body .participant-complete-badge{color:#11583d!important;background:#e4f5ed!important}
+body .kcl-restore-banner,body .kcl-restore-banner b{background:#f3f4f6!important;color:#292b31!important}
+body .kcl-draft-pill.err{background:#7d251f!important;color:#fff!important}
+body #pCuppingSetup #cupping-setup-sub{color:#42454c!important;font-weight:520;font-size:15px!important;margin:6px 0 18px!important;word-break:keep-all}
+body #kcr-station-grid .ikrc-station-btn span{color:#474950}
+body #kcr-station-grid .ikrc-station-btn strong{color:#202124}
+body #kcr-station-grid .ikrc-station-btn:is(:disabled,.kcr-completed){opacity:1;background:#eff0f3;color:#4b4c52}
+body #kcr-station-grid .ikrc-station-btn .kcr-completion-badge{color:#252830}
+body #kcr-station-grid .ikrc-station-btn.kcr-completed .kcr-completion-badge{color:#124f39}
+body #kcr-station-grid .ikrc-station-btn .kcr-unit-status .is-complete{color:#105339;background:#e5f5ed;border-color:#6c9c85}
+body #kcr-station-grid .ikrc-station-btn{border-radius:18px;color:#202124;background:#fff;border-color:#c8cad1}
+body #kcr-station-grid .ikrc-station-btn:active:not(:disabled){box-shadow:inset 0 0 0 1px #252529;border-color:#252529}
+body #kcr-station-grid .ikrc-station-btn .kcr-unit-status span{font-size:13px;color:#303237}
+body #kcr-station-grid .ikrc-station-btn>span{font-size:14px}

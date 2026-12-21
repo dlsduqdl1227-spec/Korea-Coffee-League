@@ -761,6 +761,7 @@ function resolveRpcHandler_(action,args,env,request){
     resubmitFinalEvaluations: () => resubmitFinalEvaluations(env, args[0], args[1]),
     submitWithSignature: () => submitScores(env, args[0], args[1] || (args[0] && (args[0].signatureBase64 || args[0].signatureData || args[0].signature)), request),
     getReviewList: () => getReviewList(env, args[0], args[1]),
+    deleteCalibrationRecords: () => deleteCalibrationRecords_(env, args[0], args[1], args[2]),
     getActiveReviewPresence: () => getActiveReviewPresence_(env, args[0], args[1]),
     setReviewPresence: () => setReviewPresence_(env, args[0], args[1]),
     getIkrcScoreHistory: () => getIkrcScoreHistory(env, args[0], args[1]),
@@ -6323,7 +6324,8 @@ async function saveKcrStationSettings(env, payload, actorArg) {
   if(!cfg)return {success:false,message:'KCR 대회 설정을 찾을 수 없습니다.'};
   const options = parseJson(cfg.option_settings,{});
   const previous = kcrStationSettingsServer_(cfg,round);
-  const checked = normalizeKcrStationListServer_(payload.stations,true);
+  const clearing=payload.clearRound===true && Array.isArray(payload.stations) && !payload.stations.length;
+  const checked = clearing ? {ok:true,list:[]} : normalizeKcrStationListServer_(payload.stations,true);
   if (!checked.ok) return {success:false,message:checked.message};
   const raw=options.kcrStations||{};
   const stationChanged=kcrStationFingerprintServer_(previous)!==kcrStationFingerprintServer_(checked.list);
@@ -6354,7 +6356,8 @@ async function saveKcrStationSettings(env, payload, actorArg) {
   const byRound = {...raw.byRound,[round]:checked.list};
   const other = round === '예선' ? '결선' : '예선';
   if (!Array.isArray(byRound[other])) byRound[other] = kcrStationSettingsServer_(cfg,other);
-  options.kcrStations = {...raw,byRound,closedPrelimDays:nextDays};
+  const clearedRounds=['예선','결선'].filter(key=>key===round?clearing:raw.clearedRounds?.includes(key));
+  options.kcrStations = {...raw,byRound,closedPrelimDays:nextDays,clearedRounds};
   if(processChanged)options.kcrProcesses={...options.kcrProcesses,...nextProcesses};
   if (ikrcStationRoundKeyServer_(cfg.current_round) === round) options.kcrStations.stations = checked.list;
   const saved = await env.DB.prepare('UPDATE competitions SET option_settings=?,updated_at=? WHERE code=? AND option_settings=? AND current_round=?')
@@ -6372,6 +6375,10 @@ function validateKcrStationOptionSettings_(rawSettings, currentRound) {
   ];
   const byRound = {};
   for (const key of ['예선','결선']) {
+    if (raw.clearedRounds?.includes(key) && Array.isArray(byRoundSource[key]) && !byRoundSource[key].length) {
+      byRound[key]=[];
+      continue;
+    }
     const source = Array.isArray(byRoundSource[key]) && byRoundSource[key].length ? byRoundSource[key] : legacy;
     const checked = normalizeKcrStationListServer_(source, true);
     if (!checked.ok) return checked;
@@ -6410,6 +6417,7 @@ function kcrStationSettingsServer_(cfg, roundOverride) {
   const source = optionSettings.kcrStations && typeof optionSettings.kcrStations === 'object' ? optionSettings.kcrStations : {};
   const roundKey = ikrcStationRoundKeyServer_(roundOverride || (cfg && cfg.current_round) || (cfg && cfg.currentRound));
   const byRound = source.byRound && typeof source.byRound === 'object' ? source.byRound : {};
+  if (source.clearedRounds?.includes(roundKey) && Array.isArray(byRound[roundKey]) && !byRound[roundKey].length) return [];
   const defaults = [
     {prefix:'A', start:1, end:10, process:'Washed'},
     {prefix:'B', start:1, end:10, process:'Natural'},
@@ -7215,6 +7223,66 @@ function kcrReviewPeerRowsForItem_(rows, item) {
   return rows.filter(row => (!safeStr(row.round) || safeStr(row.round).replace(/\s+/g,'').toLowerCase() === targetRound)
     && (!safeStr(row.unit) || safeStr(row.unit).replace(/\s+/g,'').toUpperCase() === targetUnit));
 }
+// Only explicit practice submissions belong in this list. In particular the
+// ordinary scores displayed as references on MOB's comparison screen never do.
+function practiceRecord_(row) {
+  if (!isCalibrationMode_(row.mode)) return false;
+  const payload = parseJson(row.payload_json, null);
+  return !!payload && !payload.paperEntryAudit && (!payload.mode || isCalibrationMode_(payload.mode));
+}
+function practiceSnapshot_(row) {
+  const {id,competition_code,round,mode,unit,submitted_at,judge_name,role,team,total_score,review_status,payload_json}=row;
+  return {id,competition_code,round,mode,unit,submitted_at,judge_name,role,team,total_score,review_status,payload_json};
+}
+async function practiceHistory_(rows, closed) {
+  return Promise.all(rows.filter(practiceRecord_).map(async row=>{
+    const payload=parseJson(row.payload_json,{});
+    const locked=kcrClosedScore_(row,closed);
+    return {
+      id:row.id, round:row.round, unit:row.unit, submittedAt:row.submitted_at,
+      judge:row.judge_name, role:row.role, total:row.total_score,
+      station:payload.stationLabel || row.team || '', stationId:payload.stationId || '',
+      count:Math.max(1,payload.rows?.length||0), locked,
+      revision:locked?'':await sha256Hex_(JSON.stringify(practiceSnapshot_(row)))
+    };
+  }));
+}
+
+async function deleteCalibrationRecords_(env, competitionCode, selection, actorArg) {
+  const code=safeStr(competitionCode).toUpperCase();
+  const auth=await requireActorForCode_(env,actorArg,code,'로그인을 확인해주세요.');
+  if(!auth.ok)return auth.res;
+  if(!['KCR','MOB'].includes(code)||auth.actor._paperEntry||!reviewManageAllowed_(auth.actor,code,actorArg))
+    return {success:false,message:'담당 팀장과 관리자만 켈리브레이션 기록을 삭제할 수 있습니다.'};
+  if(!Array.isArray(selection)||!selection.length||selection.length>100||
+    selection.some(item=>!Number.isSafeInteger(item?.id)||item.id<=0||!item.revision)||
+    new Set(selection.map(item=>item.id)).size!==selection.length)
+    return {success:false,message:'삭제할 기록을 1~100건 선택해주세요.'};
+  const stale={success:false,stale:true,message:'기록 또는 마감 설정이 바뀌었습니다. 삭제하지 않았습니다. 새로고침 후 다시 선택해주세요.'};
+  const cfg=await env.DB.prepare('SELECT current_round, option_settings FROM competitions WHERE code=?').bind(code).first();
+  if(!cfg)return stale;
+  const closed=code==='KCR'?kcrClosedPrelimStations_(cfg):[];
+  const ids=JSON.stringify(selection.map(item=>item.id));
+  const {results:rows}=await env.DB.prepare('SELECT * FROM scores WHERE competition_code=? AND id IN (SELECT value FROM json_each(?))').bind(code,ids).all();
+  const history=await practiceHistory_(rows,closed);
+  if(history.length!==selection.length||history.some(r=>r.locked||!selection.some(s=>s.id===r.id&&s.revision===r.revision)))return stale;
+  // One guarded statement: a changed/deleted row or a newly closed day cancels
+  // the whole request. Never delete by cup, date or judge name.
+  const snapshot=JSON.stringify(rows.map(practiceSnapshot_));
+  const result=await env.DB.prepare(`DELETE FROM scores WHERE competition_code=?
+    AND id IN (SELECT value FROM json_each(?))
+    AND (SELECT count(*) FROM scores AS s JOIN json_each(?) AS selected ON s.id=selected.value->>'id'
+      WHERE s.competition_code=? AND s.mode IS selected.value->>'mode' AND s.round IS selected.value->>'round'
+      AND s.unit IS selected.value->>'unit' AND s.submitted_at IS selected.value->>'submitted_at'
+      AND s.judge_name IS selected.value->>'judge_name' AND s.team IS selected.value->>'team'
+      AND s.role IS selected.value->>'role' AND s.total_score IS selected.value->>'total_score'
+      AND s.review_status IS selected.value->>'review_status' AND s.payload_json IS selected.value->>'payload_json')=?
+    AND EXISTS(SELECT 1 FROM competitions WHERE code=? AND option_settings IS ?)`)
+    .bind(code,ids,snapshot,code,rows.length,code,cfg.option_settings).run();
+  if(Number(result.meta?.changes)!==rows.length)return stale;
+  return {success:true,deleted:rows.length,message:'켈리브레이션 '+rows.length+'건을 삭제했습니다.'};
+}
+
 async function getReviewList(env, competitionCode, actorArg) {
   const code = safeStr(competitionCode).toUpperCase();
   const auth = await requireActorForCode_(env, actorArg, code, '검수 조회 권한이 없습니다. 다시 로그인해주세요.');
@@ -7235,6 +7303,12 @@ async function getReviewList(env, competitionCode, actorArg) {
   const closedStations = code === 'KCR' ? kcrClosedPrelimStations_(cfg) : [];
   const closedIds = new Set(closedStations.length ? rawAll.filter(row => kcrClosedScore_(row, closedStations)).map(row => Number(row.id)) : []);
   const calibrationOnly = code === 'KCR' && !!(actorArg && actorArg.calibrationOnly);
+  const historyRequest = actorArg?.manageCalibration===true;
+  if(historyRequest&&(!manager||!(calibrationOnly||code==='MOB')))
+    return {success:false,message:'해당 대회 켈리브레이션 관리 권한이 없습니다.'};
+  const practiceHistory=historyRequest?await practiceHistory_(rowsRaw.results,closedStations):null;
+  if(historyRequest&&code==='MOB')
+    return {success:true,calibrationOnly:true,readOnlyHeadMonitor:true,list:[],headers:[],practiceHistory};
   const actorRoleForCode = safeStr(auth.actor && auth.actor.roleMap && auth.actor.roleMap[code] || auth.actor && (auth.actor.role || auth.actor.judgeRole));
   const kcrCanCompare = code === 'KCR' && (hasManageAccess(auth.actor, code) || isHeadRole_(actorRoleForCode));
   if (calibrationOnly && !kcrCanCompare) {
@@ -7370,6 +7444,7 @@ async function getReviewList(env, competitionCode, actorArg) {
     ownOnly: !manager,
     readOnlyHeadMonitor:calibrationOnly,
     calibrationOnly,
+    ...(historyRequest?{practiceHistory}:{}),
     supersededCount,
     mobReviewDate,
     mobReviewDates:code === 'MOB' && !['본선','결선'].includes(requestedRound) ? mobParticipantDatesFromRows_(scopedParticipantRows) : [],

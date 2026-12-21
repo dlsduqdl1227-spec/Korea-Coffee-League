@@ -20,10 +20,12 @@ try {
     const saved=page.waitForResponse(r=>r.request().postDataJSON()?.action==='saveKcrStationSettings');
     await page.locator('#admin-station-editor-KCR [data-kcr-save-stations]').click();assert.equal((await(await saved).json()).success,true);
     await page.waitForFunction(()=>document.querySelectorAll('#admin-station-editor-KCR fieldset[disabled]').length===2);
+    await panel.locator('[data-station-pane=batch]').click();
     await panel.locator('[data-batch-mode]').selectOption('replace');
     await panel.locator('[data-batch-end]').fill('40');
     assert.ok(await panel.locator('[data-batch-apply]').isDisabled());
     assert.match(await panel.locator('[data-batch-preview]').innerText(),/마감/);
+    await panel.locator('[data-station-pane=list]').click();
     await panel.locator('[data-station-id="stable-b"] > summary').click();
     assert.equal(await panel.locator('[data-station-id="stable-b"] [data-field=start]').isDisabled(),true);
     assert.equal(await panel.locator('[data-station-id="stable-c"] [data-field=start]').isDisabled(),false);

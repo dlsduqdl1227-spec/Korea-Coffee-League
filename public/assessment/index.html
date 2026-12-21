@@ -792,8 +792,6 @@ input[type=range].kcl-range,
 .comment-variation{background:var(--card);border:1px solid var(--border);padding:12px;
   margin:6px 0;border-radius:6px;cursor:pointer;font-size:14px;line-height:1.6}
 .comment-variation:active{opacity:.7}
-.comment-edit-warning{font-size:12px;color:#f5d17a;background:rgba(201,168,76,.08);border:1px solid rgba(201,168,76,.35);border-radius:6px;padding:10px 12px;margin:8px 0 12px;line-height:1.5}
-.comment-edit-warning.ok{color:#9adfb8;border-color:rgba(0,255,136,.35);background:rgba(0,255,136,.06)}
 .review-actions{display:flex;gap:6px;align-items:center;flex-shrink:0}
 .review-edit-btn{padding:7px 12px;border-radius:6px;font-size:12px;font-weight:700;border:1.5px solid var(--border-lt);background:#fff;color:#000;cursor:pointer}
 .review-presence-badge{display:inline-flex;vertical-align:middle;margin-inline-start:8px;padding:3px 7px;border:1px solid #f3bf61;border-radius:999px;background:#ffdf9c;color:#503100;font-size:11px;font-weight:750;line-height:1.2;white-space:nowrap}
@@ -2054,11 +2052,11 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <link rel="stylesheet" href="/assets/admin-workspace.css?v=277">
 <link rel="stylesheet" href="/assets/admin-appearance.css?v=354">
 <script src="/assets/admin-flow.js?v=357"></script>
-<script defer src="/assets/operations-workspace.js?v=368"></script>
+<script defer src="/assets/operations-workspace.js?v=373"></script>
 <link rel="stylesheet" href="/assets/kcr-viewport.css?v=228">
 <script defer src="/assets/kcr-viewport.js?v=228"></script>
-<link rel="stylesheet" href="/assets/station-manager.css?v=367">
-<script defer src="/assets/station-manager.js?v=367"></script>
+<link rel="stylesheet" href="/assets/station-manager.css?v=373">
+<script defer src="/assets/station-manager.js?v=373"></script>
 <link rel="stylesheet" href="/assets/touch-controls.css?v=252">
 <link rel="stylesheet" href="/assets/smart-tag-picker.css?v=260">
 <script defer src="/assets/smart-tag-picker.js?v=359"></script>
@@ -2089,6 +2087,8 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <link rel="stylesheet" href="/assets/kcl-layout.css?v=370">
 <link rel="stylesheet" href="/assets/kcl-font.css?v=1.3.9">
 <link rel="stylesheet" href="/assets/kcl-typography.css?v=371" media="screen">
+<link rel="stylesheet" href="/assets/assessment-mono.css?v=373" media="screen">
+<script defer src="/assets/practice-history.js?v=373"></script>
 </head>
 <body>
 
@@ -2285,6 +2285,10 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
   </div>
   <div class="eval-content">
     <div class="eval-hero-logo" id="review-logo"></div>
+    <div id="review-mode" class="mono-switch" role="group" aria-label="평가 내역 구분" hidden>
+      <button type="button" data-practice="no">대회 평가</button>
+      <button type="button" data-practice="yes">켈리브레이션</button>
+    </div>
     <div id="review-admin-round-control" style="display:none">
       <label for="review-admin-round">조회 라운드</label>
       <select id="review-admin-round" onchange="changeAdminReviewRound_(this.value)"></select>
@@ -2383,14 +2387,6 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 
   <div class="finals-container" id="kcr-station-setup">
     <div class="station-list-refresh-head"><span aria-hidden="true"></span><div class="station-list-refresh-title" id="cupping-round-label">평가 스테이션 선택</div><button type="button" class="list-refresh-btn station-list-refresh" data-code="KCR" onclick="refreshStationEvaluationList_('KCR')" aria-label="평가 스테이션 목록 새로고침" title="평가 스테이션 목록 새로고침">↻</button></div>
-    <div style="text-align:center;font-size:12px;color:var(--muted);margin-bottom:16px">대회팀장이 현재 라운드에 오픈한 스테이션을 선택하면 등록 참가자번호와 프로세스가 자동 적용됩니다.</div>
-    <div id="cuppingCalibrationWrap" class="kcr-calibration-control" style="display:block;margin-bottom:14px">
-      <div style="font-weight:800;color:var(--text-2);margin-bottom:6px">선택한 평가 목적</div>
-      <label style="display:flex;gap:8px;align-items:flex-start;cursor:default">
-        <input type="checkbox" id="cuppingCalibrationMode" style="width:auto;margin-top:3px" disabled>
-        <span id="cuppingCalibrationPurposeText">대회 선택 화면에서 선택한 대회평가/켈리브레이션 구분이 적용됩니다.</span>
-      </label>
-    </div>
     <label class="kcr-station-day-filter" id="kcr-evaluation-day-wrap">예선 일차<select id="kcr-evaluation-day" onchange="renderKcrStationChoices_()"><option value="all">전체 예선</option><option value="1">1일차 예선</option><option value="2">2일차 예선</option><option value="">미지정</option></select></label>
     <div class="ikrc-station-grid" id="kcr-station-grid"></div>
     <div class="participant-picker-help" id="kcr-station-help" style="display:block;margin-top:12px"></div>
@@ -2408,13 +2404,6 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
         <option value="Blending">Blending / 블렌딩</option>
       </select>
       <div id="cupping-process-help" style="display:none;margin-top:-6px;margin-bottom:14px"></div>
-    </div>
-    <div class="kcr-calibration-control" style="display:block;margin-bottom:14px">
-      <div style="font-weight:800;color:var(--text-2);margin-bottom:6px">선택한 평가 목적</div>
-      <label style="display:flex;gap:8px;align-items:flex-start;cursor:default">
-        <input type="checkbox" style="width:auto;margin-top:3px" disabled>
-        <span>스테이션 방식에서는 직접 범위 입력을 사용하지 않습니다.</span>
-      </label>
     </div>
     <div class="finals-tab-row">
       <button class="finals-tab active" id="cupTab_range" onclick="switchCuppingFinalsTab('range')">범위 입력</button>
@@ -4041,7 +4030,7 @@ function clearParticipantRosterForRound_(state,round) {
   if(!state.round || !round || state.round===round)return;
   state.list=[];state.policy={};state.scheduleScope=null;state.loaded=false;state.round='';
 }
-function loadParticipantAssignmentsForCode_(code) {
+function loadParticipantAssignmentsForCode_(code, onReady) {
   code = String(code || '').toUpperCase();
   if (!code || !(_judge && _judge.judgeToken)) { renderParticipantControls_(code); setParticipantRefreshState_(code, false); return; }
   var st = participantStateForCode_(code);
@@ -4092,6 +4081,7 @@ function loadParticipantAssignmentsForCode_(code) {
       if (code === 'MOC') renderMocSetupList();
       if (code === 'KTCC') renderKtccSetupList();
       if (code === 'KCR' && _selComp && _selComp.code === 'KCR') renderKcrStationChoices_();
+      if (res && res.success && typeof onReady==='function') onReady();
     })
     .withFailureHandler(function(){
       if(!finishCurrentRequest())return;
@@ -4262,7 +4252,7 @@ function setStationEvaluationRefreshState_(code, loading) {
   });
 }
 var _stationListRequestGeneration = 0;
-function refreshStationEvaluationList_(code, silent) {
+function refreshStationEvaluationList_(code, silent, startSingle) {
   code = String(code || '').toUpperCase();
   var button = document.querySelector('.station-list-refresh[data-code="' + code + '"]');
   if (!code || (!silent && button && button.disabled)) return;
@@ -4296,7 +4286,12 @@ function refreshStationEvaluationList_(code, silent) {
         }
         _kcrCompletionState = Object.assign({}, res.completion, {ownerToken:ownerToken});
         renderKcrStationChoices_();
-        loadParticipantAssignmentsForCode_('KCR');
+        loadParticipantAssignmentsForCode_('KCR',function(){
+          if(!startSingle||!isCurrent()||!latest.isActive||latest.currentRound!==res.completion.round||
+             isActiveCalibrationMode_()||isPaperEntryFrame_()||isAdminRole()||isTeamLeaderForCode_('KCR'))return;
+          var choices=document.querySelectorAll('#kcr-station-grid button[data-station-id]');
+          if(choices.length===1&&!choices[0].disabled)startKcrStation_(choices[0].dataset.stationId);
+        });
       } else if (code === 'IKRC') {
         renderIkrcStationChoices_();
       }
@@ -4427,6 +4422,7 @@ function kcrStationSettings_(cfg) {
   var roundKey = ikrcStationRoundKey_(cfg && cfg.currentRound);
   var byRound = raw.byRound && typeof raw.byRound === 'object' ? raw.byRound : {};
   var roundStations = Array.isArray(byRound[roundKey]) ? byRound[roundKey] : null;
+  if (roundStations && !roundStations.length && (raw.clearedRounds || []).includes(roundKey)) return [];
   var source = roundStations && roundStations.length ? roundStations : (Array.isArray(raw.stations) && raw.stations.length ? raw.stations : [
     {prefix:'A', start:1, end:10, process:'Washed'},
     {prefix:'B', start:1, end:10, process:'Natural'},
@@ -4619,7 +4615,7 @@ function ikrcStationConfigRowHtml_(station, index, competitionCode) {
   var count = explicitCups ? station.cupNumbers.length : end-start+1;
   var purposeLabel = station.useForCalibration !== false ? (station.useForCompetition !== false ? '대회평가 · 켈리브레이션' : '켈리브레이션') : '대회평가';
   return '<details class="station-editor ikrc-station-config-row' + (code === 'KCR' ? ' kcr-station-config-row' : '') + '" data-ikrc-station-row data-station-id="' + escHtml(stationId) + '" data-station-label="' + escHtml(stationLabel) + '" data-station-prefix="' + escHtml(stationPrefix) + '" data-competition-code="' + code + '">' +
-    '<summary><span class="station-summary-text"><span class="ikrc-station-row-title" data-field="label">' + escHtml(stationLabel) + (station.closed ? ' · 마감' : '') + '</span><span class="station-summary-meta" data-station-summary>' + escHtml(rangeLabel + ' · ' + count + '명 · ' + purposeLabel + (code === 'KCR' ? ' · ' + currentProcess : '')) + '</span></span></summary>' +
+    '<summary>' + (code === 'KCR' ? '<label class="station-check">' + (station.closed ? '<b>마감</b>' : '<input type="checkbox" data-station-select aria-label="' + escHtml(stationLabel) + ' 선택">') + '</label>' : '') + '<span class="station-summary-text"><span class="ikrc-station-row-title" data-field="label">' + escHtml(stationLabel) + (station.closed ? ' · 마감' : '') + '</span><span class="station-summary-meta" data-station-summary>' + escHtml(rangeLabel + ' · ' + count + '명 · ' + purposeLabel + (code === 'KCR' ? ' · ' + currentProcess : '')) + '</span></span></summary>' +
     (code === 'KCR' ? '<fieldset class="station-editor-fields" style="border:0;min-width:0;margin:0"' + (station.closed ? ' disabled' : '') + '>' : '<div class="station-editor-fields">') +
     (code === 'KCR' ? '' : '<label>코드<input type="text" maxlength="8" autocapitalize="characters" data-field="prefix" value="' + escHtml(stationPrefix) + '" placeholder="' + escHtml(ikrcDefaultStationPrefix_(index)) + '"></label>') +
     dayHtml + processHtml +
@@ -4639,6 +4635,8 @@ function ikrcRenumberStationConfigRows_(container) {
     if (!row.dataset.stationLabel) row.dataset.stationLabel = ikrcStationLabel_('', index);
     if (String(row.dataset.competitionCode || '').toUpperCase() === 'KCR') row.dataset.stationLabel = '스테이션 ' + (index + 1);
     if (label) label.textContent = row.dataset.stationLabel + (row.querySelector('fieldset[disabled]') ? ' · 마감' : '');
+    var selectStation = row.querySelector('[data-station-select]');
+    if (selectStation) selectStation.setAttribute('aria-label', row.dataset.stationLabel + ' 선택');
     var removeButton = row.querySelector('.ikrc-station-remove');
     if (removeButton) {
       removeButton.title = row.dataset.stationLabel + ' 삭제';
@@ -4737,6 +4735,7 @@ function ikrcRemoveStationConfigRow_(button) {
   var container = row && row.parentElement;
   if (!row || !container) return;
   var code = String((row.dataset && row.dataset.competitionCode) || 'IKRC').toUpperCase();
+  if (code === 'KCR') return removeSelectedKcrStations_(container.closest('[data-kcr-station-manager]'),[row]);
   if (container.querySelectorAll('[data-ikrc-station-row]').length <= 1) { toast(code + ' 스테이션을 최소 1개는 유지해야 합니다.', true); return; }
   if (!confirm((row.dataset.stationLabel || '이 스테이션') + '을 현재 운영 설정에서 제거하시겠습니까?\n이미 제출된 점수와 백업 데이터는 삭제되지 않습니다.')) return;
   row.remove();
@@ -4760,6 +4759,7 @@ function kcrFilterStationConfigRows_(panel) {
   var status = panel.querySelector('[data-kcr-day-count]');
   if (status) status.textContent = visible + '개 표시 / 전체 ' + rows.length + '개';
   if (typeof refreshStationEditorSummaries_ === 'function') refreshStationEditorSummaries_(panel);
+  if (typeof refreshStationSelection_ === 'function') refreshStationSelection_(panel);
 }
 function ikrcRenderStationConfigForRound_(prefix, cfg, round, stationOnly) {
   var code = String(cfg && cfg.code || 'IKRC').toUpperCase();
@@ -4783,6 +4783,7 @@ function ikrcRenderStationConfigForRound_(prefix, cfg, round, stationOnly) {
   container.innerHTML = stations.map(function(station, index){ return ikrcStationConfigRowHtml_(station, index, code); }).join('');
   container.dataset.stationRound = round;
   container.dataset.stationDirty = 'false';
+  container.dataset.cleared = String(stations.length===0);
   if (typeof resetStationCupIdentity_ === 'function') resetStationCupIdentity_(prefix, code, round);
   var editStatus = container.parentElement.querySelector('[data-station-edit-status]');
   if (editStatus) editStatus.textContent = '';
@@ -4825,9 +4826,9 @@ function configSelectableOptionsHtml_(cfg, prefix) {
     var closedDays = (competitionOptionSettings_(cfg).kcrStations || {}).closedPrelimDays || [];
     var html = '<section class="kcr-station-manager-panel" data-kcr-station-manager data-kcr-prefix="' + prefix + '" data-loaded-stations="' + escHtml(JSON.stringify(kcrStations)) + '" data-loaded-processes="'+escHtml(JSON.stringify(settings))+'" data-loaded-closed-days="'+escHtml(JSON.stringify(closedDays))+'" data-kcr-round="' + ikrcStationRoundKey_(cfg.currentRound) + '"><div class="kcr-station-manager-head"><div class="kcr-station-manager-title">스테이션 관리</div></div>' +
       '<div class="kcr-station-round-actions"><label>설정할 라운드<select data-kcr-edit-round><option value="예선"' + (cfg.currentRound==='예선'?' selected':'') + '>예선</option><option value="결선"' + (cfg.currentRound!=='예선'?' selected':'') + '>결선</option></select></label><button type="button" class="btn-outline" data-kcr-save-stations>스테이션 저장</button></div>' +
+      '<div class="mono-switch" role="group" aria-label="스테이션 설정"><button type="button" data-station-pane="list" aria-pressed="true">스테이션</button><button type="button" data-station-pane="batch" aria-pressed="false">컵 일괄 배치</button></div>' +
       (typeof kcrBatchHtml_ === 'function' ? kcrBatchHtml_(cfg,kcrStations) : '') +
       (typeof stationCupIdentityHtml_ === 'function' ? stationCupIdentityHtml_(code, prefix, cfg.currentRound || '예선') : '') +
-      '<p class="station-config-help">개별 수정은 아래 스테이션을 선택하세요. 컵 번호는 해당 라운드의 선수 번호와 연결됩니다.</p>' +
       '<details class="station-config-help"><summary>프로세스 · 운영 안내</summary><p>사용할 프로세스만 켜두세요.</p>';
     html += '<div class="admin-check-row wide">';
     KCR_PROCESS_OPTIONS.forEach(function(opt){
@@ -4838,13 +4839,14 @@ function configSelectableOptionsHtml_(cfg, prefix) {
     html += '</div><p>켈리브레이션은 스테이션 없이 바로 시작합니다. 스테이션을 삭제해도 제출 기록은 유지됩니다.</p></details>';
     html += '<div class="kcr-day-closure"' + (ikrcStationRoundKey_(cfg.currentRound) !== '예선' ? ' hidden' : '') + '><div class="label">예선 일차 마감</div><div class="admin-check-row">' + [1,2].map(function(day){
       return '<label><input type="checkbox" data-kcr-close-day="' + day + '"' + (closedDays.map(Number).indexOf(day)>=0?' checked':'') + '>' + day + '일차 마감</label>';
-    }).join('') + '</div><p class="station-config-help">마감된 일차는 심사 화면에서 숨겨지고 수정이 잠깁니다. 관리 조회와 예선 순위는 유지됩니다. 변경 후 설정을 저장하세요.</p></div>';
+    }).join('') + '</div><p class="station-config-help">마감한 일차는 심사 화면에서 숨기고 수정을 잠급니다.</p></div>';
     html +=
-      '<label class="kcr-station-day-filter">예선 일차별 보기<select data-kcr-day-filter onchange="kcrFilterStationConfigRows_(this.closest(\'[data-kcr-station-manager]\'))"><option value="all">전체 예선</option><option value="1">1일차 예선</option><option value="2">2일차 예선</option><option value="">미지정</option></select><span>두 일차의 평가 점수는 예선 순위에 함께 반영됩니다.</span></label>' +
-      '<div class="label" data-kcr-day-count role="status">' + kcrStations.length + '개 표시 / 전체 ' + kcrStations.length + '개</div>' +
+      '<label class="kcr-station-day-filter">예선 일차별 보기<select data-kcr-day-filter onchange="kcrFilterStationConfigRows_(this.closest(\'[data-kcr-station-manager]\'))"><option value="all">전체 예선</option><option value="1">1일차 예선</option><option value="2">2일차 예선</option><option value="">미지정</option></select></label>' +
+      '<div class="station-select-bar"><strong data-kcr-day-count role="status">전체 ' + kcrStations.length + '개</strong><button type="button" data-station-all>전체 선택</button></div>' +
       '<div class="ikrc-station-config-list" id="' + prefix + '-ikrc-stations-' + code + '">' +
         kcrStations.map(function(station, index){ return ikrcStationConfigRowHtml_(station, index, code); }).join('') +
       '</div>' +
+      '<div class="mono-selection" data-station-selection hidden><strong role="status"></strong><button type="button" data-station-delete>선택 삭제</button></div>' +
       '<button type="button" class="btn-outline ikrc-station-add" onclick="ikrcAddStationConfigRow_(\'' + escapeJsString_(prefix) + '\',\'' + code + '\')">+ 스테이션 추가</button><div class="station-edit-status" data-station-edit-status role="status"></div></section>';
     return html;
   }
@@ -4920,7 +4922,7 @@ function configSelectableOptionsPayload_(code, prefix, cfg) {
     });
     var kcrContainer = document.getElementById(prefix + '-ikrc-stations-' + code);
     var kcrRows = kcrContainer ? Array.prototype.slice.call(kcrContainer.querySelectorAll('[data-ikrc-station-row]')) : [];
-    if (!kcrRows.length) { toast('KCR 스테이션을 1개 이상 등록해주세요.', true); return false; }
+    if (!kcrContainer || (!kcrRows.length && kcrContainer.dataset.cleared!=='true' && JSON.parse(kcrContainer.closest('[data-kcr-station-manager]').dataset.loadedStations||'[]').length)) { toast('스테이션 설정을 다시 열어주세요.', true); return false; }
     if (kcrRows.length > KCR_MAX_STATIONS) { toast('KCR 스테이션은 최대 '+KCR_MAX_STATIONS+'개까지 등록할 수 있습니다.', true); return false; }
     ikrcRepairDuplicateStationIds_(kcrRows);
     var kcrStations = [], kcrUsedIds = {};
@@ -5835,9 +5837,8 @@ function setCommentWarning(id, generated, edited) {
   if (!generated) { el.style.display = 'none'; return; }
   el.style.display = 'block';
   el.className = 'comment-edit-warning' + (edited ? ' ok' : '');
-  el.textContent = edited
-    ? '자동 생성 코멘트를 직접 수정했습니다. 제출 가능합니다.'
-    : '자동 생성 코멘트를 그대로 사용할 수 없습니다. 심사위원 의견을 반영해 문장을 반드시 직접 수정해주세요.';
+  el.setAttribute('role','status');
+  el.textContent = edited ? '수정 완료 · 제출할 수 있습니다.' : '심사 의견을 반영해 코멘트를 수정해주세요.';
 }
 
 // 점수 행 렌더링 헬퍼 (KBC/MOB/IKRC 공용)
@@ -7007,7 +7008,7 @@ function goEval() {
   }
   else setEvaluationPurpose_('competition');
   if (String(code || '').toUpperCase() === 'KCR') _forceKcrCalibrationMode = false;
-  if (code === 'KCR')   { showCuppingSetup(); return; }
+  if (code === 'KCR')   { showCuppingSetup(true); return; }
   if (code === 'MOC')   { showMocSetup(); return; }
   if (code === 'KCAC')  { startKcac(); return; }
   if (code === 'KBC')   { startKbc(); return; }
@@ -7126,6 +7127,7 @@ function reviewActorPayload_(code) {
 
 function reviewListActorPayload_(code) {
   var actor = reviewActorPayload_(code);
+  if(_reviewState.calibrationOnly && reviewManageScopeForCode_(code))actor.manageCalibration=true;
   // Existing evaluation tabs and final-correction drafts retain their original contract.
   var cfg = _selComp && _selComp.code === 'KCR' ? _selComp : (_configs || []).find(function(config){ return config.code === 'KCR'; });
   if (String(code || '').toUpperCase() === 'KCR' && !_reviewState.finalRound &&
@@ -7224,6 +7226,19 @@ function goReviewByCode(code, name, backPanel, selectedRound) {
   var ktccStageNav=document.getElementById('ktcc-review-stages');if(ktccStageNav)ktccStageNav.remove();
   var normalizedCode = String(code || '').toUpperCase();
   var resolvedBack = backPanel || (_judge.role === '관리자' ? 'pAdmin' : (isTeamLeaderRole() ? 'pTeam' : 'pSelect'));
+  var managePractice=['KCR','MOB'].includes(normalizedCode) && ((resolvedBack==='pAdmin'&&isAdminRole())||(resolvedBack==='pTeam'&&isTeamLeaderForCode_(normalizedCode)));
+  if(!managePractice&&normalizedCode!=='KCR')_reviewCalibrationOnly=false;
+  var modeSwitch=document.getElementById('review-mode');
+  modeSwitch.hidden=!managePractice;
+  modeSwitch.querySelectorAll('button').forEach(function(button){
+    var practice=button.dataset.practice==='yes';
+    button.setAttribute('aria-pressed',String(practice===!!_reviewCalibrationOnly));
+    button.onclick=function(){
+      if(!managePractice||practice===_reviewCalibrationOnly)return;
+      _reviewCalibrationOnly=practice;
+      goReviewByCode(normalizedCode,name,resolvedBack,reviewRound);
+    };
+  });
   var isAdminReview = !_reviewCalibrationOnly && ((isAdminRole() && resolvedBack === 'pAdmin') || (isTeamLeaderForCode_(normalizedCode) && resolvedBack === 'pTeam'));
   var currentRound = _reviewCalibrationOnly ? '' : finalRoundForCode_(normalizedCode);
   var sameReview = _reviewState.code === normalizedCode && _reviewState.backPanel === resolvedBack && ['pReview','pReviewEdit'].includes(activePanelId_());
@@ -7243,7 +7258,7 @@ function goReviewByCode(code, name, backPanel, selectedRound) {
   var requestGeneration = ++_reviewRequestGeneration;
   var requestToken = _judge.judgeToken || '';
   var requestKey = [normalizedCode, requestToken, resolvedBack, !!_reviewCalibrationOnly, roleTextForCode_(normalizedCode),_reviewState.adminReviewRound || _reviewState.finalRound].join('|');
-  var cachedReview = _reviewState.fetchKey === requestKey && normalizedCode === String(_reviewState.code || '').toUpperCase() && Array.isArray(_reviewState.list) && _reviewState.list.length
+  var cachedReview = !_reviewCalibrationOnly && _reviewState.fetchKey === requestKey && normalizedCode === String(_reviewState.code || '').toUpperCase() && Array.isArray(_reviewState.list) && _reviewState.list.length
     ? { list:_reviewState.list.slice(), headers:(_reviewState.headers || []).slice(), supersededCount:Number(_reviewState.supersededCount || 0) }
     : null;
   // MOB 날짜 병합 로직과의 기존 호환 이름은 유지하되, 화면 보존은 IKRC를 포함한 모든 대회에 적용합니다.
@@ -7261,7 +7276,7 @@ function goReviewByCode(code, name, backPanel, selectedRound) {
   _reviewState.stationScope = null;
   _reviewState.stationScopes = [];
   _reviewState.readOnlyHeadMonitor = false;
-  _reviewState.calibrationOnly = normalizedCode === 'KCR' && !!_reviewCalibrationOnly;
+  _reviewState.calibrationOnly = (normalizedCode === 'KCR' || managePractice) && !!_reviewCalibrationOnly;
   _reviewState.backPanel = resolvedBack;
   document.getElementById('review-title').textContent = (name || code) + (_reviewState.calibrationOnly ? ' 켈리브레이션 확인' : ' 검수');
   if (!cachedReview) document.getElementById('review-list').innerHTML = '';
@@ -7297,7 +7312,8 @@ function goReviewByCode(code, name, backPanel, selectedRound) {
     _reviewState.supersededCount = Number(res.supersededCount || 0);
     var scopeText = _reviewState.stationScopes.length ? (' · ' + _reviewState.stationScopes.map(function(scope){ return scope.label; }).join(', ')) : '';
     document.getElementById('review-title').textContent = (name || code) + (_reviewState.calibrationOnly ? ' 켈리브레이션 확인' : (_reviewState.readOnlyHeadMonitor ? ' 스테이션 평가 통계' : ' 검수')) + scopeText;
-    renderReview(res.list || [], code, res.headers || [], Number(res.supersededCount || 0));
+    if(!res.calibrationOnly || normalizedCode==='KCR')renderReview(res.list || [], code, res.headers || [], Number(res.supersededCount || 0));
+    if(managePractice&&res.calibrationOnly&&res.practiceHistory)KCLPracticeHistory.show(res.practiceHistory,currentReviewRequest);
     if (normalizedCode === 'MOB' && Array.isArray(loadedDates) && loadedDates.length > 1) {
       var dateLabel = loadedDates.slice().sort().map(function(date){ return String(date).replace(/^\d{4}-/, '').replace('-', '/'); }).join(' · ');
       document.getElementById('review-stat').textContent += ' · 조회일 ' + dateLabel;
@@ -12355,27 +12371,19 @@ function resizeKcrPractice_(step){
   renderCuppingCupNav();renderCuppingAttrCard();updateCuppingTotal();
   kclSaveActiveEvalDraftNow_(true);
 }
-function showCuppingSetup() {
+function showCuppingSetup(startSingle) {
   // A new evaluation/calibration entry must not inherit a hidden day filter.
   var daySelect = document.getElementById('kcr-evaluation-day');
   if (daySelect) daySelect.value = 'all';
-  var label = getRoundEvalLabel(_selComp.currentRound);
   var purpose = evaluationPurposeDisplayLabel_();
   _cupping.station = null;
-  document.getElementById('cupping-setup-title').textContent = 'KCR ' + (isActiveCalibrationMode_() ? purpose : label);
-  document.getElementById('cupping-round-label').textContent = (isActiveCalibrationMode_() ? purpose : label) + ' · 스테이션 선택';
-  document.getElementById('cupping-setup-sub').textContent =
-    judgeLineText() + '  ' + _selComp.currentRound + ' · ' + purpose + ' · 팀장 오픈 스테이션 방식' + (isActiveCalibrationMode_() ? ' · 공식 점수·순위 제외' : ' · 공식 점수 반영');
+  document.getElementById('cupping-setup-title').textContent = 'KCR · ' + _selComp.currentRound;
+  document.getElementById('cupping-round-label').textContent = '스테이션 선택';
+  document.getElementById('cupping-setup-sub').textContent = isActiveCalibrationMode_() ? purpose : '모든 컵을 같은 기준으로 공정하게 평가해주세요.';
   _cuppingFinalsCups = [];
-  var cw = document.getElementById('cuppingCalibrationWrap');
-  var cb = document.getElementById('cuppingCalibrationMode');
-  if (cw) cw.style.display = 'block';
-  if (cb) cb.checked = isActiveCalibrationMode_();
-  var purposeText = document.getElementById('cuppingCalibrationPurposeText');
-  if (purposeText) purposeText.innerHTML = '<b>' + escHtml(purpose) + '</b>로 진행합니다. ' + (isActiveCalibrationMode_() ? '스테이션별로 분리 저장되며 공식 순위·총점에 포함되지 않습니다.' : '스테이션에 지정된 프로세스와 컵 범위가 자동 적용되고, 헤드 심사위원을 포함한 제출 점수가 공식 평가에 반영됩니다.');
   showPanel('pCuppingSetup');
   document.getElementById('kcr-station-grid').innerHTML = '<p role="status">스테이션을 확인하는 중...</p>';
-  refreshStationEvaluationList_('KCR', true);
+  refreshStationEvaluationList_('KCR', true, startSingle);
 }
 
 function kcrStationCompletion_(station, calibration) {
@@ -12402,20 +12410,29 @@ function renderKcrStationChoices_() {
   var dayWrap = document.getElementById('kcr-evaluation-day-wrap');
   var daySelect = document.getElementById('kcr-evaluation-day');
   var preliminary = ikrcStationRoundKey_(_selComp && _selComp.currentRound) === '예선';
-  if (dayWrap) dayWrap.style.display = preliminary ? '' : 'none';
+  var manager = isAdminRole() || isTeamLeaderForCode_('KCR');
+  var severalDays = new Set(allStations.filter(function(s){return !s.closed;}).map(function(s){return s.prelimDay||'';})).size>1;
+  if (dayWrap) dayWrap.style.display = preliminary && (manager || severalDays) ? '' : 'none';
+  if (daySelect && !manager && !severalDays) daySelect.value='all';
   var day = preliminary && daySelect ? daySelect.value : 'all';
-  var canSeeClosed = isAdminRole() || isTeamLeaderForCode_('KCR');
+  var canSeeClosed = manager;
   if (daySelect) Array.prototype.forEach.call(daySelect.options,function(option){
     var closedDay = preliminary && !canSeeClosed && ((competitionOptionSettings_(_selComp).kcrStations || {}).closedPrelimDays || []).map(String).indexOf(option.value)>=0;
     option.hidden=closedDay; option.disabled=closedDay;
   });
   if (daySelect && daySelect.selectedOptions[0] && daySelect.selectedOptions[0].disabled) { daySelect.value='all'; day='all'; }
+  if(daySelect)day=preliminary?daySelect.value:'all';
   var stations = allStations.filter(function(station){
     if (station.closed && !canSeeClosed) return false;
     if (day !== 'all' && String(station.prelimDay || '') !== day) return false;
     if (isActiveCalibrationMode_()) return station.useForCalibration !== false;
     return station.useForCompetition !== false && kcrProcessIsOpen_(_selComp, station.process);
   });
+  if(!manager && !isActiveCalibrationMode_() && !isPaperEntryFrame_() && _selComp.isActive===false) {
+    wrap.innerHTML='<p role="status">현재 평가 기간이 아닙니다.</p>';
+    help.textContent='';
+    return;
+  }
   wrap.innerHTML = stations.map(function(station){
     if (station.closed) return '<button type="button" class="ikrc-station-btn" disabled><strong>' + escHtml(station.label) + ' · 마감</strong><span>' + station.start + ' ~ ' + station.end + '번 · 관리 검수에서 조회</span></button>';
     var cups = kcrStationParticipantNumbers_(station);
@@ -12434,9 +12451,7 @@ function renderKcrStationChoices_() {
     '</button>';
   }).join('');
   if (!stations.length) wrap.innerHTML = '<div class="review-edit-help" style="grid-column:1/-1">선택한 조건에 오픈된 스테이션이 없습니다. 예선 일차 또는 운영 설정을 확인해주세요.</div>';
-  if (help) help.textContent = isActiveCalibrationMode_()
-    ? '켈리브레이션용 스테이션의 참가자번호만 표시됩니다. 제출 결과는 점수·코멘트·표준편차 확인용이며 공식 순위에는 반영되지 않습니다.'
-    : '평가완료 후에도 내 평가 검수에서 점수·스마트태그·코멘트를 수정할 수 있습니다. 수정완료 즉시 순위에 반영되며 새 평가로 중복 제출은 차단됩니다.';
+  if (help) help.textContent = isActiveCalibrationMode_() ? '연습 기록은 공식 순위에 반영되지 않습니다.' : '';
   if (help && !isActiveCalibrationMode_() && _kcrCompletionState && _kcrCompletionState.ownerToken === (_judge.judgeToken || '') && _kcrCompletionState.officialUnits.length) {
     var review = document.createElement('button'); review.type='button'; review.className='btn'; review.textContent='내 평가 검수'; review.onclick=function(){goReview();}; help.appendChild(review);
   }
@@ -12516,7 +12531,7 @@ function startCuppingFinalsRange() {
   var built = buildCupRange_(document.getElementById('cuppingFinalsStart').value, document.getElementById('cuppingFinalsEnd').value);
   if (!built.success) { toast(built.message, true); return; }
   var mode = getRoundEvalLabel(_selComp.currentRound);
-  initCuppingEval(built.cups, mode, process, String(_selComp.currentRound || '').indexOf('결선') > -1, !!(document.getElementById('cuppingCalibrationMode') && document.getElementById('cuppingCalibrationMode').checked));
+  initCuppingEval(built.cups, mode, process, String(_selComp.currentRound || '').indexOf('결선') > -1, isActiveCalibrationMode_());
 }
 
 function startCuppingFinalsSingle() {
@@ -12525,7 +12540,7 @@ function startCuppingFinalsSingle() {
   if (!isActiveCalibrationMode_() && !assertKcrProcessOpenForEval_(process)) return;
   if (_cuppingFinalsCups.length === 0) { toast('컵 번호를 1개 이상 추가하세요', true); return; }
   var mode = getRoundEvalLabel(_selComp.currentRound);
-  initCuppingEval(_cuppingFinalsCups.slice(), mode, process, String(_selComp.currentRound || '').indexOf('결선') > -1, !!(document.getElementById('cuppingCalibrationMode') && document.getElementById('cuppingCalibrationMode').checked));
+  initCuppingEval(_cuppingFinalsCups.slice(), mode, process, String(_selComp.currentRound || '').indexOf('결선') > -1, isActiveCalibrationMode_());
 }
 
 function makeCupData(cupNumber) {
