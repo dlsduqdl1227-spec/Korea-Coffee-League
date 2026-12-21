@@ -126,7 +126,36 @@ body #pReview .practice-rows label:has(input:checked){border-color:#202124;box-s
 .practice-rows label span{flex:1;min-width:0;overflow-wrap:anywhere}
 .practice-rows small{color:#50535a;display:block;font-size:13px;line-height:1.5;margin-top:3px}
 .practice-empty{text-align:center;padding:30px 0;color:#50535a}
-body #pReview .practice-history .mono-selection:not([hidden]){position:static}
+/* Keep date-based labels in the second column. Global score styles normally
+   give this field an unbreakable minimum width, even on very small phones. */
+@layer kcl-type{
+  #pReview:has(.practice-history) .eval-header{
+    display:grid!important;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)!important;gap:6px!important
+  }
+  #pReview:has(.practice-history) .eval-header>div{min-width:0!important;max-width:100%!important}
+  #pReview:has(.practice-history) #review-count-val{
+    min-width:0!important;max-width:100%!important;font-size:.92rem!important;line-height:1.32!important;
+    word-break:keep-all!important;white-space:normal!important;overflow-wrap:anywhere!important
+  }
+  #pReview:has(.practice-history) .review-nav{
+    height:0!important;min-height:0!important;overflow:visible!important;background:none!important;
+    border:0!important;box-shadow:none!important;position:relative!important;z-index:3;top:0!important;padding:0!important
+  }
+  #pReview:has(.practice-history) #review-list-refresh{
+    position:absolute;top:20px;right:14px;width:44px!important;height:44px!important;min-height:44px!important;border-radius:50%
+  }
+  #pReview:has(.practice-history) #review-mode{width:calc(100% - 54px)!important;max-width:calc(100% - 54px)!important;margin:4px 54px 10px 0!important}
+  #pReview:has(.practice-history) #review-list-refresh{border-radius:50%!important}
+}
+body #pReview .practice-history{display:flex;flex-direction:column}
+body #pReview .practice-history .mono-selection:not([hidden]){
+  position:static;order:1;padding:4px 0;border:0;box-shadow:none;background:transparent;margin:0 0 6px
+}
+body #pReview .practice-rows{order:2}
+body #pReview .practice-state{order:3}
+@media(max-width:600px){
+  #pReview .practice-rows{max-height:clamp(160px,100dvh - 468px,410px)}
+}
 #pReview:has(.practice-history) :is(#review-logo,.review-nav .cup-btn){display:none!important}
 #pReview:has(.practice-history) .review-nav{justify-content:flex-end}
 body .review-autosave-error,body .login-security-message.err,body .smart-tag-group-label.refine{color:#9c281d!important}

@@ -45,7 +45,9 @@
   :is(.desk-switch,.ops-steps,.kcl-account-tabs,.class-tabs,.registry-workspace .tabs) :is(.active,[aria-current="step"],[aria-current="page"],[aria-selected="true"],[aria-pressed="true"]){
     color:#fff!important;background:var(--mono-ink)!important;border-color:var(--mono-ink)!important
   }
-  .ops-steps :is(.active,[aria-current]) :is(strong,.flow-number),.desk-switch [aria-pressed=true] strong{color:white!important}
+  .ops-steps [aria-current="location"]{color:#fff!important;background:var(--mono-ink)!important;border-color:var(--mono-ink)!important}
+  .ops-steps :is(.active,[aria-current],[aria-pressed=true]) :is(strong,.flow-number),
+  :is(.kcl-competition-switch,.desk-switch) button[aria-pressed=true] :is(strong,small){color:white!important}
   /* Keep the dark header limited to a title or a score band, not an
      entire workspace. The layout of each competition stays independent. */
   :is(.kcl-admin-layout,.kcl-account-layout,.mc-main)>h1:first-child,

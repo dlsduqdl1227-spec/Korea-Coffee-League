@@ -69,6 +69,24 @@ test('KCR phone: station selection, empty round, fair start, practice management
   await rows.first().waitFor();
   assert.equal(await rows.count(),4);
   await rows.first().tap();
+  // A direct (no-station) calibration uses the long daily title.
+  await p.evaluate(()=>{document.getElementById('review-count-val').textContent='2027-03-01 켈리브레이션';});
+  for(const width of [320,390,768]){
+    await p.setViewportSize({width,height:width===320?640:844});
+    await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    const layout=await p.evaluate(()=>{
+      const box=selector=>document.querySelector(selector).getBoundingClientRect();
+      const refresh=box('#review-list-refresh'),title=box('#review-title');
+      return [
+        title.right<=box('#review-count-val').left+1,
+        box('#review-mode').right<=refresh.left+1,
+        refresh.right<=innerWidth+1,
+        box('.practice-history .mono-selection').bottom<=box('.practice-rows').top+1,
+        document.documentElement.scrollWidth<=innerWidth+1
+      ];
+    });
+    assert.deepEqual(layout,[true,true,true,true,true],width+'px: title, refresh and selected records stay separate');
+  }
   if(process.env.KCL_CAPTURE_373)await p.screenshot({path:'tmp/kcl-373-style/practice.png'});
   await p.locator('.practice-history .mono-selection button').tap();
   await p.waitForFunction(()=>document.querySelectorAll('.practice-rows input').length===3);
