@@ -1,35 +1,45 @@
 @media screen {
-  .kcl-home .home-shell{width:100%;padding:0 0 calc(24px + env(safe-area-inset-bottom,0px))}
-  .home-hero{padding:calc(clamp(32px,5vw,68px) + env(safe-area-inset-top,0px)) 16px clamp(22px,3vw,40px);background:var(--kcl-shell-paper)}
+  /* Keep the KCL wordmark, titles and access links in one responsive lockup. */
+  .kcl-home .home-shell{width:min(1080px,92%);margin:auto;padding:calc(clamp(18px,3vw,40px) + env(safe-area-inset-top,0px)) 0 calc(30px + env(safe-area-inset-bottom,0px))}
+  .home-hero{isolation:isolate;position:relative}
   .home-welcome{
-    display:grid;grid-template-columns:minmax(0,min(100%,clamp(280px,50vw,640px)));justify-content:center;text-align:center;gap:18px;
-    margin:0 auto 28px;max-width:980px;background:var(--kcl-shell-paper);border-color:var(--kcl-shell-line)
+    display:grid;grid-template-columns:minmax(0,clamp(340px,44vw,590px));justify-content:center;gap:14px;
+    padding:clamp(40px,4.7vw,68px) 18px clamp(72px,6.8vw,92px);text-align:center;isolation:isolate;position:relative;overflow:hidden;
+    background:var(--kcl-shell-action);border-radius:30px;border-color:var(--kcl-shell-line)
   }
+  .home-welcome::before,.home-welcome::after{
+    content:"";position:absolute;z-index:-1;pointer-events:none;aspect-ratio:1;width:47%;border-radius:50%;
+    border:1px solid #ffffff24;box-shadow:0 0 0 22px #ffffff05,0 0 0 44px #ffffff04,0 0 0 66px #ffffff03
+  }
+  .home-welcome::before{bottom:23%;left:-29%}
+  .home-welcome::after{top:16%;right:-29%}
   .kcl-home .home-welcome h1{
-    max-width:100%;margin:0;font-size:clamp(30px,4vw,44px);font-weight:700;line-height:1.2;
+    max-width:100%;margin:0;color:var(--kcl-shell-paper);font-size:clamp(30px,3.25vw,42px);font-weight:650;line-height:1.18;
     letter-spacing:-.04em;text-wrap:balance;overflow-wrap:anywhere
   }
-  .home-welcome-brand{
-    position:relative;height:clamp(52px,5vw,72px);
-    border-radius:clamp(14px,2vw,20px);background:var(--kcl-shell-action);box-shadow:0 8px 18px #1d1d1f18
+  .home-welcome-brand{position:relative;height:clamp(25px,2.6vw,36px);background:var(--kcl-shell-action)}
+  .home-welcome-brand img{position:absolute;inset:0;display:block;margin:auto;width:100%;height:100%;object-fit:contain}
+  .home-role-nav{
+    width:min(calc(100% - 48px),620px);margin:-42px auto 0;position:relative;
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:8px;
+    background:var(--kcl-shell-paper);border:1px solid #1c1c2812;border-radius:25px;box-shadow:0 9px 28px #1516220e,0 2px 6px #15162205
   }
-  .home-welcome-brand img{
-    position:absolute;inset:0;display:block;margin:auto;width:calc(100% - clamp(32px,8vw,88px));height:calc(100% - 22px);object-fit:contain
-  }
-  .home-role-nav{width:min(100%,520px);margin-inline:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-  .home-role-nav a{min-width:0;text-decoration:none;color:var(--kcl-shell-ink);display:flex;align-items:center;border-radius:99px;transition:background .2s}
-  .home-role-card{justify-content:space-between;gap:10px;padding:10px 12px 10px 24px;min-height:60px;border:1px solid var(--kcl-shell-edge);background:var(--kcl-shell-paper)}
-  .home-role-nav a:hover,.home-role-nav a:active{background:var(--kcl-shell-tint);border-color:var(--kcl-shell-ink)}
+  .home-role-nav a{min-width:0;text-decoration:none;color:var(--kcl-shell-ink);display:flex;align-items:center;border-radius:17px;transition:background .18s}
+  .home-role-card{justify-content:space-between;gap:10px;padding:10px 13px 10px 22px;min-height:68px;border:1px solid var(--kcl-shell-line);background:var(--kcl-shell-paper)}
+  .home-role-card:first-child{background:var(--kcl-shell-action);color:white;border-color:transparent}
+  .home-role-card:hover{border-color:var(--kcl-shell-ink);background:var(--kcl-shell-bg)}
+  .home-role-card:first-child:hover{background:var(--kcl-shell-hover)}
   .home-role-card strong{font-size:19px;font-weight:650;line-height:1.3;letter-spacing:-.025em;word-break:keep-all}
-  .home-role-arrow{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--kcl-shell-tint);color:var(--kcl-shell-action);font-size:19px}
+  .home-role-arrow{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--kcl-shell-tint);color:var(--kcl-shell-action);font-size:20px}
   .home-role-nav .home-admin-link{justify-self:center;gap:7px;grid-column:1/-1;min-height:44px;padding:6px 16px;border-color:var(--kcl-shell-line);color:var(--kcl-shell-muted)}
-  .home-admin-link strong{font-size:15px;font-weight:550}
-  .home-guide{width:min(1080px,92%);margin:clamp(24px,3vw,40px) auto 0}
+  .home-admin-link:hover{background:var(--kcl-shell-bg)}
+  .home-admin-link strong{font-size:15px;font-weight:570}
+  .home-guide{margin:clamp(24px,3vw,40px) auto 0}
   .kcl-home .home-guide h2{margin:0 0 16px;font-size:clamp(23px,2.4vw,32px);font-weight:700;line-height:1.25;letter-spacing:-.04em}
   .home-guide-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:0;padding:0;list-style:none}
   .home-guide-item{
     display:grid;grid-template-columns:auto minmax(0,1fr);align-content:center;align-items:center;gap:4px 16px;
-    padding:clamp(15px,2vw,24px);background:var(--kcl-shell-paper);border-radius:22px
+    padding:clamp(15px,2vw,24px);background:var(--kcl-shell-paper);border-radius:22px;border:1px solid #dfe0e6;box-shadow:0 2px 5px #17171e04
   }
   .home-guide-item img{grid-row:1/3;width:62px;height:62px;padding:4px;object-fit:contain;background:var(--kcl-shell-action);border-radius:16px}
   .kcl-home .home-guide-item h3,.kcl-home .home-guide-item p{min-width:0;max-width:100%;margin:0;overflow-wrap:anywhere}
@@ -41,12 +51,19 @@
     .home-guide-item img{width:50px;height:50px;border-radius:12px}
   }
   @media(max-width:680px){
-    .home-hero{padding:calc(24px + env(safe-area-inset-top,0px)) 16px 12px}
-    .home-welcome{grid-template-columns:minmax(0,min(100%,clamp(272px,80vw,440px)));gap:12px;margin-bottom:18px}
-    .kcl-home .home-welcome h1{font-size:clamp(26px,6.6vw,33px)}
-    .home-role-nav{grid-template-columns:minmax(0,1fr);gap:8px;max-width:420px}
-    .home-role-card{min-height:68px;padding:10px 16px 10px 24px}
-    .home-guide{margin-top:20px}
+    .kcl-home .home-shell{padding-top:calc(12px + env(safe-area-inset-top,0px));width:calc(100% - 24px)}
+    .home-welcome{grid-template-columns:minmax(0,min(88%,400px));gap:10px;padding:25px 12px 58px;border-radius:24px}
+    .home-welcome-brand{height:22px}
+    .kcl-home .home-welcome h1{font-size:clamp(23px,6.3vw,31px)}
+    .home-role-nav{
+      width:calc(100% - 44px);grid-template-columns:minmax(0,1fr);gap:6px;
+      max-width:460px;border-radius:17px;padding:0;border:0;margin-top:-35px;
+      box-shadow:0 0 0 7px white,0 11px 28px 6px #1516220d
+    }
+    .home-role-card{min-height:68px;padding:10px 14px 10px 20px}
+    .home-guide{margin-top:24px}
+    .home-guide-grid{grid-auto-rows:1fr}
+    .home-guide-grid .home-guide-item{align-content:start;padding-block:12px}
     .kcl-home .home-guide h2{margin-bottom:12px}
     .home-guide-item{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center;padding:12px 8px;gap:4px;border-radius:18px}
     .home-guide-item img{grid-row:auto;width:42px;height:42px;padding:2px;border-radius:11px;margin-bottom:3px}

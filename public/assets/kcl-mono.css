@@ -1,0 +1,129 @@
+/* B · Mono cards: one neutral system for all screen routes. Leave printouts,
+   sensory scales, the O/X placard, warnings and status lights independent. */
+@layer kcl-mono {
+  :root{
+    --kcl-shell-action:#202124!important;--kcl-shell-ink:#1b1c20!important;--kcl-shell-muted:#50535c!important;
+    --kcl-shell-bg:#f5f5f7;--kcl-shell-line:#d9dbe1;--kcl-shell-paper:#fff;
+    --mono-line:1px solid var(--kcl-shell-line);
+    --mono-depth:0 2px 4px #14152003,0 5px 18px #14152006;
+    --mono-float:0 2px 5px #16182508,0 6px 20px #1618250b;
+    --mono-ink:var(--kcl-shell-action);
+  }
+  body:not([data-kcl-page="camera"]){background-color:var(--kcl-shell-bg)}
+  :where(.kcl-admin-panel,.kcl-account-card,.mc-card,.kcl-ops-section,
+    .registry-workspace .card,.kcl-entry-panel,.comp-card,.oneshot-container,
+    .review-item,.rank-row,.rank-summary,#pResult .score-card,#pResult .comment-box,
+    .admin-manage-section,.kcl-admin-card,.kcl-admin-details,.judge-preview-card){
+    border-radius:20px!important;border-color:var(--kcl-shell-line)!important;
+    box-shadow:var(--mono-depth)!important
+  }
+  :where(.kcl-site-header){border-bottom-color:var(--kcl-shell-line)}
+  :where(.kcl-admin-layout,.kcl-account-layout,.mc-main)>h1:first-child,
+  .registry-workspace .wrap>.top .brand{
+    letter-spacing:-.035em
+  }
+  :where(.kcl-admin-tools,.kcl-site-menu,.kcl-account-card,.mc-card,.registry-workspace,.kcl-entry-panel,.ops-header) :is(.kcl-inline-link,button:not([class*="tab"]):not([aria-pressed])){border-radius:16px!important}
+  :is(body .ops-steps,.kcl-account-tabs,.class-tabs,body .attr-tabs,.desk-switch,.registry-workspace #main>.tabs){
+    background:var(--kcl-shell-paper)!important;border:var(--mono-line)!important;
+    border-radius:18px!important;box-shadow:var(--mono-depth)!important
+  }
+  .desk-switch{padding:6px}
+  body .kcl-competition-switch button,
+  body [data-team-step],body .attr-tabs .attr-tab{border-radius:13px!important}
+  .kcl-competition-switch button[aria-pressed=true],body [data-team-step][aria-pressed=true],
+  body .attr-tabs .attr-tab.active{
+    background:var(--mono-ink)!important;border-color:var(--mono-ink)!important;color:#fff!important
+  }
+  body .attr-tabs .attr-tab.active :is(span,small){color:inherit!important}
+  #adminMain .kcl-admin-cards .kcl-admin-card{border-radius:0!important;box-shadow:none!important}
+  #adminMain .kcl-admin-cards{overflow:hidden;border-radius:18px;border:var(--mono-line)}
+  .kcl-admin-layout>h1:first-child{margin-bottom:14px!important}
+  .desk-switch button:not([aria-pressed="true"]),.ops-steps :is(button,a):not([aria-current]):not(.active){
+    color:var(--mono-muted)!important;background:#fff!important
+  }
+  :is(.desk-switch,.ops-steps,.kcl-account-tabs,.class-tabs,.registry-workspace .tabs) :is(a,button){border-radius:13px!important}
+  :is(.desk-switch,.ops-steps,.kcl-account-tabs,.class-tabs,.registry-workspace .tabs) :is(.active,[aria-current="step"],[aria-current="page"],[aria-selected="true"],[aria-pressed="true"]){
+    color:#fff!important;background:var(--mono-ink)!important;border-color:var(--mono-ink)!important
+  }
+  .ops-steps :is(.active,[aria-current]) :is(strong,.flow-number),.desk-switch [aria-pressed=true] strong{color:white!important}
+  /* Keep the dark header limited to a title or a score band, not an
+     entire workspace. The layout of each competition stays independent. */
+  :is(.kcl-admin-layout,.kcl-account-layout,.mc-main)>h1:first-child,
+  #pResult .result-header,.eval-wrap>.eval-header,#pReview>.eval-header,#pReviewEdit>.eval-header{
+    background:var(--mono-ink)!important;color:white!important;
+    border-color:transparent!important;border-radius:21px!important;box-shadow:var(--mono-depth)!important
+  }
+  :is(.kcl-admin-layout,.kcl-account-layout,.mc-main)>h1:first-child{
+    padding:clamp(18px,3vw,30px) clamp(18px,3.4vw,34px)!important
+  }
+  .eval-header :is(.eval-title,.eval-total-val,.review-count-val),#pResult .result-header .result-name{
+    color:white!important;background:transparent!important
+  }
+  .eval-header :is(.eval-sub,.eval-sub>span,.eval-total-label),#pResult .result-header :is(.report-label,.result-affil){
+    color:#e3e4e9!important;background:transparent!important;border-color:#777880!important
+  }
+  .eval-header :is(.role-mode-badge,.round-tag),#pResult .result-header .result-comp{
+    color:var(--mono-ink)!important;background:#f6f6f8!important;border-color:transparent!important;border-radius:8px!important
+  }
+  .eval-header :is(.kcac-header-metric,.mob-header-metric,.kcac-header-scorebox,.mob-header-scorebox,.kcac-header-cup-scores){
+    background:transparent!important;border-color:#5c5e65!important
+  }
+  :is(.ops-context,.ops-placeholder) .ops-current:not(:empty){
+    padding:13px 16px;background:var(--mono-ink)!important;border:0!important;
+    color:white!important;border-radius:16px
+  }
+  :is(.ops-context,.ops-placeholder) .ops-current strong{color:inherit!important}
+  :is(.ops-context,.ops-placeholder) .ops-current span{color:#e3e4e9!important}
+  body :is(.kcl-account-action,.btn:not(.btn-danger,.danger,.secondary),.cup-step-footer button,.review-actions button,.submit-btn-nav,.rank-print-btn,.kcl-credential-submit){
+    border-radius:999px!important
+  }
+  body :is(.kcl-account-action,.kcl-credential-submit,.submit-btn-nav,.btn:not(.danger,.secondary,.btn-danger)):not(:disabled){
+    background:var(--mono-ink)!important;border-color:var(--mono-ink)!important;color:#fff!important
+  }
+  body :is(.attr-tab,.cup-btn,.ikrc-station-btn,.desk-switch button,.comp-card,.home-role-card,.home-admin-link,button.btn):focus-visible{
+    outline:3px solid #6a6b73!important;outline-offset:3px
+  }
+  @media(prefers-reduced-motion:no-preference){
+    :is(.home-role-card,.kcl-admin-card,.kcl-account-action,.kcl-inline-link,.btn,.ops-steps button,.desk-switch button,.comp-card,.mono-switch button,.mono-selection button,.cup-step-footer button):active:not(:disabled){
+      scale:.98;transition:scale .09s ease-out
+    }
+    .home-role-card,.kcl-admin-card,.home-role-arrow{transition:translate .2s ease-out,scale .18s ease,background-color .18s ease}
+    @media(hover:hover){
+      .home-role-card:hover .home-role-arrow{translate:2px 0}
+      .kcl-admin-card:hover{translate:0 -2px}
+    }
+  }
+}
+/* Activity never takes focus, intercepts taps or hides unsaved inputs. */
+#kcl-activity[hidden]{display:none!important}
+#kcl-activity{
+  position:fixed;inset:0;z-index:10020;pointer-events:none;
+  display:grid;place-items:center;isolation:isolate;
+  font:600 15px/1.4 var(--kcl-shell-type);letter-spacing:-.02em
+}
+#kcl-activity .kcl-activity-card{
+  display:flex;align-items:center;gap:12px;border-radius:22px;padding:17px 23px;
+  color:#fff;background:#202124;box-shadow:0 8px 30px #0f101a26
+}
+#kcl-activity .kcl-activity-card b{color:#fff;font-size:16px;font-weight:620}
+#kcl-activity span{box-sizing:border-box;width:23px;height:23px;border-radius:50%;border:2.5px solid #ffffff59;border-top-color:#fff}
+#kcl-activity[data-state=done] span{display:grid;place-items:center;background:#fff;border:0;color:#202124}
+#kcl-activity[data-state=done] span::after{content:"";width:10px;height:5px;border:solid currentColor;border-width:0 0 2.5px 2.5px;transform:translateY(-1px) rotate(-45deg)}
+#kcl-activity:is([data-state=route],[data-state=work])::before{
+  content:"";position:absolute;inset:0;z-index:-1;background:#f5f5f74d;backdrop-filter:blur(2px)
+}
+#kcl-activity[data-state=done]{align-items:start;padding-top:calc(64px + env(safe-area-inset-top,0px))}
+#kcl-activity[data-state=done] .kcl-activity-card{padding:12px 18px;border-radius:50px}
+@media(prefers-reduced-motion:no-preference){
+  #kcl-activity:not([data-state=done]) span{animation:kcl-busy-turn .72s linear infinite}
+  #kcl-activity:is([data-state=work],[data-state=route]) .kcl-activity-card,
+  #kcl-activity:is([data-state=work],[data-state=route])::before{animation:kcl-busy-in .14s .09s ease-out both}
+  #kcl-activity[data-state=done] .kcl-activity-card{animation:kcl-busy-done .72s ease-out both}
+  @keyframes kcl-busy-turn{to{transform:rotate(1turn)}}
+  @keyframes kcl-busy-in{from{opacity:0}to{opacity:1}}
+  @keyframes kcl-busy-done{0%{opacity:0;transform:translateY(-5px) scale(.95)}22%,74%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-4px)}}
+}
+@media(prefers-reduced-motion:reduce){
+  #kcl-activity span{border-color:currentColor}
+  #kcl-activity:not([data-state=done]) span{display:none}
+}

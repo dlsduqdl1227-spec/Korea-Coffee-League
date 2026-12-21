@@ -121,7 +121,13 @@
         return retryDelay_(attempt + 1, err && err.retryAfterMs).then(function(){ return run(attempt + 1); });
       });
     }
+    var finishMotion;
+    try { finishMotion = window.KCLPageMotion?.track?.(action); } catch (_) {}
+    function settleMotion(ok) {
+      try { if (finishMotion) finishMotion(ok); } catch (_) {}
+    }
     var promise = run(0).then(function(data){
+      settleMotion(data && data.success === true);
       if (sharedRead) pendingListReads_.delete(key);
       if (mutation) readGeneration_++;
       if (data.success && typeof window.KCLInvalidateEvaluationViews === 'function' &&
@@ -131,6 +137,7 @@
       }
       return data;
     }, function(error){
+      settleMotion(false);
       if (sharedRead) pendingListReads_.delete(key);
       if (mutation) readGeneration_++;
       throw error;

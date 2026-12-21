@@ -38,6 +38,8 @@ test('KCR phone: station selection, empty round, fair start, practice management
   await entries.nth(2).locator('[data-station-select]').tap();
   assert.equal(await panel.locator('details.station-editor[open]').count(),0);
   assert.equal(await panel.locator('[data-station-select]:checked').count(),2);
+  assert.notEqual(await entries.nth(0).evaluate(el=>getComputedStyle(el).borderColor),
+    await entries.nth(1).evaluate(el=>getComputedStyle(el).borderColor),'only checked stations get the selected border');
   assert.equal(await panel.locator('[data-station-dirty=true]').count(),0);
   await screen('station');
   await p.evaluate(()=>{window.confirm=()=>false;});

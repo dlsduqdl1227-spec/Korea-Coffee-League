@@ -93,7 +93,7 @@ body :is(#pAdmin,#pTeam) [data-kcr-station-manager] details.station-editor{
   margin:0!important;border-radius:18px!important;border:1px solid #c9cbd2!important;
   min-width:0!important;background:#fff!important;padding:0!important
 }
-body :is(#pAdmin,#pTeam) [data-kcr-station-manager] details.station-editor:has(:checked){
+body :is(#pAdmin,#pTeam) [data-kcr-station-manager] details.station-editor:has([data-station-select]:checked){
   border-color:#232429!important;box-shadow:inset 0 0 0 1px #232429;background:#f6f7fa!important
 }
 body :is(#pAdmin,#pTeam) [data-kcr-station-manager] details.station-editor[open]{grid-column:1/-1}

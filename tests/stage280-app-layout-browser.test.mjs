@@ -55,11 +55,13 @@ try{
   sample.hidden=true;document.body.append(sample);
   const colors=[
    ['.kcl-home','backgroundColor','bg'],
-   ['.home-welcome','backgroundColor','paper'],
+   ['.home-welcome','backgroundColor','action'],
    ['.home-welcome','borderTopColor','line'],
-   ['#home-title','color','ink'],
+   ['#home-title','color','paper'],
    ['.home-welcome-brand','backgroundColor','action'],
-   ['.home-role-card','backgroundColor','paper'],
+   ['.home-role-card:first-child','backgroundColor','action'],
+   ['.home-role-card:first-child','color','paper'],
+   ['.home-role-card:nth-child(2)','backgroundColor','paper'],
    ['.home-role-arrow','backgroundColor','tint'],
    ['.home-guide-item img','backgroundColor','action'],
    ['.home-guide-item p','color','muted'],
@@ -91,7 +93,7 @@ try{
  }
  for(const width of [768,1440]){
   const {hero,heading,logo,nav}=await measureHome(home,width,900);
-  assert.ok(logo.y+logo.height<=heading.y&&hero.y+hero.height<nav.y,'horizontal branding sits above the title and menu');
+  assert.ok(logo.y+logo.height<=heading.y&&heading.y+heading.height<nav.y&&nav.y<hero.y+hero.height,'menu overlaps the dark base without covering the title');
   assert.ok(Math.abs(logo.x-heading.x)<1&&Math.abs(logo.width-heading.width)<1,'the logo and headline share the same horizontal bounds');
   const tops=await home.locator('.home-role-nav a:visible').evaluateAll(cards=>cards.map(card=>card.getBoundingClientRect().top));
   assert.equal(tops[0],tops[1],'judge and player entrances sit together on desktop');

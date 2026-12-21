@@ -92,6 +92,51 @@ test('in-app views animate only when they change and preserve input, focus and l
   }finally{await qa.close();}
 });
 
+test('mobile feedback follows the actual save, prevents repeat taps and releases on failure',async t=>{
+  const qa=await createBrowserFixture();
+  t.after(()=>qa.close());
+  const page=await qa.page(390,844,{isMobile:true,hasTouch:true});
+  await page.goto(qa.origin+'/assessment/');
+  const saves=[];
+  await page.route('**/api/rpc*',async route=>{
+    if(route.request().postDataJSON()?.action!=='saveKcrStationSettings')return route.continue();
+    saves.push(reply=>route.fulfill({status:200,json:reply}));
+  });
+  await page.evaluate(()=>{
+    const button=document.createElement('button');
+    button.id='save-check';
+    button.onclick=()=>{
+      window.qaCommits=(window.qaCommits||0)+1;
+      google.script.run.withSuccessHandler(()=>{}).withFailureHandler(()=>{}).saveKcrStationSettings({});
+    };
+    document.body.append(button);
+    document.getElementById('kcl-login-email').value='keep@example.test';
+    button.click();button.click();
+  });
+  const wait=async count=>{
+    for(let i=0;i<100&&saves.length<count;i++)await page.waitForTimeout(25);
+    assert.equal(saves.length,count);
+  };
+  await wait(1);
+  const button=page.locator('#save-check'),status=page.locator('#kcl-activity');
+  assert.equal(await page.evaluate(()=>window.qaCommits),1);
+  assert.equal(await button.getAttribute('aria-busy'),'true');
+  assert.equal(await status.getAttribute('data-state'),'work');
+  assert.equal(await status.evaluate(el=>getComputedStyle(el).pointerEvents),'none');
+  await saves[0]({success:false,message:'retry'});
+  await status.waitFor({state:'hidden'});
+  assert.equal(await button.getAttribute('aria-busy'),null);
+  assert.equal(await page.locator('#kcl-login-email').inputValue(),'keep@example.test');
+  await button.evaluate(el=>el.click());
+  await wait(2);
+  await saves[1]({success:true});
+  await page.waitForFunction(()=>document.getElementById('kcl-activity').dataset.state==='done');
+  assert.equal(await status.innerText(),'저장 완료');
+  await status.waitFor({state:'hidden'});
+  assert.equal(await button.getAttribute('aria-busy'),null);
+  assert.equal(await page.evaluate(()=>window.qaCommits),2);
+});
+
 test('reduced motion, blocked assets and non-navigation clicks leave pages usable',async()=>{
   const qa=await createBrowserFixture();
   try{
