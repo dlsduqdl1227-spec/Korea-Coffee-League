@@ -148,6 +148,11 @@ try{
  const signupLink=phone.getByRole('link',{name:'회원가입',exact:true});
  await signupLink.tap();
  await phone.getByRole('button',{name:'가입 신청',exact:true}).waitFor();
+ assert.deepEqual(await auditTextContrast(phone,'#account-request'),[],'signup labels and placeholders are readable');
+ assert.ok(await phone.locator('#account-name').evaluate(el=>{
+  const hint=getComputedStyle(el,'::placeholder');
+  return hint.opacity==='1'&&hint.color===getComputedStyle(document.querySelector('#account-intro')).color;
+ }),'the name hint uses the account text palette instead of the browser default');
  assert.equal(await phone.locator('#account-back').getAttribute('href'),'/');
  const email='coffeemagazine@coffeero.com';
  for(const hash of ['privacy','usage']){

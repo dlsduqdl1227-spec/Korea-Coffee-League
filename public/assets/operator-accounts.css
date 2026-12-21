@@ -12,6 +12,9 @@
   box-sizing:border-box;width:100%;max-width:100%;min-height:48px;margin:0;padding:10px 12px;
   border-radius:9px;border:1px solid #cbc9c3;background:#fff;color:#252423;font:inherit;font-size:16px;
 }
+.kcl-account-layout .kcl-account-field input::placeholder{
+  color:var(--kcl-shell-muted,#50535c);opacity:1
+}
 .kcl-credential-entry input:focus,.kcl-account-field input:focus{
   outline:2px solid #74706a;outline-offset:2px
 }
