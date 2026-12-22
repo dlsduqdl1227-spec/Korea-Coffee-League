@@ -20,7 +20,7 @@ try{
   const submitHead=async(actor,score)=>{
     const submission={...stationSubmission(actor,stations[1],score*7),round:'결선'};
     submission.rows.forEach((row,index)=>{
-      const value=score+index*.2;
+      const value=score-index*.2;
       Object.assign(row.extraFields,{총점:Number((value*7).toFixed(2)),
         'Flavor(플레이버)':value,'Aftertaste(에프터테이스트)':value,'Acidity(산미)':value,
         'Sweetness(단맛) ×2':value,'Mouthfeel(마우스필)':value,'Overall(오버롤)':value,
@@ -29,7 +29,7 @@ try{
     await api.rpc('submitScores',submission);
   };
   await submitHead(judges[0],3);await submitHead(head2,4);
-  await api.rpc('submitScores',{...stationSubmission(outsider,stations[2],42),round:'결선'});
+  await api.rpc('submitScores',{...stationSubmission(outsider,stations[2],35),round:'결선'});
   const config=(await api.rpc('getConfig')).configs;
   let baseline;
   for(const width of [360,768,1440]){
@@ -64,11 +64,11 @@ try{
       await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
     }else await page.locator('#kcr-review-next').click();
     assert.match(await comparison.locator('h3').innerText(),/참가자 2번/);
-    assert.ok((await comparison.innerText()).includes('평균 '+(width===360?'25.90':'29.40')),'unrefreshed cup retains its own snapshot, never cup 1 data');
+    assert.ok((await comparison.innerText()).includes('평균 '+(width===360?'23.10':'26.60')),'unrefreshed cup retains its own snapshot, never cup 1 data');
     await page.locator('#kcr-review-compare-refresh').click();
     await page.waitForFunction(()=>!document.getElementById('kcr-review-compare-refresh').disabled);
     assert.match(await comparison.innerText(),/헤드 3명/);
-    assert.match(await comparison.innerText(),/평균 29\.40/);
+    assert.match(await comparison.innerText(),/평균 26\.60/);
     const check=await inspectPage(page);assert.equal(check.pageOverflow,false);assert.deepEqual(check.overflow,[]);
     await page.screenshot({path:'tmp/stage258-qa/kcr-head-comparison-'+width+'.png'});
     await comparison.scrollIntoViewIfNeeded();
@@ -89,8 +89,8 @@ try{
       const stats=item._stddev;
       assert.equal(stats.round,'결선');assert.equal(stats.stationId,stations[1].id);
       assert.equal(stats.headCount,3);assert.equal(stats.judgeCount,3);
-      assert.equal(stats.headTotalAvg,item.unit==='1'?28:29.4);assert.equal(stats.headTotalStddev,5.7155);
-      for(const metric of stats.metrics){assert.equal(metric.headCount,3);assert.equal(metric.headAvg,item.unit==='1'?4:4.2);assert.equal(metric.headStddev,.8165);}
+      assert.equal(stats.headTotalAvg,item.unit==='1'?28:26.6);assert.equal(stats.headTotalStddev,5.7155);
+      for(const metric of stats.metrics){assert.equal(metric.headCount,3);assert.equal(metric.headAvg,item.unit==='1'?4:3.8);assert.equal(metric.headStddev,.8165);}
       assert.equal(stats.judges.filter(j=>j.isCurrentJudge).length,1);
       assert.ok(stats.judges.every(j=>j.comment.includes('결선 컵 '+item.unit)));
     }

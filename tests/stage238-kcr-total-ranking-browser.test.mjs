@@ -19,7 +19,7 @@ try {
     const first = page.locator('#ranking-list .rank-row').first();
     assert.equal(await first.locator('.rank-score').innerText(),'84');
     assert.match(await first.innerText(),/심사위원 총점 합산/);
-    assert.equal(await page.locator('#ranking-list .rank-row').nth(2).locator('.rank-score').innerText(),'42');
+    assert.equal(await page.locator('#ranking-list .rank-row').nth(2).locator('.rank-score').innerText(),'35');
     assert.equal((await inspectPage(page)).pageOverflow,false);
     await page.screenshot({path:`tmp/stage238-qa/ranking-${width}.png`,fullPage:true});
     await first.click();

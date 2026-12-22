@@ -2094,8 +2094,22 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <link rel="stylesheet" href="/assets/assessment-mono.css?v=375" media="screen">
 <script defer src="/assets/practice-history.js?v=373"></script>
 <style>
-#official-clock{margin:auto;padding:22px;border:0;border-radius:22px;color:#1d1d1f;background:#fff;width:min(92vw,410px);max-height:90dvh;overflow:auto}
-#official-clock::backdrop{background:rgba(18,18,21,.48)}
+#official-clock,#eval-ruling-dialog{margin:auto;padding:22px;border:0;border-radius:22px;color:#1d1d1f;background:#fff;width:min(92vw,410px);max-height:90dvh;overflow:auto}
+#official-clock::backdrop,#eval-ruling-dialog::backdrop{background:rgba(18,18,21,.48)}
+.eval-wrap .eval-header .eval-ruling-open{position:absolute;top:calc(var(--safe-top) + 6px);right:max(12px,var(--safe-right));z-index:5;width:auto;height:40px;min-height:40px;padding:0 15px;margin:0;border-radius:22px;background:#fff;border:1px solid #a2a2aa;color:#252528;font-size:14px;font-weight:700}
+.eval-ruling-open[hidden]{display:none!important}
+.eval-wrap.active:has(>.cup-flow-tools:not([hidden])) .eval-header .eval-ruling-open{top:max(var(--safe-top),6px);right:calc(max(var(--safe-right),10px) + 84px);min-height:44px;border-radius:10px;padding-inline:8px;white-space:nowrap}
+.eval-wrap.active:has(.eval-ruling-open)>.cup-flow-tools:not([hidden]){width:76px!important;padding-inline:4px!important}
+@media (orientation:landscape) and (min-width:540px) and (max-height:540px){
+  .eval-wrap.active:has(>.cup-flow-tools:not([hidden])) .eval-header .eval-ruling-open{position:static;flex:none}
+}
+.eval-header .eval-ruling-open[data-dq="true"]{background:#9a1d25;color:white}
+#eval-ruling-dialog form{display:grid;gap:16px;text-align:left}
+#eval-ruling-dialog h2{font-size:20px}
+#eval-ruling-dialog label{display:flex;align-items:center;gap:12px;font-size:16px;min-height:44px}
+#eval-ruling-dialog textarea{width:100%;resize:vertical;min-height:100px;margin:0;font-size:16px;color:#18181a;background:#fff;border-radius:14px;border:1px solid #909096;padding:12px}
+#eval-ruling-dialog textarea:disabled{background:#f3f3f5}
+#eval-ruling-dialog .clock-buttons button{margin:0;border-radius:14px}
 #clock-form{display:grid;gap:15px;text-align:left}
 #clock-form h2{font-size:20px;letter-spacing:-.03em}
 #clock-form label{font-size:15px;font-weight:650;color:#232326}
@@ -2316,6 +2330,14 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
     <div id="review-list"></div>
   </div>
 </div>
+<dialog id="eval-ruling-dialog" aria-labelledby="ruling-title">
+  <form>
+    <h2 id="ruling-title">실격 판정</h2>
+    <label class="clock-check"><input type="checkbox">실격 처리</label>
+    <textarea maxlength="160" aria-label="실격 사유" placeholder="실격 사유를 입력하세요"></textarea>
+    <div class="clock-buttons"><button type="button" class="btn-outline" onclick="this.closest('dialog').close()">취소</button><button type="submit" class="btn">적용</button></div>
+  </form>
+</dialog>
 <dialog id="official-clock" aria-labelledby="clock-title">
   <form id="clock-form">
     <h2 id="clock-title">선수별 판정</h2>
@@ -5816,11 +5838,12 @@ function updateSelectReviewButton_() {
   }
 }
 var _evalDisqualificationState = {};
-function evalDisqState_(code) {
+function evalDisqState_(code, write) {
   var c = String(code || (_selComp && _selComp.code) || '').toUpperCase();
   if (c==='KCR' && _cupping && _cupping.cups && _cupping.cups[_cupping.currentIdx]) {
     var cup = _cupping.cups[_cupping.currentIdx];
-    return cup.ruling || (cup.ruling={disqualified:false,reason:''});
+    if (write && !cup.ruling) cup.ruling={disqualified:false,reason:''};
+    return cup.ruling || {disqualified:false,reason:''};
   }
   if (!_evalDisqualificationState[c]) _evalDisqualificationState[c] = { disqualified:false, reason:'' };
   return _evalDisqualificationState[c];
@@ -5843,38 +5866,48 @@ function evalDisqualificationExtraFields_(code, autoDisqualified, autoReason) {
   var info = evalDisqualificationPayload_(code, autoDisqualified, autoReason);
   return { '실격여부': info.disqualified ? 'Y' : 'N', '실격사유': info.reason };
 }
-function renderEvaluationDisqualification_(code, evalId, anchorSelector) {
-  var c = String(code || (_selComp && _selComp.code) || '').toUpperCase();
-  var content = document.querySelector('#' + evalId + ' .eval-content');
-  if (!content) return;
-  var id = 'eval-disq-panel-' + c.toLowerCase();
-  var old = document.getElementById(id);
-  if (!canEditDisqualificationForCode_(c) || (c==='KCR' && _cupping.isCalibrationMode) || (c==='MOB' && isMobHeadRole_())) {
-    if (old && old.parentNode) old.parentNode.removeChild(old);
+function renderEvaluationDisqualification_(code, evalId) {
+  var c=String(code||'').toUpperCase();
+  var header=document.querySelector('#'+evalId+' .eval-header');
+  if(!header)return;
+  var id='eval-disq-panel-'+c.toLowerCase(),button=document.getElementById(id);
+  if(!canEditDisqualificationForCode_(c) || (c==='KCR' && (_cupping.isCalibrationMode || !_cupping.cups[_cupping.currentIdx])) || (c==='MOB' && isMobHeadRole_())){
+    if(button)button.remove();
     return;
   }
-  var st = evalDisqState_(c);
-  var panel = old || document.createElement('div');
-  panel.id = id;
-  panel.className = 'review-disq-panel eval-disq-panel';
-  panel.innerHTML =
-    '<div class="review-disq-row">' +
-      '<div class="review-disq-label">' + (c==='KCR' ? escHtml(_cupping.cups[_cupping.currentIdx].cupNumber)+'번 컵 · ' : '') + '수동 실격 처리</div>' +
-      '<div class="review-disq-actions">' +
-        '<button type="button" class="review-disq-btn' + (st.disqualified ? ' on-y' : '') + '" onclick="setEvaluationDisqualification_(\'' + c + '\',true)">실격</button>' +
-        '<button type="button" class="review-disq-btn' + (!st.disqualified ? ' on-n' : '') + '" onclick="setEvaluationDisqualification_(\'' + c + '\',false)">정상</button>' +
-      '</div>' +
-    '</div>' +
-    '<div class="review-disq-reason"><div class="review-field-label">실격 사유</div>' +
-      '<textarea id="eval-disq-reason-' + c.toLowerCase() + '" oninput="setEvaluationDisqualificationReason_(\'' + c + '\',this.value)" placeholder="실격 사유를 입력하세요">' + escHtml(st.reason || '') + '</textarea>' +
-    '</div>' +
-    '<div class="review-edit-help" style="margin-top:10px;margin-bottom:0">헤드 심사위원·팀장·관리자 전용 판정입니다.</div>';
-  if (!old) {
-    var anchor = anchorSelector ? content.querySelector(anchorSelector) : null;
-    // A step's submit button can be nested in its own section.
-    if (anchor) anchor.before(panel);
-    else content.appendChild(panel);
+  if(!button){
+    button=document.createElement('button');
+    button.type='button';button.id=id;button.className='eval-ruling-open';
+    button.setAttribute('aria-haspopup','dialog');
+    button.onclick=function(){openEvaluationRuling_(c,evalId);};
+    header.insertBefore(button,header.lastElementChild);
   }
+  var st=evalDisqState_(c);
+  button.textContent=st.disqualified?'실격 적용':'실격 판정';
+  button.setAttribute('data-dq',String(!!st.disqualified));
+  button.hidden=c==='KBC'&&document.getElementById('kbc-separate-clock').checked;
+}
+function openEvaluationRuling_(code,evalId){
+  if(!canEditDisqualificationForCode_(code))return;
+  var box=document.getElementById('eval-ruling-dialog');
+  var state=evalDisqState_(code);
+  var cup=code==='KCR'?_cupping.cups[_cupping.currentIdx]:null;
+  var check=box.querySelector('input'),reason=box.querySelector('textarea');
+  box.querySelector('h2').textContent=(cup?cup.cupNumber+'번 컵':code)+' · 실격 판정';
+  check.checked=!!state.disqualified;
+  reason.value=state.reason||'';
+  check.onchange=function(){reason.disabled=!check.checked;};
+  check.onchange();
+  box.querySelector('form').onsubmit=function(e){
+    e.preventDefault();
+    if(!canEditDisqualificationForCode_(code)||!document.getElementById(evalId).classList.contains('active')||
+        (cup&&cup!==_cupping.cups[_cupping.currentIdx])){box.close();return;}
+    setEvaluationDisqualification_(code,check.checked);
+    setEvaluationDisqualificationReason_(code,check.checked?reason.value.trim():'');
+    box.close();
+    kclSaveActiveEvalDraftNow_(true);
+  };
+  box.showModal();
 }
 function rerenderCurrentEvaluationDisqualification_(code) {
   var map = {KCR:'evalCupping', KCAC:'evalKcac', KBC:'evalKbc', MOB:'evalMob', IKRC:'evalIkrc', MOC:'evalMoc', KTCC:'evalKtcc'};
@@ -5891,7 +5924,7 @@ function rerenderCurrentEvaluationDisqualification_(code) {
 }
 function setEvaluationDisqualification_(code, flag) {
   if (!canEditDisqualificationForCode_(code)) return;
-  var st = evalDisqState_(code);
+  var st = evalDisqState_(code,true);
   st.disqualified = !!flag;
   if (!st.disqualified) st.reason = '';
   rerenderCurrentEvaluationDisqualification_(code);
@@ -5900,7 +5933,7 @@ function setEvaluationDisqualification_(code, flag) {
 }
 function setEvaluationDisqualificationReason_(code, reason) {
   if (!canEditDisqualificationForCode_(code)) return;
-  var st = evalDisqState_(code);
+  var st = evalDisqState_(code,true);
   st.reason = String(reason || '');
 }
 function getAccessCodes() {

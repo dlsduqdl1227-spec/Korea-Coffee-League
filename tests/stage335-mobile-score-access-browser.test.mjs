@@ -110,10 +110,17 @@ test('mobile assessment steps find unopened sections without clearing fields or 
     await slider.evaluate(el=>{el.value='0';el.dispatchEvent(new Event('input',{bubbles:true}));});
     assert.equal(await page.evaluate(()=>_cupping.cups[0].flavor),1);
     assert.equal(await page.locator('#eval-disq-panel-kcr').count(),0);
-    assert.deepEqual(await page.evaluate(()=>{
+    await page.evaluate(()=>{
       _judge={name:'모의 헤드',type:'JUDGE',role:'헤드 심사위원',access:'KCR',roleMap:{KCR:'헤드 심사위원'}};
-      setEvaluationDisqualification_('KCR',true);
-      setEvaluationDisqualificationReason_('KCR','모의 판정');
+      rerenderCurrentEvaluationDisqualification_('KCR');
+    });
+    await page.locator('#eval-disq-panel-kcr').tap({timeout:4000});
+    const ruling=page.locator('#eval-ruling-dialog');
+    await ruling.locator('input').check();
+    await ruling.locator('textarea').fill('모의 판정');
+    await page.screenshot({path:out+'/ruling-mobile.png'});
+    await ruling.locator('[type=submit]').tap({timeout:4000});
+    assert.deepEqual(await page.evaluate(()=>{
       switchCuppingCup(1);
       const second=evalDisqualificationPayload_('KCR').disqualified;
       switchCuppingCup(0);
