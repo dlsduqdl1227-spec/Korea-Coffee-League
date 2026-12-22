@@ -13,7 +13,12 @@ async function openAdmin(qa,api,width=1440){
   const page=await qa.page(width,1100);
   await page.addInitScript(actor=>{localStorage.setItem('kclAdminActor',JSON.stringify(actor));localStorage.setItem('kclAssessmentSession',JSON.stringify({judgeToken:actor.judgeToken}));},api.actor);
   await page.goto(qa.origin+'/assessment/?admin=1#all-backup');
-  await page.locator('#pAdmin.active').waitFor();await page.locator('#all-backup-start').waitFor();return page;
+  await page.locator('#pAdmin.active').waitFor();
+  await page.locator('#all-backup-start').waitFor();
+  assert.equal(await page.locator('#admin-tab-planning').getAttribute('aria-pressed'),'true');
+  assert.equal(await page.locator('#admin-section-run').isVisible(),false);
+  await page.waitForFunction(()=>document.getElementById('all-backup-start').getBoundingClientRect().bottom<=innerHeight);
+  return page;
 }
 
 test('one download contains all original records plus seven readable Excel workbooks, without altering any competition',async()=>{

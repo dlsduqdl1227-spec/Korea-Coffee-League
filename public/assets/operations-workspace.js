@@ -13,6 +13,12 @@
  });
  const requestedStep=new URLSearchParams(location.search).get('step');
  if(isAdminCenterEntry_()&&requestedStep==='run')_adminPreferredSection='run';
+ // The dedicated backup link must stay reachable without opening the results tab.
+ if(isAdminCenterEntry_()&&location.hash==='#all-backup'){
+   const backup=by('all-backup');
+   panel.querySelector('.ops-header').after(backup);
+   nav.addEventListener('click',()=>by('all-backup-tools').append(backup),{once:true});
+ }
  const current=panel.querySelector('.ops-current');
  function selectAdminCompetition(code){selected=code;refresh();}
  function refresh(){
