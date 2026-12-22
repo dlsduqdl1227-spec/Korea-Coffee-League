@@ -2035,7 +2035,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <script src="/assets/vendor/qrcode.min.js?v=stage112"></script>
 <script src="/assets/kcac-2027-rules.js?v=369"></script>
 <script src="/assets/kcac-artwork.js?v=372"></script>
-<script src="/assets/kcac-2027.js?v=372"></script>
+<script src="/assets/kcac-2027.js?v=378"></script>
 <link rel="stylesheet" href="/assets/kcac-2027.css?v=370">
 <script src="/assets/judge-role-preview-frame.js?v=369"></script>
 <script src="/assets/kcl-api-shim.js?v=stage374"></script>
@@ -2059,7 +2059,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <link rel="stylesheet" href="/assets/kcr-viewport.css?v=228">
 <script defer src="/assets/kcr-viewport.js?v=228"></script>
 <link rel="stylesheet" href="/assets/station-manager.css?v=373">
-<script defer src="/assets/station-manager.js?v=373"></script>
+<script defer src="/assets/station-manager.js?v=378"></script>
 <link rel="stylesheet" href="/assets/touch-controls.css?v=252">
 <link rel="stylesheet" href="/assets/smart-tag-picker.css?v=260">
 <script defer src="/assets/smart-tag-picker.js?v=359"></script>
@@ -2067,7 +2067,9 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <link rel="stylesheet" href="/assets/operational-health.css?v=278">
 <link rel="stylesheet" href="/assets/evaluation-attribute-layout.css?v=20261214">
 <link rel="stylesheet" href="/assets/competition-planning.css?v=353">
-<script src="/assets/competition-planning.js?v=369"></script>
+<link rel="stylesheet" href="/assets/event-desk.css?v=378">
+<script defer src="/assets/event-desk.js?v=378"></script>
+<script src="/assets/competition-planning.js?v=378"></script>
 <script src="/assets/evaluation-navigation.js?v=328"></script>
 <link rel="stylesheet" href="/assets/mobile-score-flow.css?v=362">
 <script src="/assets/mobile-score-flow.js?v=366"></script>
@@ -2417,6 +2419,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
     </div>
   </div>
 
+  <div id="rank-event-desk"></div>
   <div id="ranking-list"></div>
   <div class="divider"></div>
   <button type="button" id="ranking-back-btn" hidden aria-hidden="true" tabindex="-1">뒤로가기</button>
@@ -5378,6 +5381,13 @@ function installBrowserBackGuard_() {
     pushGuardState_();
   } catch (e) {}
   window.addEventListener('popstate', function() {
+    const modal=Array.from(document.querySelectorAll('dialog[open]')).pop();
+    if(modal){
+      pushGuardState_();
+      if(modal.requestExit)modal.requestExit();
+      else if(modal.dispatchEvent(new Event('cancel',{cancelable:true})))modal.close();
+      return;
+    }
     if (!shouldBlockBrowserBack_()) return;
     pushGuardState_();
     goBackContext_();
@@ -5425,6 +5435,7 @@ function showEval(id) {
 }
 function hideEval() {
   ++_evaluationViewGeneration;
+  kclDraftIndicator_(kclActiveEvalEl_(),false);
   clearTimeout(_kclDraftSaveTimer);
   document.querySelectorAll('.eval-wrap').forEach(function(e){ e.classList.remove('active'); });
   if (_kcac.raf) { cancelAnimationFrame(_kcac.raf); _kcac.raf = null; }
@@ -5693,7 +5704,7 @@ function openOfficialClock_(code,round){
     reason.hidden=!dq.checked;
     reason.value=dq.checked?row.reason:'';
     busy(false);
-    status.textContent=row?(row.dq?'실격 · '+row.reason:row.time||row.penalty?'현재 시간 감점 '+row.penalty+'점':'판정 전'):'평가가 제출된 선수를 선택하세요.';
+    status.textContent=!row?'등록된 선수를 선택하세요.':row.stale?'선수 배정 변경 · 판정을 다시 입력하세요.':(row.preliminary?'첫 평가 제출 시 반영 · ':'')+(row.dq?'실격 · '+row.reason:row.time||row.penalty?'시간 감점 '+row.penalty+'점':'판정 전');
   }
   unit.onchange=select;
   dq.onchange=()=>{reason.hidden=!dq.checked;};
@@ -5709,10 +5720,10 @@ function openOfficialClock_(code,round){
     rows=res.list;
     for(const row of rows){
       const label=row.dq?'실격':row.time?row.time:row.penalty?'감점 '+row.penalty+'점':'미입력';
-      unit.add(new Option(row.unit+'번 · '+label,row.unit));
+      unit.add(new Option(row.unit+'번 · '+(row.stale?'배정 확인':row.preliminary?'평가 전 · '+label:label),row.unit));
     }
     select();
-    if(!rows.length)status.textContent='이 라운드에 제출된 평가가 없습니다.';
+    if(!rows.length)status.textContent='이 라운드에 배정된 선수가 없습니다.';
   }).getOfficialClock(scope,actor);
   form.onsubmit=event=>{
     event.preventDefault();
@@ -5721,7 +5732,7 @@ function openOfficialClock_(code,round){
     const raw=time.value.trim().replace(/[:.\s분초]/g,'');
     if(raw&&!/^\d{2}[0-5]\d(?:\d{1,2})?$/.test(raw)){error('분·초를 4자리로 입력해주세요. 예: 0705');return;}
     const formatted=raw?raw.slice(0,2)+'분'+raw.slice(2,4)+(raw.length>4?'.'+raw.slice(4):'')+'초':'';
-    if(!confirm(code+' '+scope.round+' · '+row.unit+'번\n'+(formatted||'경기시간 미입력')+(dq.checked?' · 실격':'')+'\n이 판정을 순위에 반영할까요?'))return;
+    if(!confirm(code+' '+scope.round+' · '+row.unit+'번\n'+(formatted||'경기시간 미입력')+(dq.checked?' · 실격':'')+'\n'+(row.preliminary?'첫 평가에 반영할 판정을 미리 저장할까요?':'이 판정을 순위에 반영할까요?')))return;
     busy(true);status.textContent='저장 중입니다.';
     google.script.run.withFailureHandler(error).withSuccessHandler(res=>{
       if(!active())return;
@@ -6717,12 +6728,13 @@ function adminRenderPlanningCards_(){
 }
 function debriefPublicationCardHtml_(cfg,prefix){
   var id=prefix+'-debrief-'+cfg.code;
-  return '<section class="ops-publication"><h3>선수 디브리핑</h3>'+debriefPublicationControlHtml_(cfg,prefix)+
+  return '<section class="ops-publication"><h3>선수 디브리핑</h3><button type="button" data-submission-desk>제출 현황 · 마감 점검</button>'+debriefPublicationControlHtml_(cfg,prefix)+
     '<label class="ops-toggle"><input type="checkbox" id="'+id+'" '+(cfg.debriefing?'checked':'')+'> 선택한 단계 공개</label>'+
     '<button type="button" data-debrief-publication-save>공개 설정 저장</button><p role="status"></p></section>';
 }
 function bindDebriefPublicationCard_(card,cfg,prefix){
   var section=card.querySelector('.ops-publication'),save=section.querySelector('[data-debrief-publication-save]'),status=section.querySelector('[role=status]');
+  section.querySelector('[data-submission-desk]').onclick=()=>KCLEventDesk.details(cfg.code,cfg.currentRound,adminActorPayload_());
   save.onclick=async function(){
     if(save.disabled)return;
     var draft={code:cfg.code,debriefing:section.querySelector('input[type=checkbox]').checked,
@@ -6730,6 +6742,9 @@ function bindDebriefPublicationCard_(card,cfg,prefix){
     var fields=Array.from(section.querySelectorAll('button,input,select'));
     fields.forEach(function(field){field.disabled=true;});status.textContent='공개 설정을 저장합니다.';
     try{
+      if(draft.debriefing&&!await KCLEventDesk.check(cfg.code,draft.optionSettings.debriefingPhases,adminActorPayload_())){
+        status.textContent='공개 설정은 변경하지 않았습니다.';return;
+      }
       var res=await KCLAccount.rpc('updateCompetitionAdminSettings',[draft,adminActorPayload_()]);
       if(!res.success)throw Error(res.message);
       cfg.debriefing=draft.debriefing;cfg.debriefingPhases=draft.optionSettings.debriefingPhases;
@@ -7183,7 +7198,8 @@ function goEval() {
 }
 
 function backToSelect() {
-  if (!confirm('대회 선택 화면으로 돌아갑니다. 입력 중인 데이터는 사라집니다.')) return;
+  if(!confirmLeavingWork_('대회 선택 화면으로 이동'))return;
+  try{kclSaveActiveEvalDraftNow_(true);}catch(e){}
   goHomePanel_();
 }
 
@@ -11856,6 +11872,7 @@ function goRankingByCode(code, name, round, ktccStage) {
   if (rankingPdfButton) rankingPdfButton.textContent = rankingCode === 'MOB' ? 'Top 12 순위 PDF 저장' : (rankingCode === 'KCR' ? 'Top 40 순위 PDF 저장' : '순위 PDF 저장');
   document.getElementById('ranking-title').textContent = (name || code) + ' ' + rankingLabel;
   document.getElementById('ranking-sub').textContent = '조회 라운드: ' + competitionRoundLabel_(rankingCode, selectedRound)+(ktccStage?' · '+ktccStage:'');
+  document.getElementById('rank-event-desk').textContent='';
   if (!cachedRanking) document.getElementById('ranking-list').innerHTML = '';
   document.getElementById('rank-summary-title').textContent = rankingCode === 'KCR' ? '전체 순위표' : '순위표';
   if (cachedRanking) {
@@ -11949,6 +11966,7 @@ function renderRanking(res) {
   renderKbcFinalistEntry_(res);
   var list = (res.ranking || []).filter(function(item){ return !res.selectedRound || item.round === res.selectedRound; });
   var rankingCode = String(res.compCode || '').toUpperCase();
+  if(window.KCLEventDesk&&(isAdminRole()||isTeamLeaderForCode_(rankingCode)))KCLEventDesk.ranking(res,list,adminActorPayload_(),refreshRanking_);
   if(typeof ktccRenderRankingStages_==='function')ktccRenderRankingStages_(rankingCode,res.finalFormat==='points'?'':res.selectedRound,res.selectedKtccStage,res.ktccStageCounts);
   document.getElementById('rank-summary-sub').textContent =
     (res.selectedRound ? res.selectedRound + ' · ' : '')+(res.selectedKtccStage?res.selectedKtccStage+' · ':rankingCode==='KTCC'&&res.selectedRound==='결선'?'진출 단계별 최종 순위 · ':'') + '총 ' + list.length + '개 항목' + (rankingCode === 'KCR' ? ' · 전체 순위 표시' : '') + ' · 단위: ' + (res.unitLabel || '-') + (res.tieBreakRule ? ' · 동점 기준: ' + res.tieBreakRule : '');
@@ -11998,7 +12016,7 @@ function renderRanking(res) {
       var row = document.createElement('div');
       row.className = 'rank-row' + (item.disqualified ? ' disqualified' : '');
       row.setAttribute('data-ranking-position', String(item.rank == null ? '' : item.rank));
-      var rankClass = '';
+      var rankClass = item.recheck?.pending?' pending':'';
       if (!item.disqualified && item.rank === 1) rankClass = ' gold';
       else if (!item.disqualified && item.rank === 2) rankClass = ' silver';
       else if (!item.disqualified && item.rank === 3) rankClass = ' bronze';
@@ -13586,14 +13604,10 @@ function kcacSplitFinalPanel_() {
 }
 function bindKcac27Panel_(div,action){
   action.textContent='대회 평가 시작';
-  const assign=document.createElement('button');
-  assign.textContent='심사팀 배정';assign.dataset.act='kcac-panel';
-  assign.onclick=()=>KCLArt.manage();
   const prepare=document.createElement('div');
   prepare.className='admin-comp-actions kc-prepare';
   const title=document.createElement('h3');title.textContent='심사 준비';
   div.querySelector('.ops-group-title').before(title,prepare);
-  prepare.append(assign);
   if(_judge.managedBlindCodes?.includes('KCAC')){
     const photo=document.createElement('button');
     photo.type='button';photo.textContent='선수 사진';photo.dataset.act='kcac-photos';
@@ -20981,14 +20995,33 @@ function kclDraftStatus_(msg, isErr) {
     var pill = document.getElementById('kcl-draft-pill');
     if (!pill) return;
     pill.textContent = msg || '자동 임시저장 완료';
+    pill.setAttribute('role',isErr?'alert':'status');
+    const header=kclActiveEvalEl_()?.querySelector('.eval-header');
+    if(isErr&&header)header.after(pill);
+    else if(pill.parentElement!==document.body)document.body.append(pill);
+    if(isErr){
+      const retry=document.createElement('button');
+      retry.type='button';retry.textContent='다시 저장';retry.onclick=()=>kclSaveActiveEvalDraftNow_(false);
+      pill.append(retry);
+    }
     pill.className = 'kcl-draft-pill on' + (isErr ? ' err' : '');
     _kclDraftLastStatusAt = Date.now();
     setTimeout(function(){
-      if (Date.now() - _kclDraftLastStatusAt >= 1100) pill.classList.remove('on');
+      if (!pill.classList.contains('err')&&Date.now() - _kclDraftLastStatusAt >= 1100) pill.classList.remove('on');
     }, 1400);
   } catch(e) {}
 }
 function kclActiveEvalEl_() { return document.querySelector('.eval-wrap.active'); }
+function kclDraftIndicator_(root,saved){
+  if(!root)return;
+  const label=root.querySelector('.eval-header .eval-total-label');
+  if(label){
+    if(saved){label.dataset.draftSaved='true';label.title='이 기기에 임시저장됨';}
+    else{delete label.dataset.draftSaved;label.removeAttribute('title');}
+  }
+  const pill=document.getElementById('kcl-draft-pill');
+  if(pill?.classList.contains('err')){pill.classList.remove('on','err');document.body.append(pill);}
+}
 function kclActiveEvalCode_() {
   var el = kclActiveEvalEl_();
   if (!el || el.dataset.previewOnly==='true') return '';
@@ -21126,6 +21159,7 @@ function kclSaveActiveEvalDraftNow_(silent) {
       _kclDraftPrompted[key]=true;
     }
     localStorage.setItem(key, JSON.stringify(draft));
+    kclDraftIndicator_(root,true);
     if (!silent) kclDraftStatus_('자동 임시저장 완료');
   } catch(e) {
     // 이미지 등으로 localStorage quota가 찬 경우 KCAC 사진 원본을 제거하고 재시도
@@ -21142,11 +21176,13 @@ function kclSaveActiveEvalDraftNow_(silent) {
         };
         (draft2.state.kcac.jars || []).forEach(function(j){ j.photoSrc = ''; });
         localStorage.setItem(key, JSON.stringify(draft2));
+        kclDraftIndicator_(root,true);
         if (!silent) kclDraftStatus_('사진 원본 제외 · 점수/스냅샷 임시저장 완료');
         return;
       }
     } catch(e2) {}
-    if (!silent) kclDraftStatus_('임시저장 실패 · 저장공간을 확인하세요', true);
+    kclDraftIndicator_(root,false);
+    kclDraftStatus_('임시저장 실패 · 화면을 닫지 마세요', true);
   }
 }
 function kclScheduleEvalDraftSave_() {
@@ -21381,6 +21417,7 @@ function kclMaybeRestoreDraftForActiveEval_() {
 function kclClearActiveEvalDraftAfterSubmit(payload) {
   try {
     var code = (payload && payload.competitionCode) || kclActiveEvalCode_();
+    if(code===kclActiveEvalCode_())kclDraftIndicator_(kclActiveEvalEl_(),false);
     var key = kclDraftKey_(code);
     if (key) localStorage.removeItem(key);
     if (key) _kclDraftPrompted[key] = false;
@@ -21400,7 +21437,10 @@ function kclClearActiveEvalDraftAfterSubmit(payload) {
       setTimeout(function(){ if (viewGeneration === _evaluationViewGeneration) kclScheduleEvalDraftSave_(); }, 80);
     }
   }, true);
-  window.addEventListener('beforeunload', function(){ try { kclSaveActiveEvalDraftNow_(true); } catch(e) {} });
+  window.addEventListener('beforeunload', function(event){
+    try { kclSaveActiveEvalDraftNow_(true); } catch(e) {}
+    if(document.querySelector('#kcl-draft-pill.err.on')&&hasActiveEval_()){event.preventDefault();event.returnValue='';}
+  });
   document.addEventListener('visibilitychange', function(){ if (document.visibilityState === 'hidden') { try { kclSaveActiveEvalDraftNow_(true); } catch(e) {} } });
 })();
 

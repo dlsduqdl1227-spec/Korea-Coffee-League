@@ -31,7 +31,7 @@
 <body class="admin-home-workspace kcl-shell-page kcl-admin-page">
 <header class="kcl-site-header"><div class="kcl-site-inner">
   <a class="kcl-site-brand" href="/"><span class="kcl-site-mark" aria-hidden="true">KCL</span>코리아커피리그</a>
-  <nav class="kcl-site-menu" aria-label="주 메뉴"><a href="/">홈</a></nav>
+  <nav class="kcl-site-menu" aria-label="주 메뉴"><a href="/">‹ 돌아가기</a></nav>
 </div></header>
 <main class="kcl-admin-layout">
   <h1>운영센터</h1>
@@ -80,6 +80,7 @@
           <div id="judge-preview-host"></div>
         </details>
       </section>
+      <section class="kcl-ops-section" id="admin-event-desk" aria-label="대회별 제출 현황"></section>
       <div class="admin-shared">
       <section class="kcl-ops-section" aria-labelledby="admin-access-title">
         <h2 id="admin-access-title">계정·보안</h2>
@@ -143,6 +144,8 @@
 </main>
 <script src="/assets/kcl-api-shim.js?v=stage374"></script>
 <script src="/assets/account-security.js?v=321"></script>
+<link rel="stylesheet" href="/assets/event-desk.css?v=378">
+<script src="/assets/event-desk.js?v=378"></script>
 <script src="/assets/operator-login.js?v=352"></script>
 <script>
 function msg(text, type){var el=document.getElementById('msg');el.textContent=text||'';el.className='msg'+(type==='err'?' err':(type==='ok'?' ok':''));}

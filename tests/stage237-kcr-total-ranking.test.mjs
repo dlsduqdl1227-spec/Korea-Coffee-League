@@ -16,8 +16,9 @@ try {
   const target = rank.ranking.find(row => row.unit === '1');
   // Three judges (21 + 28 + 35) must outrank one judge (35), even though 28 < 35.
   for (const key of ['score','totalScore','rankingScore','calculatedScore']) assert.equal(target[key],84,key);
-  assert.equal(target.rank,1);
-  assert.equal(rank.ranking.find(row => row.unit === '3').rank,3);
+  assert.equal(target.rank,'재심사 대기');
+  assert.equal(target.recheck.start,1);
+  assert.equal(rank.ranking.find(row => row.unit === '3').recheck.start,3);
   assert.equal(rank.ranking.find(row => row.unit === '3').score,35);
   assert.deepEqual(target.tie,{sweetness:12,overall:12});
   assert.equal(target.scoreBasis,'심사위원 총점 합산');
@@ -44,6 +45,13 @@ try {
   assert.equal(deduped.score,84);
   assert.deepEqual(deduped.tie,target.tie);
   assert.equal((await api.rpc('getRankingDetail','KCR','1','예선',api.actor)).rows.length,3);
+  const decision={code:'KCR',round:'예선',...deduped.recheck,order:['2','1']};
+  await api.rpc('resolveKcrRecheck',decision,api.actor);
+  const confirmed=(await api.rpc('getRanking','KCR',api.actor,'예선')).ranking;
+  assert.deepEqual(confirmed.slice(0,2).map(i=>[i.unit,i.score,i.rank]),[['2',84,1],['1',84,2]]);
+  assert.equal(confirmed[2].rank,'재심사 대기');
+  assert.equal((await(await api.handle({action:'resolveKcrRecheck',args:[decision,api.actor]})).json()).success,false);
+  assert.equal((await api.rpc('getAdminDebriefPreview','KCR','2','예선',api.actor)).rankInfo.rank,1);
 } finally {
   api.close();
 }

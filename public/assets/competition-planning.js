@@ -194,7 +194,7 @@
         const note=make('small',[row.affiliation,row.name?row.sourceNumber+'번':'',row.score+'점'].filter(Boolean).join(' · '));
         detail.append(make('strong',title),note);
         if(row.reservedDay===-1)detail.append(make('small','본선 배정 날짜 확인 필요'));
-        pick.append(box,make('b',row.rank+'위'),detail);li.append(pick);list.append(li);
+        pick.append(box,make('b',typeof row.rank==='number'?row.rank+'위':row.rank),detail);li.append(pick);list.append(li);
         box.onchange=()=>{if(box.checked)selected.add(row.key);else selected.delete(row.key);update();};
         return {li,box,row,match:[title,row.affiliation,row.sourceNumber].join(' ').toLowerCase()};
       });

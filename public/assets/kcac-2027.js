@@ -95,9 +95,16 @@ async function manage(){
       }else{
         const p=selected;
         body.innerHTML='<div class="kc-line"><strong>'+e(art.cup(p.unit))+'</strong>'+btn('back','컵 변경')+'</div>'+status+
-          '<p>배정된 심사위원을 선택하세요. 제출한 평가는 평가 내역에서 수정할 수 있습니다.</p>'+
+          '<p>평가할 심사위원을 선택하세요.</p>'+
           seats.map(seat=>{
             const judge=judges.get(p.kcacSeats[seat]),state=p.status[seat];
+            if(p.kcacDirect&&!state){
+              const first=seats.find(s=>!p.status[s]&&(s==='head')===(seat==='head'));
+              if(first!==seat)return '';
+              const choices=[...judges.values()].filter(j=>j.head===(seat==='head')&&!Object.values(p.kcacSeats).includes(j.id));
+              return '<h3>'+(seat==='head'?'헤드':round==='예선'?'패턴':'센서리')+'</h3>'+
+                (choices.map(j=>'<button type="button" class="kc-person" data-seat="'+seat+'" data-operator="'+Number(j.id)+'"><span>'+e(j.name)+'</span><b>평가하기</b></button>').join('')||'<p>등록된 심사위원이 없습니다.</p>');
+            }
             const decide=state==='판정 대기'&&progress(p)===3;
             return '<button type="button" class="kc-person" data-seat="'+seat+'" '+(!judge||state&&!decide?'disabled':'')+'><span>'+
               e(judge?.name||'배정 확인 필요')+'<small>'+label(round,seat)+'</small></span><b>'+(decide?'판정하기':state||'평가하기')+'</b></button>';
@@ -128,7 +135,7 @@ async function manage(){
       if(action==='back'){selected=null;return refresh();}
       if(cup!==undefined){selected=people[Number(cup)];return paint();}
       if(!seat||!selected)return;
-      const p=selected,id=p.kcacSeats[seat];
+      const p=selected,id=Number(button.dataset.operator)||p.kcacSeats[seat];
       loading=true;button.disabled=true;
       try{
         const res=await rpc('createPaperEntrySessions',{...scope,participantKey:p.key,operatorIds:[id]},auth());
@@ -163,11 +170,11 @@ async function manage(){
           const status=p.pending?(p.judgment?'판정하기':'채점 '+p.count+'/3'):p.evaluationCompleted?'완료':'평가하기';
       const caption=art.cup(p.number);
           const disabled=p.evaluationCompleted&&!p.judgment;
-      return '<button type="button" class="kc-person" data-i="'+i+'" '+(disabled?'disabled':'')+'><span>'+e(caption)+'<small>'+p.team+'팀 · '+label(round,p.seat)+(p.photoRevision?' · 사진':'')+'</small></span><b>'+status+'</b></button>';
+      return '<button type="button" class="kc-person" data-i="'+i+'" '+(disabled?'disabled':'')+'><span>'+e(caption)+'<small>'+(p.team?e(p.team)+'팀 · ':'')+label(round,p.seat)+(p.photoRevision?' · 사진':'')+'</small></span><b>'+status+'</b></button>';
         };
         body.innerHTML='<div class="kc-line"><strong>'+entries.filter(p=>p.evaluationCompleted&&!p.pending).length+' / '+entries.length+' 완료</strong>'+btn('refresh','새로고침')+'</div>'+
           (message?'<p role="status">'+e(message)+'</p>':'')+
-          (entries.length?entries.map(row).join(''):'<p>배정된 심사 대상이 없습니다. 담당 팀장에게 심사팀과 경기 순번을 확인해주세요.</p>');
+          (entries.length?entries.map(row).join(''):'<p>현재 평가 가능한 컵이 없습니다. 컵 번호와 제출 현황을 확인해주세요.</p>');
         const choose=i=>form(entries[i],round,{after:refresh,edit:entries[i].judgment});
         body.onclick=ev=>{
           const b=ev.target.closest('button');
@@ -209,7 +216,10 @@ async function manage(){
     const needsDecision=head&&(!pre||onlyDecision||preview||paper||edit?.input.decision);
     const box=make(round+' '+label(round,seat));
     const draftOwner=paper?_paperEntryFrameContext?.draftScope||kclDraftActor_('KCAC'):preview?'':kclDraftActor_('KCAC');
-    const draftKey=['KCAC27',round,seat,team,order,number,a.rowIndex||a.playerId,edit?.revision||'new',draftOwner].join(':')+(ticket?':live:'+ticket.operatorId:'')+(a.photoRevision?':'+a.photoRevision:'');
+    // In direct mode either judge may finish first. Restoring a draft must not
+    // depend on which of the two identical sheet positions remains available.
+    const draftSeat=team?seat:seat.replace(/[12]$/,'');
+    const draftKey=['KCAC27',round,draftSeat,team,order,number,a.rowIndex||a.playerId,edit?.revision||'new',draftOwner].join(':')+(ticket?':live:'+ticket.operatorId:'')+(a.photoRevision?':'+a.photoRevision:'');
     const draftable=!preview&&!locked;
     const owner=window._judge?.judgeToken;
   const viewState={};
@@ -229,7 +239,8 @@ async function manage(){
     let index=onlyDecision?steps.length-2:Math.min(draft?.index||0,steps.length-1);
     function save(){
       if(!draftable)return;
-      try{localStorage.setItem(draftKey,JSON.stringify({state,index,id}));}catch{storageWarning=true;}
+      try{localStorage.setItem(draftKey,JSON.stringify({state,index,id}));storageWarning=false;box.dataset.saved='true';}catch{storageWarning=true;}
+      if(box.querySelector('[data-hint]'))hint();
     }
     const total=()=>defs.reduce((s,[key,,w])=>s+(Number(state.scores[key])||0)*w*5,0)/5;
   const offset=steps.findIndex(step=>step.weight);
@@ -349,7 +360,7 @@ async function manage(){
       const step=steps[index],reviewing=step.key==='review';
     const main=step.weight?score(step):reviewing?summary():step.key==='notes'?notes():step.key==='checks'?
       '<h2>제출 요건</h2><p>화이트커피 2잔 → 창작 라떼아트 1잔<br>제출 순서대로 확인하세요. 위반 사항은 판정에서 기록합니다.</p><div class="kc-checks">'+checks(R.needs)+'</div>':adjudicate();
-    const where=e(art.cup(number))+' · '+team+'팀';
+    const where=e(art.cup(number))+(team?' · '+e(team)+'팀':'');
       const detail=round+' · '+label(round,seat)+(ticket?' · '+e(ticket.name):preview?' · 미리보기':locked?' · 읽기 전용':'');
       box.innerHTML='<header>'+btn('close','닫기')+'<div><strong>'+where+'</strong><small>'+detail+'</small></div>'+
         '<b>'+total().toFixed(1)+'<small> / '+max+'점</small></b></header>'+
@@ -368,8 +379,12 @@ async function manage(){
     }
     function hint(){
       const status=box.querySelector('[data-hint]');
-      status.textContent=storageWarning?'임시저장 불가 · 화면을 닫지 마세요':steps[index].key==='decision'?penalty():
-        preview?'미리보기 · 저장 안 됨':draft?'임시저장 복원 · '+defs.filter(f=>ready(f[0])).length+'/'+defs.length+' 입력':'';
+      status.classList.toggle('draft-error',storageWarning);
+      status.setAttribute('role',storageWarning?'alert':'status');
+      status.textContent=storageWarning?'저장 실패 · 닫지 말고 다시 저장':steps[index].key==='decision'?penalty():
+        preview?'미리보기 · 저장 안 됨':draft?'임시저장 복원 · '+defs.filter(f=>ready(f[0])).length+'/'+defs.length+' 입력':box.dataset.saved?'임시저장됨':'';
+      if(storageWarning){status.tabIndex=0;status.onclick=save;status.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' ')save();};}
+      else{status.removeAttribute('tabindex');status.onclick=status.onkeydown=null;}
     }
     function move(i){
       if(i<0||i>=steps.length||i===index)return;
@@ -443,7 +458,7 @@ async function manage(){
         state.scores[key]=point==='미수행'?point:Number(point);
         save();render();return;
       }
-      if(action==='close')box.close();
+      if(action==='close')box.requestExit();
       if(action==='prev')move(index-1);
       if(action==='next')index===steps.length-1?submit():move(index+1);
       if(action==='tags')chooseTags(steps[index].key);
@@ -457,7 +472,13 @@ async function manage(){
       touch=null;
       if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.6)move(index+(dx<0?1:-1));
     };
-    box.oncancel=ev=>{if(saving)ev.preventDefault();};
+    box.requestExit=()=>{
+      if(saving)return;
+      if(draftable&&!confirm((storageWarning?'임시저장에 실패했습니다. 입력이 사라질 수 있습니다.':'아직 제출하지 않은 평가입니다.')+'\n평가를 닫고 돌아갈까요?'))return;
+      if(draftable)save();
+      box.close();
+    };
+    box.oncancel=ev=>{ev.preventDefault();box.requestExit();};
     render();
   if(a.photoRevision)loadPhoto();
   }

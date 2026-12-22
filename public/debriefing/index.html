@@ -1733,7 +1733,7 @@ function buildRankBox(res) {
     var html = '';
     ranks.forEach(function(r){
       var round = r.round || (isMob ? 'MOB' : (isMoc ? 'MOC' : 'KCR'));
-      var rankText = r.rank ? (r.totalInRound ? (r.rank + ' / ' + r.totalInRound) : String(r.rank)) : '-';
+      var rankText = r.rank==='재심사 대기'?r.rank:r.rank ? (r.totalInRound ? (r.rank + ' / ' + r.totalInRound) : String(r.rank)) : '-';
       var score = r.totalScore != null ? r.totalScore : (r.rankingScore != null ? r.rankingScore : (r.avgScore || 0));
       if (isIkrc && r.avgScore != null) score = r.round==='결선' && r.rankingScore!=null ? r.rankingScore : r.avgScore;
       html += '<div class="cell"><small>' + escHtml(round + ' 순위' + (r.manualFinalResult ? ' · 공식 결과' : '')) + '</small><b>' + escHtml(rankText) + '</b></div>';
@@ -1743,7 +1743,7 @@ function buildRankBox(res) {
     box.innerHTML = html + '<div class="tie-rule">동점 기준: ' + escHtml(main.tieBreakRule || (isMob ? '총점 → 센서리 → 테크니컬 → 경기시간' : (isMoc ? '총점 → 종료시간 짧은 순' : '총점 → Sweetness → Overall → 재심사'))) + '</div>';
     return box;
   }
-  var rankFullText = main.rank ? (main.totalInRound ? (main.rank + ' / ' + main.totalInRound) : String(main.rank)) : '-';
+  var rankFullText = main.rank==='재심사 대기'?main.rank:main.rank ? (main.totalInRound ? (main.rank + ' / ' + main.totalInRound) : String(main.rank)) : '-';
   var ikrcRankText = main.rank ? (/^\d+$/.test(String(main.rank)) ? (main.rank + '위') : String(main.rank)) : '-';
   var ikrcRankTotalText = main.totalInRound ? ('전체 ' + main.totalInRound + '명 기준') : '';
   var scoreCells = isIkrc

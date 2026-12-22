@@ -40,6 +40,10 @@ test('KCAC 2027 touch screens, blind assignment, draft and submission through Pa
   await sheet.locator('[data-tag]').first().click();
   await sheet.locator('[data-action=done]').click();
   await choose(4);
+  await page.evaluate(()=>{window.oldConfirm=window.confirm;window.confirm=()=>false;});
+  await sheet.locator('[data-action=close]').click();
+  assert.equal(await sheet.locator('nav').isVisible(),true);
+  await page.evaluate(()=>{window.confirm=window.oldConfirm;});
   await sheet.locator('[data-action=close]').click();
   await page.locator('.kc-person').first().click();
   assert.match(await sheet.locator('h2').innerText(),/패턴 균형/);

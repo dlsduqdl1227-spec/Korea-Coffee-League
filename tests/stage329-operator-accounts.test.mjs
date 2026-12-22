@@ -232,6 +232,19 @@ test('SMS-free signup, verified approval, existing role linkage, email-only logi
     assert.equal(JSON.stringify(audits).includes(pw),false);
     assert.equal(JSON.stringify(audits).includes(updated),false);
     assert.equal(api.db.prepare("SELECT password_hash FROM operator_accounts WHERE email=?").get(emailA).password_hash.startsWith('s1:'),true);
+    const target=async()=> (await api.rpc('getOperatorAccountRequests',{state:'active'},sys.auth)).rows.find(r=>r.id===idA);
+    const entry=await target();
+    assert.equal(entry.editable,true);
+    const edit={accountId:idA,updatedAt:entry.updatedAt,state:'active',name:'변경 심사',email:'edited@example.test',phone:'01017892634',currentPassword:pw};
+    await expectFailure('editOperatorLogin',edit,currentA);
+    await api.rpc('editOperatorLogin',edit,sys.auth);
+    await expectFailure('deleteOperatorLogin',edit,sys.auth);
+    const user=await login(edit.email,updated);
+    assert.equal(user.data.success,true);
+    await api.rpc('deleteOperatorLogin',{...edit,updatedAt:(await target()).updatedAt},sys.auth);
+    assert.equal(await target(),undefined);
+    await expectFailure('refreshAdminActor',user.auth);
+    assert.equal((await login(edit.email,updated)).data.success,false);
     assert.deepEqual(api.db.prepare('SELECT * FROM scores').all(),scoreBefore);
   } finally{globalThis.fetch=originalFetch;api.close();}
 });

@@ -205,7 +205,7 @@
     var panel=event.target.closest('[data-kcr-station-manager]'),cfg=config();
     if(cfg)ikrcRenderStationConfigForRound_(panel.dataset.kcrPrefix,cfg,event.target.value,true);
   });
-  document.addEventListener('click',function(event){
+  document.addEventListener('click',async function(event){
     var button=event.target.closest('[data-kcr-save-stations]');if(!button)return;
     var panel=button.closest('[data-kcr-station-manager]'),cfg=config(),round=panel.dataset.kcrRound;
     if(!cfg||panel.dataset.saving==='true')return;
@@ -216,6 +216,13 @@
     var previousProcesses=JSON.parse(panel.dataset.loadedProcesses||'{}');
     var revision=list.dataset.editRevision||'0',status=panel.querySelector('[data-station-edit-status]');
     panel.dataset.saving='true';button.disabled=true;status.textContent='스테이션 저장 중…';
+    const closing=round==='예선'?(parsed.kcrStations.closedPrelimDays||[]).filter(day=>!previousClosedDays.map(Number).includes(day)):[];
+    if(closing.length){
+      try{
+        if(!await KCLEventDesk.check('KCR',[round],adminActorPayload_(),closing))return finish('마감을 취소했습니다.');
+        if(!panel.isConnected||_judge?.judgeToken!==owner||revision!==(list.dataset.editRevision||'0'))return finish('설정이 변경되었습니다. 다시 확인해주세요.',true);
+      }catch(ex){return finish(ex.message,true);}
+    }
     function finish(message,failed){
       panel.dataset.saving='false';button.disabled=false;
       if(panel.isConnected&&_judge&&_judge.judgeToken===owner){status.textContent=message;toast(message,!!failed);}

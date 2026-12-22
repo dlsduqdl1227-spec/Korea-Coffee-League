@@ -160,6 +160,31 @@
       });
       list.querySelectorAll('.account-grant select').forEach(control=>{control.disabled=approving;});
     }
+    function changeLogin(row,remove){
+      const modal=get('login-change'),form=get('login-change-form'),fields=get('login-fields'),notice=get('login-change-status');
+      const original={state,accountId:row.id,updatedAt:row.updatedAt};
+      form.reset();statusAt(notice);
+      fields.hidden=fields.disabled=remove;
+      get('login-change-title').textContent=remove?'로그인 계정 삭제':'계정 정보 수정';
+      get('login-change-info').textContent=row.name+' · '+row.email+' — '+(remove?
+        '로그인 계정만 삭제합니다. 명단·배정·평가 기록은 남습니다. 다시 이용하려면 가입과 승인이 필요합니다.':
+        state==='active'?'연결된 대회 명단의 이름·연락처도 변경되며 이전 로그인은 만료됩니다.':'수정 후 신청자와 권한을 다시 확인해 승인해주세요.');
+      get('login-change-save').textContent=remove?'계정 삭제':'변경 저장';
+      form.elements.person.value=row.name;form.elements.email.value=row.email;form.elements.mobile.value=row.phone;
+      modal.oncancel=ev=>{if(form.getAttribute('aria-busy')==='true')ev.preventDefault();};
+      modal.onclose=()=>{form.reset();form.onsubmit=null;};
+      get('login-change-close').onclick=()=>{if(form.getAttribute('aria-busy')!=='true')modal.close();};
+      form.onsubmit=ev=>{
+        ev.preventDefault();
+        if(remove&&!confirm(row.name+' · '+row.email+' 계정을 삭제할까요?'))return;
+        void busy(form,async()=>{
+          const result=await rpc(remove?'deleteOperatorLogin':'editOperatorLogin',{...original,currentPassword:form.elements.current.value,
+            ...(!remove?{name:form.elements.person.value,email:form.elements.email.value,phone:form.elements.mobile.value}:{})},actor);
+          modal.close();await loadList(result.message);
+        },notice);
+      };
+      modal.showModal();
+    }
     function editPassword(row){
       resetTarget=row.id;resetForm.reset();statusAt(resetStatus);
       get('account-reset-target').textContent=(row.name||'')+' · '+row.email;
@@ -221,6 +246,15 @@
             const button=node('button','비밀번호 재설정','kcl-account-secondary');button.type='button';
             button.setAttribute('aria-label',(row.name||row.email)+' 비밀번호 재설정');button.onclick=()=>editPassword(row);li.append(button);
           }
+        }
+        if(row.editable){
+          const group=node('div','','kcl-account-actions');group.style.gridColumn='1 / -1';
+          for(const text of ['수정','삭제']){
+            const b=node('button',text,'kcl-account-secondary');
+            b.type='button';b.setAttribute('aria-label',(row.name||row.email)+' 계정 '+text);
+            b.onclick=()=>changeLogin(row,text==='삭제');group.append(b);
+          }
+          li.append(group);
         }
         return li;
       });

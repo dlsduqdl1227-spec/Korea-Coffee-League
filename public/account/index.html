@@ -87,6 +87,23 @@
     </section>
   </div>
 
+  <dialog class="kcl-account-dialog" id="login-change" aria-labelledby="login-change-title">
+    <h2 id="login-change-title"></h2>
+    <p id="login-change-info"></p>
+    <form id="login-change-form">
+      <fieldset id="login-fields" style="padding:0;border:0;margin:0;min-width:0">
+        <label class="kcl-account-field">계정 이름<input name="person" required maxlength="80"></label>
+        <label class="kcl-account-field">계정 이메일 아이디<input name="email" type="email" autocomplete="off" required maxlength="254"></label>
+        <label class="kcl-account-field">계정 휴대폰 번호<input name="mobile" type="tel" required maxlength="13"></label>
+      </fieldset>
+      <label class="kcl-account-field">계정 변경 확인용 관리자 비밀번호<input name="current" autocomplete="current-password" type="password" required maxlength="128"></label>
+      <p class="kcl-account-status" id="login-change-status" role="status"></p>
+      <div class="kcl-account-actions">
+        <button type="button" class="kcl-account-secondary" id="login-change-close">취소</button>
+        <button type="submit" id="login-change-save"></button>
+      </div>
+    </form>
+  </dialog>
   <dialog class="kcl-account-dialog" id="account-reset-dialog" aria-labelledby="account-reset-title">
     <h2 id="account-reset-title">임시 비밀번호 설정</h2>
     <p id="account-reset-target"></p>
@@ -106,6 +123,6 @@
 <script src="/assets/account-security.js?v=321"></script>
 <script src="/assets/kcl-phone.js?v=328"></script>
 <script src="/assets/competition-catalog.js?v=370"></script>
-<script src="/assets/operator-account-page.js?v=376"></script>
+<script src="/assets/operator-account-page.js?v=378"></script>
 </body>
 </html>

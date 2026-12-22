@@ -21,6 +21,37 @@ test('KCAC 2027 §§7.2–7.6: tenths, deductions, exact time limits and explici
   assert.equal(r.points('pattern','finish',1.2),6);
   assert.equal(seats2027({heads:[1,2],sensory:[3,4,5,6]},'결선',8).team,'B');
 });
+test('KCAC direct blind cups: two simultaneous evaluators and a single head; separate rounds without a panel',async t=>{
+  const api=await createRpcFixture();t.after(()=>api.close());
+  const {actor,rpc}=api,accounts=[];
+  for(let i=0;i<4;i++){
+    const name='합성심사'+i,phone='0108100020'+i;
+    await rpc('upsertOperatorAccount',{access:'KCAC',accountType:'JUDGE',role:i===0?'헤드 심사위원':'센서리 심사위원',name,phone},actor);
+    accounts.push(await rpc('judgeLogin',name,phone));
+  }
+  await rpc('upsertParticipant',{competitionCode:'KCAC',name:'비공개',phone:'01081000001',uniqueNo:'1',prelimCupNo:'1',finalCupNo:'1'},actor);
+  for(const round of ['예선','결선']){
+    await rpc('updateCompetitionAdminSettings',{code:'KCAC',currentRound:round,isActive:true},actor);
+    const roster=async i=>(await rpc('getParticipantAssignments','KCAC',{judgeToken:accounts[i].judgeToken,kcacYear:2027,round})).assignments;
+    const [head,a,b]=await Promise.all([0,1,2].map(async i=>(await roster(i))[0]));
+    assert.ok(a.identityHidden&&!a.name&&!a.team);
+    assert.equal(a.seat,b.seat);
+    const payload=(i,p)=>({competitionCode:'KCAC',judgeToken:accounts[i].judgeToken,participantId:p.rowIndex,round,mode:'judge',clientSubmissionId:'direct-'+round+'-'+i,
+      kcac27:{...sheet(round,p.seat,4),order:p.order,team:p.team},rows:[{data:['1']}]});
+    await Promise.all([rpc('submitScores',payload(1,a)),rpc('submitScores',payload(2,b))]);
+    assert.equal((await roster(3)).length,0);
+    assert.notEqual((await roster(1))[0].seat,(await roster(2))[0].seat);
+    await rpc('submitScores',payload(0,head));
+    if(round==='예선'){
+      const j=(await roster(0))[0].judgment;
+      await rpc('updateReviewRow','KCAC',j.rowIndex,{revision:j.revision,kcac27:{...j.input,decision:{min:5,sec:'10.04',pairs:3,status:'정상'}}},'수정완료','',accounts[0]);
+    }
+    const result=await rpc('getRanking','KCAC',actor,round);
+    assert.equal(result.ranking.length,1);
+    assert.equal((await rpc('getEventDesk',{code:'KCAC',round},actor)).events[0].complete,1);
+  }
+});
+
 test('official workflow: 3 independent submissions; only the assigned head judges once after scoring',async t=>{
   const f=await createRpcFixture();t.after(()=>f.close());
   const {actor,rpc}=f;
