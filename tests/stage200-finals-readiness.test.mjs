@@ -111,6 +111,8 @@ assert.equal(total('IKRC',{'Flavor':10,'Clean Cup':10,'Sweetness':10,'Acidity':1
 assert.equal(total('IKRC',{'Flavor':10,'Clean Cup':10,'Sweetness':10,'Acidity':10,'Mouthfeel':10,'Seed to Cup 가산점':3},'예선'),100);
 const kbcKeys=['Service Professionalism(서비스의 전문성)','Espresso Taste & Design(맛과 설계) ×2','Espresso Clean Cup(클린컵)','Espresso Mouthfeel(마우스필)','Espresso Flavor(플레이버)','Signature Taste & Design(맛과 설계) ×2','Signature Clean Cup(클린컵)','Signature Mouthfeel(마우스필)','Signature Flavor(플레이버)','Machine & Equipment Professionalism(머신 및 기물 운용 전문성)'];
 assert.equal(total('KBC',Object.fromEntries(kbcKeys.map(k=>[k,5]))),60);
+assert.equal(total('KBC',{...Object.fromEntries(kbcKeys.map(k=>[k,0])),총점:12}),0,'all explicit exceptions supersede an earlier positive total');
+assert.equal(total('KBC',{총점:12}),12,'legacy total-only sheets still retain the original total');
 assert.equal(total('KBC',{...Object.fromEntries(kbcKeys.map(k=>[k,5])),시간감점:2}),58);
 assert.equal(total('MOC',{정답수:4,가산점:3}),7);
 assert.equal(total('KTCC',{'Section1 정답수':2,'Section2 정답수':2,'Section3 정답수':2}),8);

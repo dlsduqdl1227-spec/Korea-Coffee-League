@@ -5165,6 +5165,11 @@ const KBC_SIGNATURE_TOTAL_SPEC_ = [
   { keys:['Signature Mouthfeel(마우스필)','Signature Mouthfeel'], weight:1 },
   { keys:['Signature Flavor(플레이버)','Signature Flavor'], weight:1 }
 ];
+const KBC_RATING_SPEC_=[
+  {keys:['Service Professionalism(서비스의 전문성)','Presentation & Service(프레젠테이션과 서비스 전문성)','Presentation & Service','프레젠테이션과 서비스 전문성'],weight:1},
+  ...[...KBC_ESPRESSO_TOTAL_SPEC_,...KBC_SIGNATURE_TOTAL_SPEC_].map(({keys,weight})=>({keys:[keys[0]],weight})),
+  {keys:['Machine & Equipment Professionalism(머신 및 기물 운용 전문성)'],weight:1}
+];
 function kbcEspressoTotalFromItem_(item) {
   const direct = valueFromKeysAny_(item, ['Espresso Total','에스프레소 합산','에스프레소 총점']);
   if (direct !== null) return roundScoreValue_(direct);
@@ -5298,20 +5303,17 @@ function canonicalScoreForPayload_(code, payload, rowIndex=0, preparedExtra=null
     return fallback();
   }
   if (code === 'KBC') {
-    const p = firstNumberFromKeys_(extra, ['Service Professionalism(서비스의 전문성)','Presentation & Service(프레젠테이션과 서비스 전문성)','Presentation & Service','프레젠테이션과 서비스 전문성']) || 0;
-    const et = firstNumberFromKeys_(extra, ['Espresso Taste & Design(맛과 설계) ×2']) || 0;
-    const ec = firstNumberFromKeys_(extra, ['Espresso Clean Cup(클린컵)']) || 0;
-    const em = firstNumberFromKeys_(extra, ['Espresso Mouthfeel(마우스필)']) || 0;
-    const ef = firstNumberFromKeys_(extra, ['Espresso Flavor(플레이버)']) || 0;
-    const st = firstNumberFromKeys_(extra, ['Signature Taste & Design(맛과 설계) ×2']) || 0;
-    const sc = firstNumberFromKeys_(extra, ['Signature Clean Cup(클린컵)']) || 0;
-    const sm = firstNumberFromKeys_(extra, ['Signature Mouthfeel(마우스필)']) || 0;
-    const sf = firstNumberFromKeys_(extra, ['Signature Flavor(플레이버)']) || 0;
-    const machine = firstNumberFromKeys_(extra, ['Machine & Equipment Professionalism(머신 및 기물 운용 전문성)']) || 0;
-    const hasKbc = [p, et, ec, em, ef, st, sc, sm, sf, machine].some(v => v > 0) || firstNumberFromKeys_(extra, ['시간감점']) !== null;
-    if (hasKbc) {
+    // All zero ratings are different from a legacy sheet containing only a total.
+    let scored=false,gross=0;
+    for(const {keys,weight} of KBC_RATING_SPEC_){
+      const n=firstNumberFromKeys_(extra,keys);
+      if(n===null)continue;
+      scored=true;
+      gross+=n*weight;
+    }
+    if (scored || firstNumberFromKeys_(extra,['시간감점'])!==null) {
       const penalty = positivePenaltyValue_(firstNumberFromKeys_(extra, ['시간감점','Time Penalty']));
-      return roundScoreValue_(Math.max(0, p + (et * 2) + ec + em + ef + (st * 2) + sc + sm + sf + machine - penalty));
+      return roundScoreValue_(Math.max(0,gross-penalty));
     }
     return fallback();
   }
@@ -6545,8 +6547,7 @@ async function scoreSubmissionReceipt_(env, code, clientSubmissionId, actorIdent
 function ratingError_(code,fields,previous={}){
   if(code!=='KBC'&&code!=='MOB')return '';
   const keys=code==='KBC'
-    ? ['Service Professionalism(서비스의 전문성)','Machine & Equipment Professionalism(머신 및 기물 운용 전문성)',
-       ...KBC_ESPRESSO_TOTAL_SPEC_.map(s=>s.keys[0]),...KBC_SIGNATURE_TOTAL_SPEC_.map(s=>s.keys[0])]
+    ? KBC_RATING_SPEC_.map(s=>s.keys[0])
     : [...MOB_TECH_KEYS_,...MOB_SENS_KEYS_,...MOB_CREATIVE_KEYS_];
   for(const key of keys){
     const raw=fields[key];
