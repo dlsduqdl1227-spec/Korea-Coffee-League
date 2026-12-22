@@ -37,4 +37,20 @@ body:not(:has(.eval-wrap.active)) #kcl-draft-pill.err{display:none}
   :is(#evalMoc,#evalKtcc).eval-wrap.active[data-eval-view=steps] .eval-header:has(.eval-ruling-open) .eval-title{display:grid!important;gap:0!important;justify-items:start;line-height:1.15!important}
 }
 @media(max-width:660px){.ed-grid,.ed-fields{grid-template-columns:repeat(2,minmax(0,1fr))}#admin-event-desk .ed-grid button{padding:12px}}
+/* With a short viewport the sheet is fixed to the right of --rail. Both
+   the control rail and its absolute tools must share that viewport origin. */
+@media(orientation:landscape) and (min-width:540px) and (max-height:540px){
+  body .eval-wrap.active:is([data-eval-view="steps"],:has(>.cup-step-footer:not([hidden]))){
+    margin-inline:0!important;max-width:none!important;width:100%!important;inset-inline:0!important;box-sizing:border-box
+  }
+  body .eval-wrap.active[data-eval-view=steps] .eval-header .eval-ruling-open{position:static!important;flex:none;margin:0}
+  body :is(#evalMoc,#evalKtcc).eval-wrap.active[data-eval-view=steps] .eval-header:has(.eval-ruling-open){padding:calc(var(--safe-top) + 54px) 10px 6px!important}
+  #evalCupping.active .eval-header .kcr-evaluation-brand>[data-comp-logo]{display:none!important}
+  #evalCupping.active .eval-header .kcr-evaluation-brand-copy{overflow-wrap:anywhere;min-width:0}
+  #evalCupping.active .eval-header #cupping-eval-sub{overflow-wrap:anywhere;word-break:normal}
+  #evalCupping.active .eval-header:has(.eval-ruling-open){display:grid!important;grid-template-columns:minmax(0,1fr) auto!important}
+  #evalCupping.active .eval-header .kcr-evaluation-brand{grid-column:1 / -1}
+  #evalCupping.active .eval-header .eval-ruling-open{justify-self:start}
+  body:has(#evalCupping.active) .global-nav-buttons button:last-child{display:none!important}
+}
 @media print{#rank-event-desk,.ed-sheet{display:none!important}}
