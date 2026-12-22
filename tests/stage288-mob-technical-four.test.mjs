@@ -94,6 +94,63 @@ test('KBC: one time decision per competitor, even when two heads score; normal r
     await api.rpc('setOfficialClock',{...scope,...row,time:'07분01초'},people[3]);
     assert.equal(await score(),4);
     assert.equal(api.db.prepare("SELECT count(*) n FROM scores WHERE competition_code='KBC' AND json_extract(payload_json,'$.officialClock')=1").get().n,1);
+    // A head's ruling on a judge's sheet must neither leak nor get overwritten during a correction.
+    await api.rpc('submitScores',{competitionCode:code,round,judgeToken:people[2].judgeToken,mode:'judge',rows:[{data:['11'],extraFields:{
+      'Service Professionalism(서비스의 전문성)':4,'Espresso Taste & Design(맛과 설계) ×2':4,'Espresso Clean Cup(클린컵)':4,
+      'Espresso Mouthfeel(마우스필)':4,'Espresso Flavor(플레이버)':5,'Espresso Total':21,
+      'Machine & Equipment Professionalism(머신 및 기물 운용 전문성)':4,'총점':29
+    }}]});
+    const entrant=(await api.rpc('getOfficialClock',scope,people[0])).list.find(x=>x.unit==='11');
+    await api.rpc('setOfficialClock',{...scope,...entrant,time:'07분06초'},people[0]);
+    const mine=await api.rpc('getReviewList',code,people[2]),sheet=mine.list.find(x=>x.unit==='11');
+    assert.deepEqual([sheet.totalScore,sheet['총점'],sheet.payload.totalScore,sheet.payload.rows[0].extraFields['총점']],[29,29,29,29]);
+    assert.doesNotMatch(JSON.stringify(sheet),/시간감점|07분06초|실격여부/);
+    await api.rpc('updateReviewRow',code,sheet.rowIndex,{[mine.headers.indexOf('Espresso Flavor(플레이버)')]:4.4},'수정완료','',people[2]);
+    const ranked=(await api.rpc('getRanking',code,api.actor,round)).ranking.find(x=>x.unit==='11');
+    assert.deepEqual([ranked.score,ranked.tie.espresso,ranked.tie.timePenalty],[26.4,20.4,2]);
+    assert.equal((await api.rpc('getReviewList',code,people[2])).list.find(x=>x.unit==='11').totalScore,28.4);
+  }finally{api.close();}
+});
+
+test('parallel KBC and MOB: the same judge and unit keep independent roles, rulings, corrections and debriefs',async()=>{
+  const api=await createRpcFixture();
+  try{
+    const codes=['KBC','MOB'],round='예선',admin=api.actor;
+    const both=fn=>Promise.all(codes.map(fn));
+    for(const code of codes){
+      await api.rpc('updateCompetitionAdminSettings',{code,currentRound:round,isActive:true},admin);
+      await api.rpc('upsertParticipant',{competitionCode:code,name:code+' QA',phone:'01079992880',uniqueNo:'11',prelimCupNo:'11'},admin);
+    }
+    const judge=async(i,roles)=>{
+      const name='QA 겸임 '+i,phone='0107888888'+i;
+      for(const [j,code] of codes.entries())await api.rpc('upsertOperatorAccount',{name,phone,access:code,role:roles[j],accountType:'JUDGE'},admin);
+      return api.rpc('judgeLogin',name,phone);
+    };
+    const judgeBoth=await judge(1,['센서리 심사위원','테크니컬 심사위원']);
+    const mixed=await judge(2,['센서리 심사위원','헤드 심사위원']);
+    const sheets=[{'Espresso Flavor(플레이버)':5,'Espresso Total':5},{'Pre-Service Station(시연 전 작업대)':5,'Service Station(시연 중 작업대)':5,'Signature Technical Ingredient Use(부재료 사용의 적절함)':5,'Post-Service Station(시연 후 작업대)':5}];
+    const clock=async(code,actor=admin)=>(await api.rpc('getOfficialClock',{code,round},actor)).list[0];
+    const points=()=>both(async code=>(await api.rpc('getRanking',code,admin,round)).ranking[0].score);
+    await both((code,i)=>api.rpc('submitScores',{competitionCode:code,round,judgeToken:judgeBoth.judgeToken,mode:'judge',rows:[{data:i?['11','창작']:['11'],extraFields:{...sheets[i],'종합코멘트':'QA '+code}}]}));
+    assert.deepEqual(await points(),[5,20]);
+    await assert.rejects(clock('KBC',mixed));
+    const mobClock=await clock('MOB',mixed);
+    await assert.rejects(api.rpc('setOfficialClock',{code:'KBC',round,...mobClock,time:'07분01초'},admin));
+    await both(async(code,i)=>api.rpc('setOfficialClock',{code,round,...await clock(code),time:i?'10분10초':'07분06초'},i?mixed:admin));
+    assert.deepEqual(await points(),[3,14]);
+    const list=await both(code=>api.rpc('getReviewList',code,judgeBoth));
+    for(const [i,x] of list.entries()){
+      assert.equal(x.list.length,1);
+      assert.ok(!JSON.stringify(x).includes('QA '+codes[1-i]));
+      const col=x.headers.indexOf(Object.keys(sheets[i])[0]);
+      await assert.rejects(api.rpc('updateReviewRow',codes[i],list[1-i].list[0].rowIndex,{[col]:1},'수정완료','',judgeBoth));
+      await api.rpc('updateReviewRow',codes[i],x.list[0].rowIndex,{[col]:4},'수정완료','',judgeBoth);
+      assert.deepEqual(await points(),i?[2,13]:[2,14]);
+    }
+    const previews=await both(code=>api.rpc('getAdminDebriefPreview',code,'11',round,admin));
+
+    assert.deepEqual(previews.map(p=>p.rankInfo.score),[2,13]);
+    for(const [i,p] of previews.entries())assert.ok(!JSON.stringify(p).includes('QA '+codes[1-i]));
   }finally{api.close();}
 });
 

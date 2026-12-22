@@ -6635,14 +6635,17 @@ async function officialClock_(env,request,actorArg,save) {
   await logSecurityEvent_(env,'OFFICIAL_RULING',auth.actor.name,code+':'+row.id,'success','선수별 시간·실격 판정 저장');
   return {success:true,message:dq?'실격으로 반영했습니다.':result.penalty?'시간 감점 '+result.penalty+'점을 한 번 반영했습니다.':'정상으로 반영했습니다.'};
 }
-function writeOfficialClock_(p,code,{time,penalty,dq,reason}){
-  const sheet=p.rows[0],headers=dataHeadersForCompetition_(code);
-  const set=(key,value)=>{
+function scoreFieldWriter_(p,code,index=0){
+  const sheet=p.rows[index],headers=dataHeadersForCompetition_(code);
+  return (key,value)=>{
     (p.extraFields||={})[key]=value;
     (sheet.extraFields||={})[key]=value;
     const col=headers.indexOf(key);
     if(col>=0&&Array.isArray(sheet.data))sheet.data[col]=value;
   };
+}
+function writeOfficialClock_(p,code,{time,penalty,dq,reason}){
+  const set=scoreFieldWriter_(p,code);
   set('경기시간',time);
   set('시간감점',penalty);
   set('실격여부',dq?'Y':'N');set('실격사유',reason);
@@ -7465,6 +7468,26 @@ function hideRulingsFromReview_(code,list,headers) {
     for(const key of Object.keys(obj))if(hidden(key))delete obj[key];
   }
   for(const item of list) {
+    // Only change the response. A judge should see their own ratings, even when
+    // this particular sheet also holds the official's once-per-entrant ruling.
+    if(code==='KBC'&&(kbcTimePenaltyFromItem_(item)>0||item.disqualified)){
+      const gross=weightedSubtotalFromSpec_(item,KBC_RATING_SPEC_);
+      if(gross!==null){
+        item.totalScore=gross;
+        for(const key of ['총점','최종점수']){
+          if(key in item)item[key]=gross;
+          const i=headers.indexOf(key);
+          if(i>=0){
+            item['_col'+i]=gross;
+            if(item.values)item.values[i]=gross;
+          }
+        }
+        if(item.payload?.rows?.length===1){
+          item.payload.totalScore=item.payload.computedTotalScore=gross;
+          scoreFieldWriter_(item.payload,code)('총점',gross);
+        }
+      }
+    }
     strip(item);
     for(const col of cols){delete item['_col'+col];if(item.values)item.values[col]='';}
     const payload=item.payload;
@@ -7923,6 +7946,18 @@ async function updateReviewRow(env, competitionCode, rowIndex, updates, newStatu
   const total = canonicalTotal !== null && canonicalTotal !== undefined ? canonicalTotal : (inferred.total !== null && inferred.total !== undefined ? inferred.total : current.total_score);
   payload.totalScore = total;
   payload.computedTotalScore = total;
+  if(code==='KBC' && Number.isFinite(canonicalTotal)){
+    // Rankings and tie breaks read drink subtotals, not the net score on an individual sheet.
+    const changed=new Set(Object.keys(updateObj).map(col=>headers[Number(col)]));
+    const fields=singleRowExtra_(payload,code,targetRowIndex);
+    const set=scoreFieldWriter_(payload,code,targetRowIndex);
+    for(const [label,spec] of [['Espresso Total',KBC_ESPRESSO_TOTAL_SPEC_],['Signature Total',KBC_SIGNATURE_TOTAL_SPEC_]]){
+      if(!changed.has(label)&&!spec.some(s=>s.keys.some(key=>changed.has(key))))continue;
+      const subtotal=weightedSubtotalFromSpec_(fields,spec);
+      if(subtotal!==null)set(label,subtotal);
+    }
+    set('총점',total);
+  }
   const dq = explicitDq !== null ? explicitDq : (isDisqualifiedValue_(item['실격여부']) || inferred.disqualified || !!current.disqualified);
   const dqReason = dq ? firstNonEmpty([item['실격사유'], inferred.dqReason, current.disqualification_reason]) : '';
   const status = statusRequested;
