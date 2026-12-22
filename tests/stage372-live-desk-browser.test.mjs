@@ -189,7 +189,10 @@ test('mobile scoring: assigned judge/staff, signature, registration, correction,
           if(await note.count())await note.fill('산미와 단맛의 조화가 좋습니다.');
         }
       }
-      if(code==='KBC')await p.locator('#kbc-end-time').fill('04:20');
+      if(code==='KBC'){
+        assert.equal(await p.locator('#kbc-end-time').isVisible(),false,'sensory judges submit without the official clock');
+        assert.equal(await p.locator('#eval-disq-panel-kbc').count(),0);
+      }
       if(code==='MOC')await p.locator('#moc-end-time').fill('04:20.00');
       if(code==='KTCC')await p.locator('#ktcc-end-min').fill('4');
       const saved=p.waitForResponse(r=>r.url().includes('/api/rpc')&&r.request().postDataJSON()?.action?.startsWith('submit'));

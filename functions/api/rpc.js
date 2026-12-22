@@ -6627,6 +6627,15 @@ async function officialClock_(env,request,actorArg,save) {
   if(code==='KBC'?!KBC_RATING_SPEC_.some(spec=>firstNumberFromKeys_(original,spec.keys)!==null):!mobExtraComponents_(original).hasRaw){
     return {success:false,message:'세부 점수가 없는 이전 평가입니다. 원본 평가표를 확인해주세요.'};
   }
+  const total=writeOfficialClock_(p,code,{time,penalty:result.penalty,dq,reason});
+  if(!Number.isFinite(total))return {success:false,message:'개별 점수를 확인해주세요.'};
+  const change=await env.DB.prepare('UPDATE scores SET payload_json=?,disqualified=?,disqualification_reason=?,total_score=? WHERE id=? AND competition_code=? AND round=? AND unit=? AND payload_json IS ? AND review_status IS ? AND '+CLOCK_FREE_)
+    .bind(JSON.stringify(p),boolInt(dq),reason,total,row.id,code,round,row.unit,row.payload_json,row.review_status,code,round,row.unit,row.id).run();
+  if(!change.meta.changes)return {success:false,message:CLOCK_CONFLICT_};
+  await logSecurityEvent_(env,'OFFICIAL_RULING',auth.actor.name,code+':'+row.id,'success','선수별 시간·실격 판정 저장');
+  return {success:true,message:dq?'실격으로 반영했습니다.':result.penalty?'시간 감점 '+result.penalty+'점을 한 번 반영했습니다.':'정상으로 반영했습니다.'};
+}
+function writeOfficialClock_(p,code,{time,penalty,dq,reason}){
   const sheet=p.rows[0],headers=dataHeadersForCompetition_(code);
   const set=(key,value)=>{
     (p.extraFields||={})[key]=value;
@@ -6635,22 +6644,18 @@ async function officialClock_(env,request,actorArg,save) {
     if(col>=0&&Array.isArray(sheet.data))sheet.data[col]=value;
   };
   set('경기시간',time);
-  set('시간감점',result.penalty);
+  set('시간감점',penalty);
   set('실격여부',dq?'Y':'N');set('실격사유',reason);
   p.disqualified=dq;p.disqualifiedYn=p.dq=dq?'Y':'N';p.dqReason=p.disqualificationReason=reason;
   p.officialClock=1;
   const total=canonicalScoreForPayload_(code,p,0);
-  if(!Number.isFinite(total))return {success:false,message:'개별 점수를 확인해주세요.'};
+  if(!Number.isFinite(total))return null;
   p.totalScore=p.computedTotalScore=total;set('총점',total);
   if(code==='MOB'){
-    set('감점 적용 후 점수',dq?0:roundScoreValue_(total-result.penalty));
-    for(const h of ['순위 반영점수','총평가 반영점수'])set(h,dq?0:Math.max(0,roundScoreValue_(total-result.penalty)));
+    set('감점 적용 후 점수',dq?0:roundScoreValue_(total-penalty));
+    for(const h of ['순위 반영점수','총평가 반영점수'])set(h,dq?0:Math.max(0,roundScoreValue_(total-penalty)));
   }
-  const change=await env.DB.prepare('UPDATE scores SET payload_json=?,disqualified=?,disqualification_reason=?,total_score=? WHERE id=? AND competition_code=? AND round=? AND unit=? AND payload_json IS ? AND review_status IS ? AND '+CLOCK_FREE_)
-    .bind(JSON.stringify(p),boolInt(dq),reason,total,row.id,code,round,row.unit,row.payload_json,row.review_status,code,round,row.unit,row.id).run();
-  if(!change.meta.changes)return {success:false,message:CLOCK_CONFLICT_};
-  await logSecurityEvent_(env,'OFFICIAL_RULING',auth.actor.name,code+':'+row.id,'success','선수별 시간·실격 판정 저장');
-  return {success:true,message:dq?'실격으로 반영했습니다.':result.penalty?'시간 감점 '+result.penalty+'점을 한 번 반영했습니다.':'정상으로 반영했습니다.'};
+  return total;
 }
 function ratingError_(code,fields,previous={}){
   const keys=code==='KCR'?KCR_RATING_KEYS_:code==='KBC'
@@ -7069,10 +7074,15 @@ async function submitScores(env, payload, signature, request = null) {
       const fields=extractExtraSingleRow_(onePayload,x.code);
       const claim=!!(safeStr(fields['경기시간'])||positivePenaltyValue_(fields['시간감점'])||x.disqualified);
       const old=paperReplaceId&&paperSnapshots.get(paperReplaceId);
-      if(old&&parseJson(old.payload_json,{}).officialClock===1&&!claim){
-        return {success:false,message:'공식 판정이 있는 평가입니다. 기존 경기시간과 실격 여부를 확인해주세요.'};
-      }
-      if(claim){
+      if(old&&parseJson(old.payload_json,{}).officialClock===1){
+        // Replacing one judge's sheet must not erase or silently supersede the event ruling.
+        const prior=clockFields_(old);
+        if(claim && (prior.time!==safeStr(fields['경기시간'])||prior.dq!==!!x.disqualified||prior.reason!==safeStr(x.dqReason)))return {success:false,message:CLOCK_CONFLICT_};
+        x.total=writeOfficialClock_(onePayload,x.code,prior);
+        if(x.total===null)return {success:false,message:'개별 점수를 확인해주세요.'};
+        x.disqualified=prior.dq;x.dqReason=prior.reason;
+        hasClockClaim=true;
+      }else if(claim){
         if(!canRuleScore_(auth.actor,x.code))return {success:false,message:RULING_DENIED_};
         const seconds=itemEndTimeSeconds_({'경기시간':fields['경기시간']});
         const rule=clockResult_(x.code,x.round,seconds===999999?0:seconds);
