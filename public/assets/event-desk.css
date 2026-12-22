@@ -8,12 +8,22 @@ dialog.ed-sheet{box-sizing:border-box;width:min(510px,94vw);max-height:88dvh;mar
 .ed-sheet>div{padding:16px 18px 24px}
 .ed-sheet button,#admin-event-desk button,#rank-event-desk button{width:auto;height:auto;min-height:44px;padding:10px 14px;border-radius:14px;white-space:normal;overflow-wrap:anywhere;border:1px solid #d0d1d5;background:white;color:#202124;font:inherit;font-weight:650;line-height:1.35;cursor:pointer;margin:0}
 .ed-sheet button.ed-primary,#rank-event-desk button.ed-primary{background:#202124;color:white}
+.ed-sheet button:not(.ed-primary):not(:disabled):is(:hover,:focus-visible,:active),
+#admin-event-desk button:not(:disabled):is(:hover,:focus-visible,:active){
+  background:#ededf1;color:#202124;border-color:#92929c
+}
+.ed-sheet .ed-fields label:only-child{grid-column:1/-1}
 .ed-sheet button:disabled{opacity:.45;cursor:auto}
 .ed-sheet input[type=number]{width:100%;min-width:0;box-sizing:border-box;padding:10px;background:white;border:1px solid #aaa;border-radius:10px;color:#222;font-size:16px}
 .ed-sheet input[type=checkbox]{appearance:auto;width:18px;height:18px;min-height:0;margin-right:8px;vertical-align:middle}
 .ed-sheet ul{padding:0}
 .ed-sheet li{padding:10px 0;border-top:1px solid #eee}
-#admin-event-desk .ed-grid button{display:grid;gap:5px;text-align:left;align-content:start}
+#admin-event-desk .ed-grid button{
+  display:grid;grid-template-columns:minmax(0,1fr);gap:5px;min-width:0;text-align:left;
+  justify-items:start;align-content:start;word-break:keep-all;text-wrap:balance
+}
+/* On desktop the submission cards occupy only the narrower sidebar. */
+@media(min-width:951px){#admin-event-desk .ed-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .ed-grid span,#admin-event-desk small{font-weight:500;color:#4f5156;font-size:13px}
 .ed-grid b{font-size:22px}
 .ed-tabs{grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:1fr}

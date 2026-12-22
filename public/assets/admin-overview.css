@@ -2,8 +2,6 @@
   .kcl-admin-overview{display:grid;gap:24px}
   .kcl-admin-layout:has(#adminMain:not(.hidden)){padding-block:24px 48px}
   .kcl-admin-layout:has(#adminMain:not(.hidden)) .kcl-admin-panel{margin-top:0;padding:0;background:none;border:0}
-  .kcl-admin-layout:has(#adminMain:not(.hidden))>h1{font-size:clamp(25px,3vw,32px)}
-  .kcl-admin-overview .kcl-account-row{margin-top:4px}
   .kcl-admin-page .kcl-account-row button.secondary{min-height:44px;padding:7px 14px;font-size:14px}
   .admin-shared{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);align-items:start;gap:16px}
   #adminMain .kcl-ops-section{margin:0;padding:clamp(14px,2.4vw,24px);border:1px solid var(--kcl-shell-line);background:white;border-radius:18px}
@@ -35,8 +33,6 @@
     #adminMain .kcl-ops-choose label{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
     #adminMain .kcl-ops-choose select{width:100%}
   }
-  .kcl-admin-overview .kcl-account-row{padding-bottom:16px;border-bottom:1px solid var(--kcl-shell-line)}
-  .kcl-admin-overview .kcl-account-row .msg{margin:0;color:var(--kcl-shell-ink);font-weight:650}
   .kcl-ops-section{min-width:0}
   .kcl-ops-section:not(:first-child){scroll-margin-top:16px}
   .kcl-ops-section+.kcl-ops-section{padding-top:20px;border-top:1px solid var(--kcl-shell-line)}

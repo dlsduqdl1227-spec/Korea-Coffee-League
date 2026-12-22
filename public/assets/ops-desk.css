@@ -2,7 +2,27 @@
 @media screen{
 #adminMain[hidden],#adminMain [hidden]{display:none!important}
 #adminMain:not(.hidden){display:grid;grid-template-columns:minmax(0,1.85fr) minmax(310px,1fr);gap:20px;align-items:start}
-#adminMain .kcl-account-row{grid-column:1/-1}
+/* Keep the title, identity and action on the same surface at every text size. */
+.kcl-admin-heading{
+ --type-note:.9375rem;
+ display:grid;align-items:center;gap:10px 20px;margin:0 0 24px;
+ padding:clamp(18px,3vw,30px) clamp(18px,3.4vw,34px);
+ border-radius:21px;background:var(--kcl-shell-action);color:#fff;box-shadow:var(--mono-depth)
+}
+.kcl-admin-heading h1{margin:0;color:inherit}
+.kcl-admin-heading .kcl-account-row{display:none}
+.kcl-admin-layout:has(#adminMain:not(.hidden)) .kcl-admin-heading{grid-template-columns:auto minmax(0,1fr) auto}
+.kcl-admin-layout:has(#adminMain:not(.hidden)) .kcl-account-row{display:contents}
+.kcl-admin-heading #welcome{
+ margin:0;min-width:0;color:#f1f2f5;text-align:right;word-break:keep-all;
+ overflow-wrap:anywhere;line-height:1.5;letter-spacing:normal
+}
+.kcl-admin-heading .secondary{white-space:nowrap}
+.kcl-admin-heading .secondary:focus-visible{outline-color:white!important}
+@media(max-width:680px){
+ .kcl-admin-layout:has(#adminMain:not(.hidden)) .kcl-admin-heading{--type-note:.875rem;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;margin-bottom:20px}
+ .kcl-admin-heading #welcome{grid-row:2;grid-column:1/-1;text-align:left}
+}
 #adminMain .desk-switch{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px}
 #adminMain .desk-switch button{display:flex;align-items:center;flex-direction:column;justify-content:center;border:1px solid var(--kcl-shell-line);border-radius:14px;min-height:78px;gap:5px;color:inherit;background:#fff;cursor:pointer;font-size:14px;padding:5px 0}
 #adminMain .desk-switch button small{display:none}
@@ -31,9 +51,6 @@
 #adminMain:has(.admin-shared details[open]){grid-template-columns:minmax(0,1.15fr) minmax(400px,1fr)}
 @media(max-width:950px){
  #adminMain:not(.hidden),#adminMain:has(.admin-shared details[open]){grid-template-columns:minmax(0,1fr);gap:16px}
- #adminMain .kcl-account-row{margin-top:-8px;min-width:0}
- #adminMain .kcl-account-row .msg{font-size:13px;word-break:keep-all;overflow-wrap:anywhere}
- #adminMain .kcl-account-row button{flex:none}
  #adminMain .ops-desk .kcl-ops-section-head{align-items:flex-start;flex-direction:column;gap:8px;margin-top:12px}
  #desk-name{font-size:17px}
  #adminMain .admin-shared .kcl-ops-section{padding:18px}

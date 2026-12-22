@@ -3,7 +3,55 @@ import fs from 'node:fs';
 import test from 'node:test';
 import {createRpcFixture} from './helpers/rpc-fixture.mjs';
 import {createBrowserFixture,inspectPage} from './helpers/browser-fixture.mjs';
+import {auditTextContrast} from './helpers/contrast-audit.mjs';
 import {solidPng,appearanceGet} from './helpers/site-appearance-fixture.mjs';
+
+test('operations title, identity and logout share a readable surface; live desk hover stays legible',async t=>{
+  const api=await createRpcFixture(),qa=await createBrowserFixture({apiHandler:api.handle,pagesHeaders:true});
+  t.after(async()=>{await qa.close();api.close();});
+  const page=await qa.page(1222,844,{reducedMotion:'reduce'});
+  await page.goto(qa.origin+'/admin/?competition=KTCC');
+  const logout=page.locator('.kcl-account-row button');
+  assert.equal(await logout.isVisible(),false);
+  await page.evaluate(actor=>saveActor(actor),api.actor);
+  await page.reload();
+  const cards=page.locator('#admin-event-desk .ed-grid button');
+  await cards.first().waitFor();
+  await page.evaluate(()=>document.fonts.ready);
+  for(const width of [1222,951,950,681,680,390,320]){
+    await page.setViewportSize({width,height:844});
+    if(width===681)await page.evaluate(()=>{
+      document.documentElement.style.fontSize='125%';
+      document.getElementById('welcome').textContent='긴이름확인용ABCDEF1234567890님 · 시스템관리자 · KCR·KCAC 팀장';
+    });
+    const header=page.locator('.kcl-admin-heading');
+    assert.ok(await header.evaluate(el=>{
+      const box=el.getBoundingClientRect();
+      const parts=['h1','#welcome','button'].map(s=>el.querySelector(s).getBoundingClientRect());
+      // Contrast alone cannot detect a label laid over a dark sibling by negative margins.
+      return parts.every((r,i)=>r.width>0&&r.height>0&&r.top>=box.top+8&&r.bottom<=box.bottom-8&&
+        r.left>=box.left+8&&r.right<=box.right-8&&parts.slice(i+1).every(b=>
+          r.right<=b.left||b.right<=r.left||r.bottom<=b.top||b.bottom<=r.top));
+    }),'title card geometry at '+width);
+    assert.deepEqual(await auditTextContrast(page,'.kcl-admin-heading'),[]);
+    assert.equal((await inspectPage(page)).pageOverflow,false);
+  }
+  await page.evaluate(()=>document.documentElement.style.removeProperty('font-size'));
+  await page.setViewportSize({width:1222,height:844});
+  await cards.first().click();
+  const sheet=page.locator('dialog.ed-sheet[open]');
+  await sheet.locator('.ed-tabs').waitFor();
+  for(const button of await sheet.locator('button').all()){
+    await button.hover();
+    assert.deepEqual(await auditTextContrast(page,'dialog.ed-sheet[open]'),[]);
+  }
+  await sheet.locator('header button').click();
+  await logout.click();
+  await page.locator('#loginBox:not(.hidden)').waitFor();
+  assert.equal(await page.locator('#welcome').isVisible(),false);
+  assert.equal(await logout.isVisible(),false);
+  assert.deepEqual(page.qaErrors,[]);
+});
 
 test('admin overview, icon upload/restore and public copy work on a touch screen',async()=>{
   const api=await createRpcFixture(),qa=await createBrowserFixture({apiHandler:api.handle,siteAppearance:appearanceGet(api.env),pagesHeaders:true});
