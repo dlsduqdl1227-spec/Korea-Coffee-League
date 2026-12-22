@@ -925,6 +925,9 @@ input[type=range].kcl-range,
 .score-row-bignum{font-size:28px;font-weight:700;color:#fff;line-height:1;letter-spacing:0}
 .score-row-desc{text-align:right;font-size:11px;color:var(--text-3);margin-top:2px;min-height:16px;white-space:nowrap}
 .score-row-slider-wrap{margin-top:8px}
+.rating-exception{display:flex;align-items:center;gap:8px;min-height:44px;width:fit-content;max-width:100%;font-size:14px;font-weight:600;cursor:pointer}
+.rating-exception input[type=checkbox]{width:21px;height:21px;flex:none;accent-color:currentColor;margin:0}
+.rating-exception:has(input:checked){font-weight:750}
 .score-row input[type=range]{-webkit-appearance:none;width:100%;height:10px;border-radius:5px;
   background:#333;outline:none;margin:0;padding:0;touch-action:pan-y;-ms-touch-action:pan-y}
 .score-row input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:34px;
@@ -2661,25 +2664,25 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
     </section>
 
     <div id="kbc-service-block" data-eval-step="service">
-      <div class="sub-section"><div class="sub-section-title">0~5점 · 0.2점 단위</div></div>
+      <div class="sub-section"><div class="sub-section-title">1~5점 · 0.2점 단위 · 수용 불가 시 0점</div></div>
       <div id="kbc-service-rows"></div>
     </div>
 
     <div id="kbc-sensory-block">
     <section data-eval-step="espresso">
-    <div class="sub-section"><div class="sub-section-title">Espresso — Sensory (0~5점, 0.2단위)</div></div>
+    <div class="sub-section"><div class="sub-section-title">Espresso — Sensory (1~5점, 0.2점 단위)</div></div>
     <p style="font-size:11px;color:var(--muted);margin-bottom:10px">Taste &amp; Design은 총점에 2배 반영됩니다.</p>
     <div id="kbc-sensory-rows"></div>
     </section>
 
     <div id="kbc-sig-block" data-eval-step="signature" style="display:none">
-      <div class="sub-section"><div class="sub-section-title">Signature Beverage — Sensory (0~5점, 0.2단위)</div></div>
+      <div class="sub-section"><div class="sub-section-title">Signature Beverage — Sensory (1~5점, 0.2점 단위)</div></div>
       <p style="font-size:11px;color:var(--muted);margin-bottom:10px">Taste &amp; Design은 총점에 2배 반영됩니다.</p>
       <div id="kbc-sig-rows"></div>
     </div>
     </div>
     <div id="kbc-machine-block" data-eval-step="equipment">
-      <div class="sub-section"><div class="sub-section-title">Machine &amp; Equipment Professionalism (0~5점, 0.2단위)</div></div>
+      <div class="sub-section"><div class="sub-section-title">Machine &amp; Equipment Professionalism (1~5점, 0.2점 단위)</div></div>
       <div id="kbc-machine-rows"></div>
     </div>
     <section data-eval-step="comment">
@@ -5843,6 +5846,16 @@ function setCommentWarning(id, generated, edited) {
 }
 
 // 점수 행 렌더링 헬퍼 (KBC/MOB/IKRC 공용)
+function ratingException_(id,reason,handler,checked,disabled) {
+  return '<label class="rating-exception"><input type="checkbox" id="zero-'+id+'"'+(checked?' checked':'')+(disabled?' disabled':'')+' onchange="'+handler+'">'+reason+' · 0점</label>';
+}
+function syncRatingException_(id) {
+  var slider=document.getElementById(id),zero=document.getElementById('zero-'+id);
+  if (!slider||!zero) return;
+  var lock=document.getElementById('mob-lock-'+id);
+  zero.disabled=!!(lock&&lock.checked);
+  slider.disabled=zero.disabled||zero.checked;
+}
 function makeScoreRow(id, name, sub, min, max, step, val, descFn, oninput, commentId, commentPlaceholder, extraHtml, scaleLabels) {
   var semanticStep = String(step);
   var visualStep = (Math.abs((parseFloat(step) || 0) - 0.2) < 0.0001) ? '0.01' : semanticStep;
@@ -5862,7 +5875,11 @@ function makeScoreRow(id, name, sub, min, max, step, val, descFn, oninput, comme
     if (scaleLabels && scaleLabels[i]) html += '<span><b>' + i + '</b><small>' + escHtml(scaleLabels[i]) + '</small></span>';
     else html += '<span>' + i + '</span>';
   }
-  html += '</div></div>';
+  html += '</div>';
+  if(id.startsWith('kbc-')||id==='mob-s6'){
+    html+=ratingException_(id,id==='mob-s6'?'사전 블렌딩':'수용 불가',oninput);
+  }
+  html += '</div>';
   if (extraHtml) html += extraHtml;
   if (commentId) {
     html += '<textarea class="inline-score-comment" id="' + commentId + '" placeholder="' + escHtml(commentPlaceholder || (name + ' 코멘트')) + '"></textarea>';
@@ -8485,7 +8502,7 @@ function reviewScoreBounds(h, val) {
   }
   if (code === 'KCR') return [0, 5];
   if (code === 'IKRC') return [0, 10];
-  if (code === 'KBC') return [0, 5];
+  if (code === 'KBC') return [1, 5];
   if (code === 'MOB') return [1, 5];
   if (code === 'KCAC') return [0, 5];
   return [0, 10];
@@ -9032,6 +9049,7 @@ function normalizeReviewNumbers() {
   document.querySelectorAll('#review-edit-fields input[data-col][data-score="1"]').forEach(function(el){
     var idx = el.getAttribute('data-col');
     var r = document.getElementById('review-range-' + idx) || document.getElementById('review-eval-range-' + idx);
+    if(r && r.hasAttribute('data-preserve-rating'))return;
     var isCount = r && String(r.getAttribute('step')) === '1';
     var v = isCount ? String(parseInt(el.value,10) || 0) : reviewRound02(el.value);
     if (v === '' && el.value !== '') ok = false;
@@ -9050,6 +9068,41 @@ function appendReviewGroupTitle(wrap, title) {
   d.textContent = title;
   wrap.appendChild(d);
 }
+function installReviewRating_(card,h,idx,original,editable) {
+  var range=card.querySelector('input[type=range][id^=review-eval-range-],input[type=range][id^=review-range-]');
+  if(!range||range.min!=='1'||range.max!=='5')return;
+  var value=card.querySelector('input[data-score][data-col="'+idx+'"]');
+  if(!value)return;
+  // Keep a saved zero, blank or legacy value intact when switching tabs or
+  // only editing a comment. A range with min=1 cannot itself store these.
+  value.readOnly=true;
+  var raw=reviewValueForDisplay(original);
+  var big=card.querySelector('#review-eval-big-'+idx+',#review-big-'+idx);
+  if(!raw||Number(raw)<1||Number(raw)>5||!Number.isInteger(Number(raw)*5)){
+    range.dataset.preserveRating='1';
+    value.value=raw;
+    if(big)big.textContent=raw||'–';
+    ['change','input'].forEach(function(type){
+      range.addEventListener(type,function(){delete range.dataset.preserveRating;},true);
+    });
+  }
+  var reason=reviewIsKbc_()?'수용 불가':h==='Professionalism(시연 전문성)'?'사전 블렌딩':'';
+  if(!reason)return;
+  var label=document.createElement('label'),check=document.createElement('input');
+  label.className='rating-exception';check.type='checkbox';
+  check.id='zero-review-'+idx;check.disabled=!editable;check.checked=raw!==''&&Number(raw)===0;
+  if(check.checked)range.disabled=true;
+  label.append(check,reason+' · 0점');
+  (card.querySelector('.score-labels,.score-row-scale')||range).after(label);
+  check.addEventListener('change',function(){
+    range.disabled=check.checked;
+    if(check.checked)range.dataset.preserveRating='1';
+    else delete range.dataset.preserveRating;
+    value.value=check.checked?'0.0':reviewRound02(range.value);
+    if(big)big.textContent=value.value;
+    syncReviewDerivedTotals_();scheduleReviewAutoSave(true);
+  });
+}
 function appendReviewScoreField(wrap, h, idx, val, editable) {
   var display = reviewSanitizeMocKtccCountDisplay_(h, val);
   var bounds = reviewScoreBounds(h, display);
@@ -9057,7 +9110,7 @@ function appendReviewScoreField(wrap, h, idx, val, editable) {
   if (display === '') display = reviewIsMocKtcc_() ? '0' : '0.0';
   var n = parseFloat(display);
   if (reviewIsMocKtcc_() && /정답수|정답\s*수|가산점|보너스/i.test(String(h || '')) && isNaN(n)) { display = '0'; n = 0; }
-  if (!isNaN(n)) {
+  if (!isNaN(n) && min!==1) {
     if (n < min) min = Math.floor(n);
     if (n > max) max = Math.ceil(n);
   }
@@ -9076,6 +9129,7 @@ function appendReviewScoreField(wrap, h, idx, val, editable) {
       '<div class="score-row-scale"><span>' + min + '</span><span>' + max + '</span></div>' +
     '</div>' +
     '<input class="review-score-inline-input" id="review-input-' + idx + '" type="number" step="' + step + '" inputmode="decimal" data-score="1" data-col="' + idx + '" value="' + escHtml(display) + '" onblur="syncReviewRange(' + idx + ', false); scheduleReviewAutoSave(true);" oninput="syncReviewRange(' + idx + ', false);"' + (!editable ? ' disabled' : '') + '>';
+  installReviewRating_(field,h,idx,val,editable);
   if (!editable) {
     field.querySelectorAll('input').forEach(function(el){ el.disabled = true; });
   }
@@ -10562,7 +10616,7 @@ function appendReviewEvalLikeFields(wrap, groups) {
       var min = bounds[0], max = bounds[1];
       if (val === '') val = '0.0';
       var n = parseFloat(val);
-      if (!isNaN(n)) { if (n < min) min = Math.floor(n); if (n > max) max = Math.ceil(n); }
+      if (!isNaN(n) && min!==1) { if (n < min) min = Math.floor(n); if (n > max) max = Math.ceil(n); }
       html += '<div class="score-display" id="review-eval-big-' + idx + '">' + escHtml(val) + '</div>';
       var step = reviewScoreStep(h);
       var visualStep = step === '0.2' ? '0.01' : step;
@@ -10598,6 +10652,7 @@ function appendReviewEvalLikeFields(wrap, groups) {
       });
     }
     card.innerHTML = html;
+    if(g.score)installReviewRating_(card,g.score.h,g.score.idx,g.score.val,g.score.editable);
     cards.appendChild(card);
   });
   wrap.appendChild(tabs);
@@ -10613,10 +10668,12 @@ function switchReviewEvalLikeTab(idx) {
 }
 function syncReviewControlsFromDom_() {
   document.querySelectorAll('#review-edit-fields input[id^="review-eval-range-"]').forEach(function(range){
+    if(range.hasAttribute('data-preserve-rating'))return;
     var idx = parseInt(String(range.id || '').replace('review-eval-range-', ''), 10);
     if (!isNaN(idx)) reviewEvalLikeSlide(idx, range.value, true);
   });
   document.querySelectorAll('#review-edit-fields input[id^="review-range-"]').forEach(function(range){
+    if(range.hasAttribute('data-preserve-rating'))return;
     var idx = parseInt(String(range.id || '').replace('review-range-', ''), 10);
     if (!isNaN(idx)) syncReviewRange(idx, true);
   });
@@ -15944,22 +16001,24 @@ function kbcCommentValue_(attr) {
 }
 function kbcScoreValue_(id) {
   var el = document.getElementById(id);
+  if(document.getElementById('zero-'+id)?.checked)return 0;
   return el ? roundScore02(el.value) : 0;
 }
 function kbcRenderScoreRows_(items) {
   return items.map(function(a) {
     var commentId = kbcCommentId_(a.id);
-    var row = makeScoreRow(a.id, a.name, '', 0, 5, 0.2, '3.0', kbcGetDesc, 'calcKbcTotal()', commentId, a.name.replace(' ×2', '') + ' 코멘트', renderKbcInlineTagSection_(a));
+    var row = makeScoreRow(a.id, a.name, '', 1, 5, 0.2, '3.0', kbcGetDesc, 'calcKbcTotal()', commentId, a.name.replace(' ×2', '') + ' 코멘트', renderKbcInlineTagSection_(a));
     return row.replace('id="' + commentId + '"', 'id="' + commentId + '" oninput="refreshKbcCommentReference_()"');
   }).join('');
 }
 function kbcUpdateScoreDisplay_(items) {
   (items || []).forEach(function(a) {
+    syncRatingException_(a.id);
     var rv = kbcScoreValue_(a.id);
     var vEl = document.getElementById('v-' + a.id);
     var dEl = document.getElementById('d-' + a.id);
     if (vEl) vEl.textContent = fmtScore(rv,1);
-    if (dEl) dEl.textContent = kbcGetDesc(rv);
+    if (dEl) dEl.textContent = rv===0?'수용 불가':kbcGetDesc(rv);
   });
 }
 function kbcWeightedSum_(items) {
@@ -16281,6 +16340,8 @@ function kbcResetEntryFields_() {
   kbcVisibleItems_().forEach(function(attr){
     var score=document.getElementById(attr.id),comment=document.getElementById(kbcCommentId_(attr.id));
     if(score)score.value='3.0';if(comment)comment.value='';
+    var zero=document.getElementById('zero-'+attr.id);
+    if(zero)zero.checked=false;
     if(kbcHasSmartTagData_(attr.tagGroup,attr.tagCategory))kbcRefreshInlineTagCategory_(attr.tagGroup,attr.tagCategory);
   });
   setVal_('kbc-comment','');setVal_('kbc-end-time','');setVal_('kbc-time-penalty','');
@@ -16732,6 +16793,7 @@ function toggleMobScoreLock_(id) {
   var slider = document.getElementById(id);
   _mobScoreLocks[id] = !!(checkbox && checkbox.checked);
   if (slider) slider.disabled = !!_mobScoreLocks[id];
+  if(id==='mob-s6')syncRatingException_(id);
   toast(_mobScoreLocks[id] ? '점수가 고정되었습니다.' : '점수 고정을 해제했습니다.');
 }
 function applyMobScoreLocks_() {
@@ -16740,6 +16802,7 @@ function applyMobScoreLocks_() {
     var slider = document.getElementById(id);
     if (checkbox) checkbox.checked = !!_mobScoreLocks[id];
     if (slider) slider.disabled = !!_mobScoreLocks[id];
+    if(id==='mob-s6')syncRatingException_(id);
   });
 }
 
@@ -16846,6 +16909,7 @@ function mobCollectAttributeCommentText_() {
 
 function mobScoreValue_(id) {
   var el = document.getElementById(id);
+  if(id==='mob-s6'&&document.getElementById('zero-'+id)?.checked)return 0;
   return el ? roundScore02(el.value) : 0;
 }
 function mobCreateTagState_() {
@@ -17310,11 +17374,12 @@ function mobScoreBreakdown_() {
   MOB_SENS.forEach(function(a) {
     var el = document.getElementById(a.id);
     if (!el) return;
-    var v = roundScore02(el.value);
+    if(a.id==='mob-s6')syncRatingException_(a.id);
+    var v = mobScoreValue_(a.id);
     var vEl = document.getElementById('v-' + a.id);
     var dEl = document.getElementById('d-' + a.id);
     if (vEl) vEl.textContent = fmtScore(v,1);
-    if (dEl) dEl.textContent = mobGetDesc(v);
+    if (dEl) dEl.textContent = v===0?'사전 블렌딩':mobGetDesc(v);
     if (!onlyTech) sensory += v;
   });
   if (!onlyTech && menu === '창작') {
@@ -17453,7 +17518,7 @@ function mobSubmit() {
   var onlySens = isMobSensoryOnly_();
   var tValsRaw = MOB_TECH.map(function(a){ return roundScore02(document.getElementById(a.id).value); });
   var sigTechValsRaw = MOB_SIG_TECH.map(function(a){ return roundScore02(document.getElementById(a.id).value); });
-  var sValsRaw = MOB_SENS.map(function(a){ return roundScore02(document.getElementById(a.id).value); });
+  var sValsRaw = MOB_SENS.map(function(a){ return mobScoreValue_(a.id); });
   var gValsRaw = MOB_SIG.map(function(a){ return roundScore02(document.getElementById(a.id).value); });
   // 역할과 맞지 않는 항목은 0점으로 저장하지 않고 빈값으로 저장한다.
   // 0점 저장 시 검수 화면에서 센서리 심사에 테크니컬 입력란이 나타나는 등 역할 매칭 오류가 생길 수 있다.
@@ -20803,6 +20868,10 @@ function kclApplyFormValues_(values) {
     var el = document.getElementById(id);
     if (!el) return;
     var v = values[id] || {};
+    if(id.startsWith('kbc-')&&el.type==='range'&&Number(v.value)===0&&!values['zero-'+id]){
+      var zero=document.getElementById('zero-'+id);
+      if(zero)zero.checked=true;
+    }
     if (el.type === 'checkbox' || el.type === 'radio') el.checked = !!v.checked;
     else if (typeof v.value !== 'undefined') el.value = v.value;
   });

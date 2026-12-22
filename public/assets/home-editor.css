@@ -1,0 +1,26 @@
+.home-edit-launch,#home-editor,#home-field-dialog{
+  color:#1d1d1f;background:#fff;border:1px solid #d1d1d6;box-shadow:0 8px 30px #0002;
+  font:inherit;border-radius:20px
+}
+.home-edit-launch{display:block;margin:0 0 12px auto;min-height:44px;padding:8px 18px;font-weight:650;cursor:pointer}
+#home-editor[hidden],.home-edit-launch[hidden],#home-field-dialog img[hidden]{display:none}
+#home-intro-edit:not([hidden]){display:flex;align-items:center;gap:10px;background:#fff;border:0;border-radius:12px;margin:0 auto 14px;padding:4px 16px 4px 4px;color:#1d1d1f;font:inherit}
+#home-intro-edit img{background:#212124;border-radius:10px}
+#home-editor{
+  position:fixed;bottom:max(10px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:1100;
+  width:min(460px,94vw);box-sizing:border-box;padding:12px 16px
+}
+body:has(#home-editor:not([hidden])){padding-bottom:calc(154px + env(safe-area-inset-bottom))}
+[data-home-edit]{cursor:pointer;outline:1px dashed #83838d;outline-offset:2px;scroll-margin-block:20px 155px}
+[data-home-edit]:focus-visible,[data-home-edit]:hover{outline:2px solid currentColor}
+#home-field-dialog{width:min(380px,92vw);padding:20px;box-sizing:border-box}
+#home-field-dialog::backdrop{background:rgba(0,0,0,.4)}
+#home-field-dialog label{display:block;font-weight:700;font-size:18px}
+#home-field-dialog img{display:block;margin:16px auto 0;object-fit:contain;border-radius:16px;background:#212124}
+#home-field-dialog input{width:100%;box-sizing:border-box;border:1px solid #999;border-radius:12px;font:inherit;font-size:16px;padding:12px;margin-top:16px}
+#home-editor>div:first-child,#home-field-dialog form>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#home-editor strong,#home-field-dialog [data-reset]{margin-right:auto}
+#home-editor button,#home-field-dialog button{width:auto;min-width:60px;min-height:44px;font:inherit;font-size:15px;font-weight:650;cursor:pointer;color:#222;border:0;padding:8px 12px;background:#eeeef1;border-radius:22px}
+#home-editor [data-save],#home-field-dialog [type=submit]{background:#1d1d1f;color:white}
+#home-editor button:disabled,#home-field-dialog button:disabled{opacity:.52;cursor:default}
+#home-editor [role=status],#home-field-dialog p{font-size:14px;margin-top:8px;color:#505057;line-height:1.45;overflow-wrap:anywhere}

@@ -29,6 +29,20 @@ test('public appearance is isolated from operations; only authorized people can 
     const meta=await call('getSiteAppearance',{target:'home'},ordinary);
     assert.equal(meta.success,true);assert.equal(meta.canEditCopy,false);assert.equal(meta.copy,null);
     assert.equal((await call('saveSiteCopy',{target:'home',title:'테스트',description:'',revision:''},ordinary)).success,false);
+    const inline={inline:true,target:'home',title:'',description:'',home:{brand:'KCL',MOCLogo:encoded},revision:''};
+    for(const actor of [null,teamSession]){
+      assert.equal((await call('saveSiteCopy',inline,actor)).success,false);
+    }
+    assert.equal((await call('saveSiteCopy',{...inline,target:'KCR'},ordinary)).success,false);
+    for(const home of [{href:'url'},{brand:' '},{admin:'a'.repeat(17)},{KCRLogo:'http://example.com'}]){
+      assert.equal((await call('saveSiteCopy',{...inline,home},ordinary)).success,false);
+    }
+    const changed=await call('saveSiteCopy',inline,ordinary);
+    assert.equal(changed.success,true);
+    assert.equal((await call('saveSiteCopy',inline,ordinary)).code,'APPEARANCE_CHANGED');
+    const updated=await api.rpc('saveSiteCopy',{target:'home',title:'제목',description:'',revision:changed.copy.revision},api.actor);
+    assert.deepEqual((await (await read('/api/site-copy?target=home')).json()).home,inline.home);
+    assert.equal((await call('saveSiteCopy',{...inline,home:{},revision:updated.copy.revision},ordinary)).success,true);
     for(const png of ['not-an-image',solidPng([1,2,3,255],32).toString('base64')]){
       assert.equal((await call('saveSiteIcon',{png,revision:''},ordinary)).success,false);
     }

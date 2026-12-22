@@ -35,7 +35,7 @@ test('technical judges and technical heads render only four scored inputs in the
       mobCreativeAllowed_:()=>true,isMobCalibrationMode_:()=>head,isMobTechnicalOnly_:()=>true,isMobSensoryOnly_:()=>false,isMobHeadCategoryMissing_:()=>false,
       refreshParticipantAssignmentsForActiveComp_(){},isMobHeadRole_:()=>head,mobCalibrationLabel_:()=>'',calcMobTotal(){},showEval(){},renderEvaluationDisqualification_(){},renderMobSmartTags(){},toast(){}
     });
-    for(const name of ['makeScoreRow','toggleMobSig','startMob'])vm.runInContext(fn(html,name),c);
+    for(const name of ['ratingException_','makeScoreRow','toggleMobSig','startMob'])vm.runInContext(fn(html,name),c);
     c.startMob();
     const rendered=el('mob-tech-rows').innerHTML;
     assert.equal((rendered.match(/type="range"/g)||[]).length,4);
@@ -51,7 +51,8 @@ test('technical judges and technical heads render only four scored inputs in the
 function totalContext(technical=true,creative=true) {
   const c=definitionsContext({document:{getElementById:id=>id==='mob-menu'?{value:creative?'창작':'브루잉'}:id.startsWith('v-')||id.startsWith('d-')?null:{value:5}},
     isMobTechnicalOnly_:()=>technical,isMobSensoryOnly_:()=>!technical,roundScore02:Number,roundTotal:n=>Math.round(n*10)/10,fmtScore:String,mobGetDesc:()=>'',val_:()=>''});
-  vm.runInContext(fn(html,'mobScoreBreakdown_'),c);return c;
+  for(const name of ['syncRatingException_','mobScoreValue_','mobScoreBreakdown_'])vm.runInContext(fn(html,name),c);
+  return c;
 }
 test('four technical scores have a 20-point maximum and ignore obsolete duplicate inputs',()=>{
   const b=totalContext().mobScoreBreakdown_();

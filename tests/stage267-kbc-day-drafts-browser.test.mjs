@@ -24,7 +24,9 @@ try {
   await page.locator('#kbc-comment').fill('1일차 김다정 의견');
   await page.evaluate(()=>{document.getElementById('kbc-presentation').value='4.2';kbcToggleTagValue_('service','Service Professionalism','1일차 태그');calcKbcTotal();kclSaveActiveEvalDraftNow_(true);});
   const day1Key=await page.evaluate(()=>kclDraftKey_('KBC'));
+  await page.evaluate(()=>document.getElementById('zero-kbc-presentation').click());
   await page.locator('#kbc-main-day').selectOption('2');
+  assert.equal(await page.locator('#zero-kbc-presentation').isChecked(),false);
   assert.equal(await page.locator('#kbc-comment').inputValue(),'');
   assert.equal(await page.locator('#kbc-participant-select option').count(),11);
   assert.doesNotMatch(await page.locator('#kbc-participant-select').innerText(),/김다정/);
@@ -37,6 +39,9 @@ try {
   await page.locator('#kbc-main-day').selectOption('1');
   assert.equal(await page.locator('#kbc-comment').inputValue(),'1일차 김다정 의견');
   assert.equal(await page.locator('#kbc-presentation').inputValue(),'4.2');
+  assert.equal(await page.locator('#zero-kbc-presentation').isChecked(),true);
+  assert.equal(await page.evaluate(()=>kbcScoreValue_('kbc-presentation')),0);
+  await page.evaluate(()=>document.getElementById('zero-kbc-presentation').click());
   assert.deepEqual(await page.evaluate(()=>kbcCollectTagPayload_().service['Service Professionalism']),['1일차 태그']);
   await page.locator('#kbc-participant-select').selectOption('1');
   assert.equal(await page.locator('#kbc-comment').inputValue(),'','different players have independent drafts');

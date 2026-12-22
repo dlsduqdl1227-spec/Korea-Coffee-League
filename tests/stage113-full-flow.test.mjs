@@ -804,6 +804,15 @@ assert.equal(
 );
 
 const duplicateKbc = await rpc("submitScores", genericPayload(judge, "KBC", "KBC-1", 81));
+for (const [code,header] of [['KBC','Espresso Flavor(플레이버)'],['MOB','Flavor(플레이버)']]) {
+  for (const rating of [-1,0.2,0.8,2.1,5.2,...(code==='MOB'?[0]:[])]) {
+    const invalid=genericPayload(judge,code,'OUT-OF-RANGE',75);
+    invalid.rows[0].extraFields={ [header]:rating };
+    const rejected=await rpc('submitScores',invalid);
+    assert.equal(rejected.success,false);
+    assert.match(rejected.message,/1~5점/);
+  }
+}
 assert.equal(duplicateKbc.success, false);
 assert.ok(duplicateKbc.duplicateId);
 
@@ -925,6 +934,11 @@ const stationLeadCrossEdit = await rpc(
 assert.equal(stationLeadCrossEdit.success, false, "스테이션 팀장은 다른 스테이션 행을 직접 지정해도 수정할 수 없어야 합니다");
 
 const kbcCommentColumn = reviewLists.KBC.headers.indexOf("종합코멘트");
+const flavorCol=reviewLists.KBC.headers.indexOf('Espresso Flavor(플레이버)');
+assert.ok(flavorCol>=0);
+const invalidRating=await rpc('updateReviewRow','KBC',reviewLists.KBC.list[0].rowIndex,{[flavorCol]:0.8},'수정완료','관리자',adminActor);
+assert.equal(invalidRating.success,false);
+assert.match(invalidRating.message,/1~5점/);
 assert.ok(kbcCommentColumn >= 0);
 const kbcReviewEdit = await rpc(
   "updateReviewRow",

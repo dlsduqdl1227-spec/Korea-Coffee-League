@@ -30,6 +30,14 @@ test('mobile assessment steps find unopened sections without clearing fields or 
     });
     const score=await kbc.locator('#kbc-service-rows input[type=range]').first().inputValue();
     assert.equal(score,'4.2');
+    assert.equal(await kbc.locator('#kbc-presentation').getAttribute('min'),'1');
+    const before=Number(await kbc.locator('#kbc-total').textContent());
+    await kbc.locator('#zero-kbc-presentation').tap();
+    assert.equal(await kbc.locator('#kbc-presentation').isDisabled(),true);
+    assert.equal(await kbc.locator('#d-kbc-presentation').textContent(),'수용 불가');
+    assert.equal(Number(await kbc.locator('#kbc-total').textContent()),Number((before-4.2).toFixed(1)));
+    await kbc.locator('#zero-kbc-presentation').tap();
+    assert.equal(Number(await kbc.locator('#kbc-total').textContent()),before);
     await kbc.locator('.evaluation-flow-next').tap();
     assert.equal(await title.textContent(),'에스프레소');
     for(let n=1;n<=4;n++){
@@ -59,6 +67,16 @@ test('mobile assessment steps find unopened sections without clearing fields or 
       _selComp={code:'MOB',currentRound:'예선',isActive:true};startMob();
     });
     const mob=page.locator('#evalMob');
+    assert.equal(await mob.locator('.rating-exception').count(),1);
+    assert.deepEqual(await page.evaluate(()=>{
+      const el=document.getElementById('zero-mob-s6');
+      const before=mobScoreBreakdown_().sensoryTotal;
+      el.click();
+      const delta=before-mobScoreBreakdown_().sensoryTotal;
+      const zero=mobScoreValue_('mob-s6');
+      el.click();
+      return [delta,zero,mobScoreValue_('mob-s6')];
+    }),[3,0,3]);
     await mob.locator('.evaluation-flow-toggle').tap();
     const available=await mob.locator('.evaluation-flow-choice:visible strong').allTextContents();
     assert.ok(available.includes('브루잉 센서리'));
@@ -70,6 +88,25 @@ test('mobile assessment steps find unopened sections without clearing fields or 
     await page.locator('#evalCupping.active').waitFor();
     assert.equal(await page.locator('#evalCupping .evaluation-flow').count(),0);
     assert.equal(await page.locator('#cupping-attr-tabs').isVisible(),true);
+    assert.deepEqual(await page.evaluate(()=>{
+      const h='Espresso Flavor(플레이버)',other='Espresso Clean Cup(클린컵)';
+      _reviewState={code:'KBC',headers:[h,other],current:{rowIndex:1,[h]:0,[other]:0.4}};
+      scheduleReviewAutoSave=()=>{};
+      const root=document.getElementById('review-edit-fields');
+      root.replaceChildren();
+      appendReviewEvalLikeFields(root,[{label:h,score:{h,idx:0,val:0,editable:true}}]);
+      appendReviewScoreField(root,other,1,0.4,true);
+      const a=document.getElementById('review-eval-input-0'),b=document.getElementById('review-input-1');
+      const read=()=>{syncReviewControlsFromDom_();normalizeReviewNumbers();return [Number(a.value),Number(b.value)];};
+      const first=read();
+      const zero=document.getElementById('zero-review-0');
+      zero.click();
+      const second=read();
+      zero.click();
+      const r=document.getElementById('review-range-1');
+      r.value='1.2';r.dispatchEvent(new Event('input',{bubbles:true}));
+      return [first,second,read()];
+    }),[[0,0.4],[1,0.4],[0,1.2]]);
     assert.deepEqual(page.qaErrors,[]);
   }finally{await qa.close();api.close();}
 });

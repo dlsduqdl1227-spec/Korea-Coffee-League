@@ -26,14 +26,14 @@ try{
  const title='KCL 평가시스템',labels=['대회 평가','선수 디브리핑','회원가입','운영센터'];
  const welcome=home.locator('.home-welcome');
  assert.deepEqual(await home.getByRole('heading',{level:1}).allTextContents(),[title]);
- assert.equal(await home.title(),'코리아커피리그 평가 시스템');
+ assert.equal(await home.title(),'KOREA COFFEE LEAGUE · KCL 평가시스템');
  assert.equal(await home.getByRole('heading',{level:1}).evaluate(el=>el.closest('[lang]').lang),'ko');
  assert.equal(await welcome.locator('#home-title').innerText(),title);
  const menu=home.getByRole('navigation',{name:'홈 메뉴'});
  assert.equal((await menu.innerText()).replace(/[→\s]+/g,''),labels.join('').replace(/\s+/g,''),'the entry menu needs no explanatory copy');
  for(const label of labels)assert.equal(await menu.getByRole('link',{name:label,exact:true}).count(),1);
  const brand=welcome.locator('.home-welcome-brand');
- assert.equal(await brand.textContent(),'코리아커피리그');
+ assert.equal(await brand.textContent(),'KOREA COFFEE LEAGUE');
  assert.ok(await brand.evaluate(el=>getComputedStyle(el).fontFamily===getComputedStyle(el.nextElementSibling).fontFamily),'both lines use the same typeface');
  assert.equal(await home.locator('.home-coffee-art').count(),0);
  const guide=home.getByRole('region',{name:'대회 안내',exact:true}),sandbox={window:{}};

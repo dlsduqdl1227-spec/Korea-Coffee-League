@@ -75,7 +75,8 @@ assert.ok(assessment.split(guideText).length - 1 >= 5, "점수형 대회 5곳에
 // 명칭만 통일하며 대회별 수치 범위와 0.2점 의미 단위는 바꾸지 않는다.
 assert.match(functionSource("renderCuppingAttrCard"), /min="0" max="5" step="0\.01" data-score-step="0\.2"/);
 assert.match(functionSource("buildKcacScoreSlider_"), /min="0" max="5" step="0\.01" data-score-step="0\.2"/);
-assert.match(functionSource("kbcRenderScoreRows_"), /makeScoreRow\(a\.id, a\.name, '', 0, 5, 0\.2/);
+assert.match(functionSource("kbcRenderScoreRows_"), /makeScoreRow\(a\.id, a\.name, '', 1, 5, 0\.2/);
+assert.match(functionSource("makeScoreRow"), /ratingException_/);
 assert.match(functionSource("startMob"), /makeScoreRow\(a\.id, a\.name, '', 1, 5, 0\.2/);
 assert.match(functionSource("renderIkrcAttrCard"), /min="0" max="10" step="0\.01" data-score-step="0\.2"/);
 

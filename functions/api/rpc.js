@@ -6540,6 +6540,25 @@ async function scoreSubmissionReceipt_(env, code, clientSubmissionId, actorIdent
   return { token, receipt:row ? parseJson(row.payload_json, {}) : null };
 }
 
+// Validate individual ratings, never totals, counts, penalties or blank fields
+// belonging to another role. A zero is an exception, not part of the slider.
+function ratingError_(code,fields,previous={}){
+  if(code!=='KBC'&&code!=='MOB')return '';
+  const keys=code==='KBC'
+    ? ['Service Professionalism(서비스의 전문성)','Machine & Equipment Professionalism(머신 및 기물 운용 전문성)',
+       ...KBC_ESPRESSO_TOTAL_SPEC_.map(s=>s.keys[0]),...KBC_SIGNATURE_TOTAL_SPEC_.map(s=>s.keys[0])]
+    : [...MOB_TECH_KEYS_,...MOB_SENS_KEYS_,...MOB_CREATIVE_KEYS_];
+  for(const key of keys){
+    const raw=fields[key];
+    if(raw==null||raw==='')continue;
+    const value=Number(raw);
+    if(typeof raw!=='number'&&(typeof raw!=='string'||!/^\d+(?:\.\d+)?$/.test(raw.trim())))return key+' 점수를 확인해주세요.';
+    if(previous[key]!=null&&previous[key]!==''&&Number(previous[key])===value)continue;
+    if(value===0&&(code==='KBC'||key==='Professionalism(시연 전문성)'))continue;
+    if(!(value>=1&&value<=5&&Number.isInteger(value*5)))return key+' 점수는 1~5점 사이에서 0.2점 단위로 입력해주세요.';
+  }
+  return '';
+}
 async function submitScores(env, payload, signature, request = null) {
   const basePayload = payload || {};
   const initial = inferScorePayload(basePayload);
@@ -6558,6 +6577,12 @@ async function submitScores(env, payload, signature, request = null) {
   }
   if(paperContext&&isCalibrationMode_(initial.mode)&&!(initial.code==='MOB'&&isHeadRole_(auth.actor.role)))return {success:false,message:'수기 입력은 공식 대회평가에만 사용할 수 있습니다.'};
   if(paperContext)signature='';
+  if(initial.code==='KBC'||initial.code==='MOB'){
+    for(let i=0;i<(basePayload.rows?.length||1);i++){
+      const message=ratingError_(initial.code,extractExtraSingleRow_(basePayload,initial.code,i));
+      if(message)return {success:false,message};
+    }
+  }
   const actorName = safeStr(auth.actor && (auth.actor.name || auth.actor.judgeName || auth.actor.operatorName));
   const actorPhone = normalizePhone(auth.actor && auth.actor.phone);
   const actorIdentityKey = operatorIdentityKey_(actorName, actorPhone);
@@ -7637,6 +7662,11 @@ async function updateReviewRow(env, competitionCode, rowIndex, updates, newStatu
   if (!payload.extraFields || typeof payload.extraFields !== 'object') payload.extraFields = {};
   const dataHeaders = dataHeadersForCompetition_(code);
   let explicitDq = null;
+  if(code==='KBC'||code==='MOB'){
+    const changes=Object.fromEntries(Object.entries(updateObj).map(([col,v])=>[headers[Number(col)],v]));
+    const message=ratingError_(code,changes,extractExtraSingleRow_(payload,code,targetRowIndex));
+    if(message)return {success:false,message};
+  }
   let explicitDqTouched = false;
   let kcacCombinedCommentValue = null;
   Object.keys(updateObj).forEach(col => {
@@ -10265,14 +10295,16 @@ async function getJudgeScreenPreview_(env,actorArg){
 async function getSiteAppearance_(env,input,actorArg){
   const actor=await getActor(env,actorArg);
   if(!hasAdmin(actor)||actor._paperEntry)return {success:false,message:'전체 관리자 권한이 필요합니다.'};
-  const scope=siteCopyScope(input?.target)||'home',canEditCopy=isSiteSystemAdmin_(env,actor);
+  const scope=siteCopyScope(input?.target)||'home';
+  const canEditCopy=isSiteSystemAdmin_(env,actor)||(input?.target==='home'&&input.inline===true);
   const [icon,copy]=await Promise.all([siteIconSettings(env.DB),canEditCopy?readSiteCopy(env.DB,scope):null]);
   return {success:true,icon,copy,canEditCopy};
 }
 async function saveSiteAppearance_(env,kind,input,actorArg){
   const actor=await getActor(env,actorArg);
   if(!hasAdmin(actor)||actor._paperEntry)return {success:false,message:'전체 관리자 권한이 필요합니다.'};
-  if(kind==='copy'&&!isSiteSystemAdmin_(env,actor))return {success:false,message:'안내 문구는 시스템 관리자만 수정할 수 있습니다.'};
+  const inlineHome=input?.target==='home'&&input.inline===true;
+  if(kind==='copy'&&!inlineHome&&!isSiteSystemAdmin_(env,actor))return {success:false,message:'안내 문구는 시스템 관리자만 수정할 수 있습니다.'};
   const name=safeStr(actor.name);
   const result=await (kind==='copy'?changeSiteCopy:changeSiteIcon)(env.DB,input,name);
   if(result.success)await logSecurityEvent_(env,kind==='copy'?'SITE_COPY_CHANGED':'SITE_ICON_CHANGED',name,kind==='copy'?siteCopyScope(input.target):'favicon','SUCCESS',kind==='copy'?'공개 안내 문구 변경':input.remove?'사용자 지정 아이콘 삭제':'탭 아이콘 변경');

@@ -5,7 +5,7 @@ export async function onRequestGet({request,env}){
   const headers={'Content-Type':'application/json; charset=utf-8','X-Content-Type-Options':'nosniff','Cache-Control':'no-store'};
   if(!scope)return new Response('{}',{status:400,headers});
   try{
-    const {title,description}=await readSiteCopy(env.DB,scope);
-    return new Response(JSON.stringify({title,description}),{headers});
+    const {title,description,home}=await readSiteCopy(env.DB,scope);
+    return new Response(JSON.stringify({title,description,home}),{headers});
   }catch{return new Response('{}',{headers});}
 }
