@@ -36,6 +36,11 @@ body:not(:has(.eval-wrap.active)) #kcl-draft-pill.err{display:none}
 @media(max-width:360px){
   :is(#evalMoc,#evalKtcc).eval-wrap.active[data-eval-view=steps] .eval-header:has(.eval-ruling-open) .eval-title{display:grid!important;gap:0!important;justify-items:start;line-height:1.15!important}
 }
+/* Keep the official's third control beside the total instead of creating a second grid row. */
+@media(max-width:364px){
+  :is(#evalMoc,#evalKtcc).eval-wrap.active[data-eval-view=steps] .eval-header:has(.eval-ruling-open){display:flex!important;flex-wrap:nowrap!important}
+  :is(#evalMoc,#evalKtcc).eval-wrap.active[data-eval-view=steps] .eval-header .eval-ruling-open{width:auto!important;white-space:nowrap}
+}
 @media(max-width:660px){.ed-grid,.ed-fields{grid-template-columns:repeat(2,minmax(0,1fr))}#admin-event-desk .ed-grid button{padding:12px}}
 /* With a short viewport the sheet is fixed to the right of --rail. Both
    the control rail and its absolute tools must share that viewport origin. */

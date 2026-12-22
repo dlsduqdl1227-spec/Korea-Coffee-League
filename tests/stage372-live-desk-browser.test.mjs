@@ -54,7 +54,8 @@ test('KCAC live desk: mobile start, assigned seats, pending head, ranking and de
   };
   const submitted=async()=>{
     await next();
-    await sheet.locator('[role=status], [role=alert]:not(:empty)').first().waitFor();
+    // The active score form also announces local drafts. Only the desk confirms a server save.
+    await sheet.locator('p[role=status]:not([data-hint]), [role=alert]:not(:empty)').first().waitFor();
     assert.match(await sheet.innerText(),/저장 완료/);
   };
   const rank=async round=>(await rpc('getRanking','KCAC',actor,round)).ranking;

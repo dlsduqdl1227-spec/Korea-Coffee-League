@@ -25,10 +25,10 @@ try {
       for(const phase of c.rounds){
         await page.locator('#sel-phase').selectOption(phase);
         const labels = await page.locator('#admin-preview-unit option').allTextContents();
-        assert.deepEqual(labels.slice(1), options.filter(item=>item.round===phase).map(item => [item.round, c.code==='KTCC'?'':item.rank + '위', ['KBC','KTCC'].includes(c.code) ? '' : (item.unitDisplay || item.unit), item.name || '이름 미등록', item.affiliation || ''].filter(Boolean).join(' · ')), c.code + ' phase-scoped labels; KTCC lists teams without ranks/numbers, KBC omits performance order');
+        assert.deepEqual(labels.slice(1), options.filter(item=>item.round===phase).map(item => [item.round, c.code==='KTCC'?'':item.rank==='재심사 대기'?item.rank:item.rank + '위', ['KBC','KTCC'].includes(c.code) ? '' : (item.unitDisplay || item.unit), item.name || '이름 미등록', item.affiliation || ''].filter(Boolean).join(' · ')), c.code + ' phase-scoped labels; KTCC lists teams without ranks/numbers, KBC omits performance order');
       }
-      const edgeLabels = await page.evaluate(() => [1, '12', '실격', null, 0, '', '공동 2위'].map(adminPreviewRankLabel_));
-      assert.deepEqual(edgeLabels, ['1위', '12위', '실격', '순위 미집계', '순위 미집계', '순위 미집계', '공동 2위']);
+      const edgeLabels = await page.evaluate(() => [1, '12', '실격', null, 0, '', '공동 2위', '재심사 대기'].map(adminPreviewRankLabel_));
+      assert.deepEqual(edgeLabels, ['1위', '12위', '실격', '순위 미집계', '순위 미집계', '순위 미집계', '공동 2위', '재심사 대기']);
       // Same entrant has different numbers/ranks across rounds. Selection must
       // continue to send the original unit/round, without interpreting rank as ID.
       const index = options.findIndex(item => item.round === c.rounds.at(-1) && item.unit === c.units.at(-1));

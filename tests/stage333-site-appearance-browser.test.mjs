@@ -16,7 +16,10 @@ test('admin overview, icon upload/restore and public copy work on a touch screen
     await page.evaluate(actor=>{saveActor(actor);},api.actor);
     await page.reload();
     await page.locator('#adminMain:not(.hidden)').waitFor();
-    assert.deepEqual(await page.locator('#adminMain h2').allTextContents(),['대회 운영','계정·보안','사이트 설정']);
+    const events=page.locator('#admin-event-desk .ed-grid button');
+    await events.first().waitFor();
+    assert.equal(await events.count(),6);
+    assert.deepEqual(await page.locator('#adminMain h2').allTextContents(),['대회 운영','대회별 제출 현황','계정·보안','사이트 설정']);
     await page.locator('.desk-switch [data-kcl-code=KCR]').click();
     assert.equal(await page.locator('#admin-overview-kcr-class').isVisible(),true);
     await page.locator('.desk-switch [data-kcl-code=MOB]').click();

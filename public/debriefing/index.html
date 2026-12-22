@@ -1018,7 +1018,7 @@ window.onload = function() {
 function adminPreviewRankLabel_(rank) {
   var value = String(rank == null ? '' : rank).trim();
   if (/^\d+$/.test(value) && Number(value) > 0) return Number(value) + '위';
-  if (value === '실격' || /위$/.test(value)) return value;
+  if (value === '실격' || value === '재심사 대기' || /위$/.test(value)) return value;
   return '순위 미집계';
 }
 
