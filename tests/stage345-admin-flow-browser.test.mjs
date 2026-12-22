@@ -80,7 +80,7 @@ test('three shared admin steps keep competition information and schedule drafts 
     await layout('settings');
     await page.locator('#pAdmin [data-step=registry]').click();
     await page.waitForFunction(()=>document.getElementById('comp')?.value==='KCR');
-    assert.equal(await page.locator('.ops-steps [data-step=run]').getAttribute('href'),'/assessment/?admin=1&competition=KCR');
+    assert.equal(await page.locator('.ops-steps [data-step=run]').getAttribute('href'),'/assessment/?admin=1&competition=KCR&step=run');
     await layout('registry');
     await page.locator('#admin-workspace-competition [data-kcl-code=KCAC]').click();
     assert.equal(await page.locator('#comp').inputValue(),'KCAC');

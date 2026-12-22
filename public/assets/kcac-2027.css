@@ -11,7 +11,7 @@ dialog.kc27 *{box-sizing:border-box;min-width:0}
 .kc27 header strong,.kc27 header b{font-size:18px;overflow-wrap:anywhere;line-height:1.3}
 .kc27 header>span,.kc27 header b{min-width:54px;font-variant-numeric:tabular-nums}
 .kc27 header button,.kc27 .kc-line button{width:auto;padding:0 14px}
-.kc27 nav,.kc27 .kc-five{display:flex;gap:5px;align-items:stretch}
+.kc27 nav{display:flex;gap:5px;align-items:stretch}
 .kc27 nav{padding:10px 12px;background:#f5f5f7;flex:none}
 dialog.kc27 button{touch-action:manipulation;cursor:pointer;border:1px solid var(--line);background:white;color:var(--ink);font:inherit;font-weight:650;font-size:16px;line-height:1.25;min-height:44px;border-radius:13px;text-align:center;letter-spacing:-.025em;padding:6px 12px}
 dialog.kc27 button:disabled{cursor:default;background:#f5f5f7;color:#53565a}
@@ -32,11 +32,35 @@ dialog.kc27 small{display:block;font-size:13px}
 .kc27 .kc-line img{width:84px;height:62px;object-fit:contain}
 .kc27 .kc-value{margin:16px 0 12px;display:flex;align-items:baseline;justify-content:center;gap:14px}
 .kc27 .kc-value strong{font-size:42px;font-weight:750;line-height:1.1;font-variant-numeric:tabular-nums}
-.kc27 .kc-five{margin:8px 0}
-dialog.kc27 .kc-five button{font-size:21px;flex:1;padding:7px 0}
-dialog.kc27 .kc-steps button{font-size:17px}
-dialog.kc27 .kc-five small{font-size:clamp(10px,2.8vw,13px);margin-top:3px;white-space:nowrap}
-.kc27 .kc-steps{margin-bottom:15px}
+.kc27 .kc-value span{color:var(--muted);font-weight:560;font-size:15px;font-variant-numeric:tabular-nums}
+.kc27 .kc-scale{--thumb:36px;margin:0 0 14px;touch-action:pan-y;user-select:none}
+/* Center the ends of the thumb's travel on the first and fifth tap labels. */
+dialog.kc27 .kc-scale input.score-slider{
+  display:block;appearance:none;width:calc(80% + var(--thumb));height:44px!important;margin:0 auto;padding:0;border:0;
+  background:linear-gradient(to right,var(--ink) var(--kc-fill),#c6c7ce var(--kc-fill)) center / calc(100% - var(--thumb)) 8px no-repeat!important;
+}
+.kc27 .kc-scale input{--knob:var(--ink)}
+.kc27 .kc-scale input[data-unset=true]{--knob:#fff}
+dialog.kc27 .kc-scale input::-webkit-slider-thumb{
+  appearance:none;width:var(--thumb);height:var(--thumb);border-radius:50%;box-sizing:border-box;
+  background:var(--knob);border:2px solid var(--ink);box-shadow:0 2px 6px #0003
+}
+dialog.kc27 .kc-scale input::-moz-range-thumb{
+  width:var(--thumb);height:var(--thumb);border-radius:50%;box-sizing:border-box;
+  background:var(--knob);border:2px solid var(--ink);box-shadow:0 2px 6px #0003
+}
+dialog.kc27 .kc-scale input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.kc27 .kc-five{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+dialog.kc27 .kc-five button{font-size:18px;padding:3px 0;border:0;background:transparent;color:var(--ink)}
+dialog.kc27 .kc-five small{font-size:12px;margin-top:2px;white-space:nowrap}
+dialog.kc27 .kc-five button[aria-pressed=true]{background:#efeff2}
+dialog.kc27 .kc-five button[aria-pressed=true] small{color:var(--ink)}
+.kc27 .kc-score-tools{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;margin:8px 0}
+dialog.kc27 .kc-score-tools :is(button,label.kc-check){font-size:14px;padding-inline:3px;justify-content:center;word-break:keep-all}
+dialog.kc27 .kc-score-tools label.kc-check{gap:5px;cursor:pointer}
+@media(max-width:360px){
+  dialog.kc27 .kc-score-tools :is(button,label.kc-check){font-size:13px}
+}
 .kc27 .kc-person span{text-align:left}
 .kc27 .kc-person b{font-size:14px}
 .kc27 .kc-person{min-height:62px;padding:12px 14px}
@@ -54,7 +78,7 @@ dialog.kc27 .kc-thumbnail{margin:0 0 10px;height:clamp(80px,100dvh - 636px,186px
 @media(max-height:740px){
   .kc27 .kc-scroll:has(.kc-thumbnail) .kc-value strong{font-size:30px}
   dialog.kc27 .kc-scroll:has(.kc-thumbnail)>button{margin:2px 0}
-  .kc27 .kc-scroll:has(.kc-thumbnail) .kc-steps{margin-bottom:5px}
+  .kc27 .kc-scale,.kc27 .kc-score-tools{margin-block:3px}
 }
 .kc27 .kc-thumbnail img{height:100%;width:100%;object-fit:contain}
 .kc27 .kc-thumbnail span{position:absolute;right:5px;bottom:5px;border-radius:20px;background:#131416db;color:white;font-size:13px;padding:7px 10px}
@@ -79,7 +103,7 @@ dialog.kc27 .kc-scroll label>input{margin-bottom:0}
 @media(max-width:500px){
   dialog.kc27 nav:has(button:nth-child(12)){display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding:6px 12px;gap:4px}
 }
-dialog.kc27 :is(input:not([type=checkbox]),select,textarea){display:block;padding:10px 12px;min-height:44px;font:inherit;font-size:16px;background:#fff;color:var(--ink);width:100%;margin-top:5px;border-radius:12px;border:1px solid #aaaeb5}
+dialog.kc27 :is(input:not([type=checkbox],[type=range]),select,textarea){display:block;padding:10px 12px;min-height:44px;font:inherit;font-size:16px;background:#fff;color:var(--ink);width:100%;margin-top:5px;border-radius:12px;border:1px solid #aaaeb5}
 dialog.kc27 .kc-check{display:flex;align-items:center;gap:8px;min-height:44px;margin-top:0}
 .kc27 .kc-check input{height:22px;width:22px;flex:none;accent-color:var(--ink)}
 .kc27 .kc-checks{margin-top:12px}

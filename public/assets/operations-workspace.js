@@ -12,7 +12,7 @@
    by('pAdmin').scrollTop=0;
  });
  const requestedStep=new URLSearchParams(location.search).get('step');
- if(isAdminCenterEntry_()&&['config','planning'].includes(requestedStep))_adminPreferredSection='planning';
+ if(isAdminCenterEntry_()&&requestedStep==='run')_adminPreferredSection='run';
  const current=panel.querySelector('.ops-current');
  function selectAdminCompetition(code){selected=code;refresh();}
  function refresh(){

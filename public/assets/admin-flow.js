@@ -37,7 +37,7 @@
   function showFrame(nav,mode){
     const query=new URLSearchParams(location.search);
     const requested=query.get('step');
-    const active=mode==='registry'?'registry':mode==='schedule'||requested==='config'?'planning':requested||'run';
+    const active=mode==='registry'?'registry':mode==='operations'&&requested==='run'?'run':'planning';
     const comp=KCLCompetitions.get(query.get(mode==='registry'?'comp':'competition'));
     if(!comp||!KCLCompetitions.isListed(comp))return;
     const frame=document.createElement('div');
@@ -102,7 +102,7 @@
       home:'/admin/'+(value?'?competition='+value:''),
       registry:'/registry/'+(value?'?comp='+value:''),
       schedule:'/registry/?view=schedule'+(value?'&comp='+value:''),
-      planning:ops+'&step=planning',config:ops+'&step=planning',run:ops,
+      planning:ops+'&step=planning',config:ops+'&step=planning',run:ops+'&step=run',
       debrief:'/debriefing/?from=admin&preview=1'+(value?'&comp='+value:'')
     };
   }

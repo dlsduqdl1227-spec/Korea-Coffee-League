@@ -38,7 +38,8 @@ test('KCAC live desk: mobile start, assigned seats, pending head, ranking and de
   const next=()=>cmd('next');
   async function start(currentRound){
     await rpc('updateCompetitionAdminSettings',{code:'KCAC',currentRound,isActive:true},actor);
-    await p.goto(qa.origin+'/assessment/?admin=1&competition=KCAC');
+    await p.goto(qa.origin+'/assessment/?admin=1&competition=KCAC&step=run');
+    await p.locator('#admin-tab-run[aria-pressed=true]').waitFor();
     assert.deepEqual(await p.evaluate(()=>KCLCompetitions.all.filter(KCLCompetitions.isListed).map(c=>c.code).sort()),['KBC','KCAC','KCR','KTCC','MOB','MOC']);
     const card=p.locator('[data-workspace-competition=KCAC]:visible');
     await card.getByText('대회 평가 시작',{exact:true}).click();

@@ -25,7 +25,7 @@ test('admin overview, icon upload/restore and public copy work on a touch screen
     await page.locator('.desk-switch [data-kcl-code=MOB]').click();
     assert.equal(await page.locator('#admin-overview-kcr-class').isVisible(),false);
     assert.equal(await page.locator('#admin-overview-registry').getAttribute('href'),'/registry/?comp=MOB');
-    assert.equal(await page.locator('#admin-overview-operations').getAttribute('href'),'/assessment/?admin=1&competition=MOB');
+    assert.equal(await page.locator('#admin-overview-operations').getAttribute('href'),'/assessment/?admin=1&competition=MOB&step=run');
     assert.equal(await page.locator('#admin-overview-debrief').getAttribute('href'),'/debriefing/?from=admin&preview=1&comp=MOB');
     for(const width of [320,390,1440]){
       await page.setViewportSize({width,height:900});

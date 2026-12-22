@@ -17,7 +17,7 @@ try {
         assert.equal(await nav.locator('a.kcl-site-brand').getAttribute('href'),'/');
         const links=await nav.locator('nav a').evaluateAll(nodes=>nodes.map(a=>a.getAttribute('href')));
         assert.deepEqual(links,route==='registry'?['/admin/','/debriefing/?from=admin&preview=1']:['/']);
-        if(route==='registry')assert.equal(await page.locator('.ops-steps [data-step=run]').getAttribute('href'),'/assessment/?admin=1');
+        if(route==='registry')assert.equal(await page.locator('.ops-steps [data-step=run]').getAttribute('href'),'/assessment/?admin=1&step=run');
         assert.equal(await page.locator('.global-nav-buttons').count(),0);
       }else{
         assert.equal(await nav.locator('button').count(),2);
@@ -31,7 +31,10 @@ try {
     for(const [actor,panel] of [[api.actor,'pAdmin'],[lead,'pTeam'],[judges[0],'pSelect'],[judges[1],'pSelect']]){
       await page.evaluate(actor=>{stopRegistryLiveSync_();_judge=actor;if(isAdminRole())loadAdminPanel();else if(isTeamLeaderRole())loadTeamPanel();else loadSelectPanel();},actor);
       const entry=page.locator('#'+panel+' [data-act=kcr-cal-station],#'+panel+' [data-kcr-mode=cal-station]');
-      if(panel==='pAdmin'){await page.locator('#admin-workspace-competition button[data-kcl-code=KCR]').click();}
+      if(panel==='pAdmin'){
+        await page.locator('#admin-workspace-competition button[data-kcl-code=KCR]').click();
+        await page.locator('#admin-tab-run').click();
+      }
       await entry.waitFor();assert.equal(await entry.count(),1);assert.equal(await entry.innerText(),'켈리브레이션');
       assert.equal(await page.locator('[data-act=kcr-cal-all],[data-kcr-mode=cal-all]').count(),0);
       await entry.click();

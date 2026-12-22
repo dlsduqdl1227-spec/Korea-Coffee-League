@@ -14,6 +14,7 @@ try{
  for(const route of ['/','/camera/','/debriefing/']){const p=await qa.page(390,950);await p.goto(qa.origin+route);await check(p,'public-'+route);await p.close();}
  for(const code of ['KBC','KTCC','MOC','MOB','IKRC','KCAC'])for(const n of [1,2])await api.rpc('upsertParticipant',{competitionCode:code,name:'가독성 선수 '+n,teamName:'가독성 팀 '+n,affiliation:'검수 소속',phone:'0107700000'+n,uniqueNo:String(n),prelimCupNo:String(n),mainCupNo:String(n),finalCupNo:String(n)},api.actor);
  const ops=await qa.page(390,950);await ops.goto(qa.origin+'/assessment/');await check(ops,'judge-login');await ops.evaluate(a=>{_judge=a;loadAdminPanel();},api.actor);await ops.locator('#admin-workspace-competition button[data-kcl-code=KCR]').waitFor();
+ await ops.locator('#admin-tab-run').click();
  await ops.evaluate(()=>{clearTimeout(_healthRefreshTimer);_healthLoading=false;});
  await ops.locator('.ops-server>summary').click();
  for(const [state,extra]of [['ok',{}],['warning',{errors:1}],['error',{resourceErrors:1}],['unknown',{success:false,available:false}]]){

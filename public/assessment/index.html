@@ -2035,8 +2035,8 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <script src="/assets/vendor/qrcode.min.js?v=stage112"></script>
 <script src="/assets/kcac-2027-rules.js?v=369"></script>
 <script src="/assets/kcac-artwork.js?v=372"></script>
-<script src="/assets/kcac-2027.js?v=378"></script>
-<link rel="stylesheet" href="/assets/kcac-2027.css?v=370">
+<script src="/assets/kcac-2027.js?v=379"></script>
+<link rel="stylesheet" href="/assets/kcac-2027.css?v=379">
 <script src="/assets/judge-role-preview-frame.js?v=369"></script>
 <script src="/assets/kcl-api-shim.js?v=stage374"></script>
 <link rel="stylesheet" href="/assets/judge-screen-preview.css?v=335">
@@ -2054,8 +2054,8 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <script defer src="/assets/kcl-ui.js?v=331"></script>
 <link rel="stylesheet" href="/assets/admin-workspace.css?v=277">
 <link rel="stylesheet" href="/assets/admin-appearance.css?v=354">
-<script src="/assets/admin-flow.js?v=357"></script>
-<script defer src="/assets/operations-workspace.js?v=373"></script>
+<script src="/assets/admin-flow.js?v=379"></script>
+<script defer src="/assets/operations-workspace.js?v=379"></script>
 <link rel="stylesheet" href="/assets/kcr-viewport.css?v=228">
 <script defer src="/assets/kcr-viewport.js?v=228"></script>
 <link rel="stylesheet" href="/assets/station-manager.css?v=373">
@@ -2230,11 +2230,11 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
       <section id="admin-comp-announcement" aria-label="심사 안내 미리보기" hidden><h3></h3><p class="kcl-context-note"></p></section>
     </section>
     <nav class="ops-steps" aria-label="대회 운영 순서"></nav>
-    <div id="admin-section-planning" class="admin-manage-section">
+    <div id="admin-section-planning" class="admin-manage-section active">
       <div id="admin-config-list"></div>
       <div id="admin-planning-list"></div>
     </div>
-    <div id="admin-section-run" class="admin-manage-section active">
+    <div id="admin-section-run" class="admin-manage-section">
       <div id="admin-comp-list"></div>
       <section class="ops-shared-policy" aria-label="전체 대회 디브리핑 권한"><h3>디브리핑 권한</h3></section>
       <details class="ops-server">
@@ -3711,7 +3711,7 @@ function evaluationTeamContextText_() {
   return ' · 진행팀 ' + (evaluationTeamForSubmit_() || '팀 미지정');
 }
 var _adminConsole = { configs:[] };
-var _adminPreferredSection = 'run';
+var _adminPreferredSection = 'planning';
 var _adminRoleOverride = {};  // 관리자 계정 임시 역할 override
 var _cuppingFinalsCups = [];
 var _loginTimeout = null;
@@ -5577,6 +5577,11 @@ function compTeamBadgeHtml(code) {
   var c = String(code || '').toUpperCase();
   var team = judgeTeamText(code);
   var role = roleText(code);
+  // KCAC's non-head sheet depends on the round, even for the same login.
+  var art = c === 'KCAC' && _configs.find(item=>item.code===c && item.kcacYear===2027);
+  if (art && /심사위원/.test(role)) {
+    role = /헤드/.test(role) ? '헤드 심사위원' : art.currentRound==='결선' ? '센서리 심사위원' : '패턴 심사위원';
+  }
   var html = '';
   if (role) html += '<span class="role-mode-badge">' + escHtml(role) + '</span>';
   if (team) html += '<span class="role-mode-badge">' + escHtml(team) + '</span>';
@@ -6220,7 +6225,7 @@ function deleteLoginSecurityCode_() {
 function adminSwitchSection(section) {
   if (section === 'accounts') { window.location.href = document.querySelector('#pAdmin [data-step=registry]').href; return; }
   if (section === 'config') section='planning'; // Earlier links enter the merged settings tab.
-  if (!['run','planning'].includes(section)) section='run';
+  if (!['run','planning'].includes(section)) section='planning';
   _adminPreferredSection = section;
   ['run','planning'].forEach(function(k){
     var body = document.getElementById('admin-section-' + k);
@@ -6839,7 +6844,7 @@ function loadAdminPanel(authorityRefreshed,savedCode,keepSettingsDraft) {
     adminRenderRunCards_(single?savedCode:'');
     adminRenderConfigList_(single?savedCode:'',keepSettingsDraft);
     showPanel('pAdmin');
-    adminSwitchSection(_adminPreferredSection || 'run');
+    adminSwitchSection(_adminPreferredSection);
     loadLoginSecurityStatus_();
     if (isAdminRole()) {
       if(!_healthRefreshTimer)loadOperationalHealth_();

@@ -226,6 +226,8 @@ async function manage(){
   let draft=null,saving=false,storageWarning=false,photo='',loading=false,photoError='';
     if(draftable)try{draft=JSON.parse(localStorage.getItem(draftKey));}catch{}
     const state=draft?.state||structuredClone(edit?.input||{scores:{},tags:{},checks:[],notes:{},comment:''});
+    // A slider lock belongs to this draft, not to the official score or the next reviewer.
+    const locks=draft?.locks||{};
     const decision=state.decision||{status:'정상'};
     if(needsDecision)state.decision=decision;
     const id=draft?.id||crypto.randomUUID();
@@ -239,7 +241,7 @@ async function manage(){
     let index=onlyDecision?steps.length-2:Math.min(draft?.index||0,steps.length-1);
     function save(){
       if(!draftable)return;
-      try{localStorage.setItem(draftKey,JSON.stringify({state,index,id}));storageWarning=false;box.dataset.saved='true';}catch{storageWarning=true;}
+      try{localStorage.setItem(draftKey,JSON.stringify({state,index,id,locks}));storageWarning=false;box.dataset.saved='true';}catch{storageWarning=true;}
       if(box.querySelector('[data-hint]'))hint();
     }
     const total=()=>defs.reduce((s,[key,,w])=>s+(Number(state.scores[key])||0)*w*5,0)/5;
@@ -255,24 +257,53 @@ async function manage(){
         (head?'':'<div class="kc-checks">'+checks(R.checkTaste)+'</div>')+
         R.notes[kind].map(k=>'<label>'+k+'<input data-note="'+k+'" value="'+e(state.notes[k])+'" maxlength="500"></label>').join('');
     }
-    const pick=(val,display,selected)=>'<button type="button" data-point="'+val+'" aria-pressed="'+selected+'">'+display+'</button>';
     function score(step){
-      const {key,title,hint,group,weight}=step,points=state.scores[key],value=Number(points),whole=Math.floor(value);
+      const {key,title,hint,group,weight}=step;
       const tags=state.tags[key]||[];
       const guide=['','매우 미흡','미흡','기준 충족','우수','매우 우수'];
       return '<div class="kc-line"><strong>'+group+'</strong><span>'+weight*5+'점 만점</span></div>'+
         '<h2>'+title+(weight>1?' <small>×2</small>':'')+'</h2><p>'+hint+'</p>'+
-        '<div class="kc-value" aria-live="polite"><strong>'+(ready(key)?points==='미수행'?'미수행':value.toFixed(1):'—')+'</strong><span>'+
-          (ready(key)?'반영 '+(value*weight||0).toFixed(1)+'점':'점수를 선택하세요')+'</span></div>'+
-        '<div class="kc-five" aria-label="기본 점수">'+[1,2,3,4,5].map(n=>pick(n,n+'<small>'+guide[n]+'</small>',n===whole)).join('')+'</div>'+
-        '<div class="kc-five kc-steps" aria-label="0.2점 단위 세부 점수">'+[0,1,2,3,4].map(i=>{
-          const x=(Math.min(4,whole||1)*5+i)/5;
-          return pick(x,x.toFixed(1),x===value);
-        }).join('')+'</div>'+
-        (kind==='sensory'?'<p>'+(group==='센서리'?'음료 자체의 품질을 평가하세요.':'설명하지 않은 항목은 1점입니다.')+'</p>':
-        '<button type="button" data-point="미수행" aria-pressed="'+(points==='미수행')+'">미수행 · 0점</button>')+
-        btn('tags','태그 선택'+(tags.length?' · '+tags.length:''))+
+        '<div class="kc-value"><strong></strong><span></span></div>'+
+        '<div class="kc-scale"><input type="range" class="score-slider" data-kc-score min="1" max="5" step="0.2" data-score-step="0.2" aria-label="'+e(title)+' 점수">'+
+        '<div class="kc-five">'+[1,2,3,4,5].map(n=>'<button type="button" data-point="'+n+'">'+n+'<small>'+guide[n]+'</small></button>').join('')+'</div></div>'+
+        (kind==='sensory'?'<p>'+(group==='센서리'?'음료 자체의 품질을 평가하세요.':'설명하지 않은 항목은 1점입니다.')+'</p>':'')+
+        '<div class="kc-score-tools"><label class="kc-check"><input type="checkbox" data-kc-lock>점수 잠금</label>'+
+        (kind==='sensory'?'':'<button type="button" data-point="미수행">미수행 · 0점</button>')+
+        btn('tags','태그 선택'+(tags.length?' · '+tags.length:''))+'</div>'+
         (tags.length?'<p>'+tags.map(e).join(' · ')+'</p>':'');
+    }
+    // Keep the range mounted during drag so mobile browsers retain pointer capture and focus.
+    function syncScore(){
+      const {key,title,weight}=steps[index],points=state.scores[key],graded=ready(key);
+      const slider=box.querySelector('[data-kc-score]'),lock=box.querySelector('[data-kc-lock]');
+      const fixed=locked||onlyDecision, numeric=typeof points==='number';
+      const value=numeric?points.toFixed(1):graded?'미수행':'—';
+      const reflected=graded?'반영 '+((numeric?points:0)*weight).toFixed(1)+'점':'0.2점 단위';
+      box.querySelector('.kc-value strong').textContent=value;
+      box.querySelector('.kc-value span').textContent=reflected;
+      slider.value=numeric?points:3;
+      slider.dataset.unset=String(!numeric);
+      slider.style.setProperty('--kc-fill',numeric?(points-1)*25+'%':'0%');
+      slider.setAttribute('aria-valuetext',graded?value+(numeric?'점':'')+' · '+reflected:'미입력');
+      lock.disabled=fixed||!graded;
+      lock.checked=graded&&!!locks[key];
+      slider.disabled=fixed||lock.checked;
+      for(const b of box.querySelectorAll('[data-point]')){
+        b.disabled=slider.disabled;
+        b.setAttribute('aria-pressed',String(b.dataset.point===String(points)));
+      }
+      box.querySelector('[data-kc-total]').textContent=total().toFixed(1);
+      const tab=box.querySelector('nav [aria-current=step]');
+      tab.classList.toggle('filled',graded);
+      tab.setAttribute('aria-label',title+(graded?' 입력 완료':''));
+    }
+    function setPoint(point){
+      const {key,weight}=steps[index];
+      if(!weight||saving||locked||onlyDecision||locks[key])return;
+      state.scores[key]=point==='미수행'?point:Number(point);
+      box.querySelector('.kc-alert').textContent='';
+      syncScore();
+      save();
     }
     function chooseTags(key){
       const [sheet,body]=simple('평가 태그');
@@ -363,7 +394,7 @@ async function manage(){
     const where=e(art.cup(number))+(team?' · '+e(team)+'팀':'');
       const detail=round+' · '+label(round,seat)+(ticket?' · '+e(ticket.name):preview?' · 미리보기':locked?' · 읽기 전용':'');
       box.innerHTML='<header>'+btn('close','닫기')+'<div><strong>'+where+'</strong><small>'+detail+'</small></div>'+
-        '<b>'+total().toFixed(1)+'<small> / '+max+'점</small></b></header>'+
+        '<b><span data-kc-total>'+total().toFixed(1)+'</span><small> / '+max+'점</small></b></header>'+
         '<nav aria-label="평가 진행">'+steps.map((s,i)=>'<button data-step="'+i+'" aria-label="'+e(s.title)+(ready(s.key)?' 입력 완료':'')+'" aria-current="'+(index===i?'step':'false')+'" class="'+(ready(s.key)?'filled':'')+'">'+
       (s.weight?i-offset+1:s.title)+'</button>').join('')+'</nav>'+
       '<section class="kc-scroll" data-slide="'+direction+'">'+(reason?'<p>반려 사유 · '+e(reason)+'</p>':'')+
@@ -372,6 +403,7 @@ async function manage(){
         btn('next',reviewing?(preview||locked?'닫기':onlyDecision?'판정 확정':edit?'수정 저장':paper?'수기 저장':'제출'):'다음','primary')+'</div></footer>';
       box.querySelector('[data-action=prev]').disabled=index===0;
     paintPhoto();
+      if(step.weight)syncScore();
       if(locked||onlyDecision&&step.key!=='decision'){
         box.querySelectorAll('section input,section textarea,section select,section button:not([data-step]):not([data-action=photo])').forEach(el=>el.disabled=true);
       }
@@ -438,6 +470,11 @@ async function manage(){
     }
     box.oninput=ev=>{
       const el=ev.target,data=el.dataset;
+      if(el.matches('[data-kc-score]'))return setPoint(el.value);
+      if(el.matches('[data-kc-lock]')){
+        locks[steps[index].key]=el.checked;
+        syncScore();save();return;
+      }
       if(data.note)state.notes[data.note]=el.value;
       if(el.hasAttribute('data-comment'))state.comment=el.value;
       if(data.check)state.checks=el.checked?[...new Set([...state.checks,data.check])]:state.checks.filter(v=>v!==data.check);
@@ -448,16 +485,31 @@ async function manage(){
       }
       save();hint();
     };
+    box.onkeydown=ev=>{
+      if(ev.target.matches('[data-kc-score]')&&['Enter',' '].includes(ev.key)){
+        ev.preventDefault();setPoint(ev.target.value);
+      }
+    };
+    // Some mobile browsers send neither input nor click on a stationary thumb.
+    // Only an intentional tap on the unset midpoint can commit that initial 3.
+    let thumbTap;
+    box.onpointerdown=ev=>{
+      thumbTap=ev.isPrimary&&ev.button===0&&ev.target.matches('[data-kc-score]:enabled[data-unset=true]')?ev:null;
+    };
+    box.onpointercancel=()=>{thumbTap=null;};
+    box.onpointerup=ev=>{
+      const start=thumbTap;thumbTap=null;
+      if(!start||ev.target!==start.target||ev.pointerId!==start.pointerId||ev.target.dataset.unset!=='true')return;
+      const rect=ev.target.getBoundingClientRect();
+      if(Math.abs(ev.clientX-rect.left-rect.width/2)<=16&&Math.hypot(ev.clientX-start.clientX,ev.clientY-start.clientY)<=8)setPoint(ev.target.value);
+    };
     box.onclick=ev=>{
+      if(ev.target.matches('[data-kc-score]')&&ev.target.dataset.unset==='true'&&ev.detail===0)return setPoint(ev.target.value);
       const b=ev.target.closest('[data-step],[data-point],[data-action]');
       if(!b||saving)return;
       const {action,step,point}=b.dataset;
       if(step!=null){move(Number(step));return;}
-      if(point!=null){
-        const key=steps[index].key;
-        state.scores[key]=point==='미수행'?point:Number(point);
-        save();render();return;
-      }
+      if(point!=null)return setPoint(point);
       if(action==='close')box.requestExit();
       if(action==='prev')move(index-1);
       if(action==='next')index===steps.length-1?submit():move(index+1);
@@ -465,7 +517,8 @@ async function manage(){
       if(action==='photo')showPhoto();
     };
     let touch;
-    box.ontouchstart=ev=>{touch=ev.touches.length===1&&!ev.target.closest('input,select,textarea')?ev.touches[0]:null;};
+    box.ontouchstart=ev=>{touch=ev.touches.length===1&&!ev.target.closest('input,select,textarea,.kc-scale')?ev.touches[0]:null;};
+    box.ontouchcancel=()=>{touch=null;};
     box.ontouchend=ev=>{
       if(!touch||saving)return;
       const end=ev.changedTouches[0],dx=end.clientX-touch.clientX,dy=end.clientY-touch.clientY;

@@ -187,6 +187,8 @@ test('mobile and desktop email accounts: one signup form, identity-confirmed app
     assert.equal(await fresh.locator('#pSelect').isVisible(),false);
     await fresh.goto(qa.origin+'/assessment/?competition=KTCC&workspace=judge');
     await fresh.locator('#pAdmin.active [data-kcl-code=KTCC][aria-pressed=true]').waitFor();
+    await fresh.locator('#admin-tab-planning[aria-pressed=true]').waitFor();
+    await fresh.locator('#admin-tab-run').click();
     const closed=fresh.locator('#admin-comp-list [data-workspace-competition=KTCC]:visible');
     assert.match(await fresh.locator('.ops-current').innerText(),/팀 커핑 챔피언십[\s\S]*대회 닫힘/);
     await closed.getByRole('button',{name:'평가 내역 관리',exact:true}).click();

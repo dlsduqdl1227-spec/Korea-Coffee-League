@@ -42,9 +42,12 @@ try{
  await page.setViewportSize({width:390,height:950});await page.getByRole('button',{name:'선수·팀 추가',exact:true}).click();assert.equal((await inspectPage(page)).pageOverflow,false);await page.screenshot({path:'tmp/stage276-qa/registration-modal-mobile.png'});await page.locator('#registry-editor-dialog .workspace-close').click();
  const ops=await qa.page(390,950);await ops.goto(qa.origin+'/assessment/');await ops.evaluate(a=>{_judge=a;loadAdminPanel();},api.actor);
  const choose=code=>ops.locator('#admin-workspace-competition button[data-kcl-code="'+code+'"]').click();
- await choose('MOB');assert.equal(await ops.locator('#admin-comp-list [data-workspace-competition]:not([hidden])').count(),1);assert.equal(await ops.locator('#admin-comp-list [data-workspace-competition=MOB]').isVisible(),true);
- await ops.locator('#admin-tab-planning').click();assert.equal(await ops.locator('#admin-config-card-MOB').isVisible(),true);assert.equal(await ops.locator('#admin-config-card-KBC').isVisible(),false);
+ await choose('MOB');
+ assert.equal(await ops.locator('#admin-tab-planning').getAttribute('aria-pressed'),'true');
+ assert.equal(await ops.locator('#admin-config-card-MOB').isVisible(),true);assert.equal(await ops.locator('#admin-config-card-KBC').isVisible(),false);
+ assert.equal(await ops.locator('#admin-comp-list [data-workspace-competition=MOB]').isVisible(),false);
  await ops.locator('#admin-tab-run').click();assert.equal(await ops.locator('#admin-comp-list [data-workspace-competition=MOB] [data-act=mob-tech-head]').isVisible(),true);
+ assert.equal(await ops.locator('#admin-comp-list [data-workspace-competition]:visible').count(),1);
  for(const code of ['IKRC','KCR']){
   await choose(code);
   const card=ops.locator('#admin-comp-list [data-workspace-competition='+code+']');

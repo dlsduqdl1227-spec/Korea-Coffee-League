@@ -24,6 +24,8 @@ test('KCAC photos: select by player, inspect as assigned judge, move crosshair, 
   },actor);
   await page.goto(qa.origin+'/assessment/?admin=1&competition=KCAC');
   page.setDefaultTimeout(6500);
+  await page.locator('#admin-tab-planning[aria-pressed=true]').waitFor();
+  await page.locator('#admin-tab-run').click();
   await page.locator('[data-act=kcac-photos]:visible').click();
   const sheet=page.locator('dialog.kc27[open]').last();
   await sheet.getByText('7번 컵 · 실명확인용').click();
@@ -61,6 +63,11 @@ test('KCAC photos: select by player, inspect as assigned judge, move crosshair, 
     await mobile.setViewportSize({width,height});
     await mobile.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
     assert.ok(await form.locator('section').evaluate(s=>s.scrollWidth<=s.clientWidth+1&&s.scrollHeight<=s.clientHeight+1),'photo at '+width);
+    assert.ok(await form.evaluate(s=>{
+      const rect=q=>s.querySelector(q).getBoundingClientRect();
+      const track=rect('[data-kc-score]');
+      return track.height>=44&&track.top>=rect('.kc-value').bottom-1&&track.bottom<=rect('.kc-five').top+1;
+    }),'slider touch area and labels at '+width);
   }
   await mobile.setViewportSize({width:390,height:844});
   const cmd=key=>form.locator('[data-action="'+key+'"]').click();

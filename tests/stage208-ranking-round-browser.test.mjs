@@ -19,7 +19,7 @@ try {
     const page=await qa.page(width);
     await page.goto(qa.origin+'/assessment/');
     await page.evaluate(actor=>{_judge=actor;loadAdminPanel();},api.actor);
-    await page.waitForSelector('#admin-comp-list [data-act=rank]');
+    await page.waitForSelector('#admin-tab-planning[aria-pressed=true]');
     for(const code of competitionCodes){
       await page.evaluate(()=>showPanel('pAdmin'));
       await selectOperationsCompetition(page,code);

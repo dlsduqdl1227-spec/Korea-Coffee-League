@@ -209,6 +209,8 @@ try{
  await ops.locator('#admin-workspace-competition [data-kcl-code=KCAC][aria-pressed=true]').waitFor();
  assert.doesNotMatch(await ops.locator('.ops-current').innerText(),/규정 개편 중/);
  assert.ok(await ops.locator('#pAdmin .ops-steps:visible').count());
+ assert.equal(await ops.locator('#admin-tab-planning').getAttribute('aria-pressed'),'true');
+ await ops.locator('#admin-tab-run').click();
  assert.equal(await ops.locator('#admin-kcr-class-link').isVisible(),false);
  await ops.locator('#admin-workspace-competition [data-kcl-code=KCR]').click();
  assert.equal(await ops.locator('#admin-kcr-class-link').isVisible(),true);
