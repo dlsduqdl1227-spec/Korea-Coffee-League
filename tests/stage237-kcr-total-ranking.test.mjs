@@ -52,6 +52,15 @@ try {
   assert.equal(confirmed[2].rank,'재심사 대기');
   assert.equal((await(await api.handle({action:'resolveKcrRecheck',args:[decision,api.actor]})).json()).success,false);
   assert.equal((await api.rpc('getAdminDebriefPreview','KCR','2','예선',api.actor)).rankInfo.rank,1);
+  // Closure checks use management-only day metadata, never the score's date.
+  const config=JSON.parse(api.db.prepare("SELECT option_settings FROM competitions WHERE code='KCR'").get().option_settings);
+  for(const s of config.kcrStations.byRound.예선)s.prelimDay=s.id==='stable-b'?1:2;
+  api.db.prepare("UPDATE competitions SET option_settings=? WHERE code='KCR'").run(JSON.stringify(config));
+  const scope={code:'KCR',round:'예선'};
+  await api.rpc('saveEventTarget',{...scope,count:3,revision:''},api.actor);
+  const desk=(await api.rpc('getEventDesk',scope,api.actor)).events[0];
+  assert.deepEqual(desk.stations.map(s=>s.day),[1,2]);
+  assert.deepEqual(desk.stations.map(st=>desk.units.filter(u=>u.station===st.id).reduce((n,u)=>n+u.missing,0)),[0,4]);
 } finally {
   api.close();
 }

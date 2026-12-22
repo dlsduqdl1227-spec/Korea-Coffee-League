@@ -9871,7 +9871,8 @@ async function eventDesk_(env,input,actorArg,save=false){
     }
     const [roster,scores,clocks]=await env.DB.batch([
       env.DB.prepare('SELECT * FROM participants WHERE competition_code=?').bind(c),
-      env.DB.prepare(`SELECT unit,judge_name,role,mode,review_status,
+      env.DB.prepare(`SELECT unit,role,mode,review_status,
+        COALESCE(NULLIF(json_extract(payload_json,'$.operatorIdentityKey'),''),NULLIF(json_extract(payload_json,'$.judgeIdentityKey'),''),judge_name) judge_key,
         json_extract(payload_json,'$.stationId') station,
         json_extract(payload_json,'$.kcac27.seat') seat,json_extract(payload_json,'$.kcac27.pending') pending
         FROM scores WHERE competition_code=? AND round=? AND json_valid(payload_json)`).bind(c,r),
@@ -9897,7 +9898,7 @@ async function eventDesk_(env,input,actorArg,save=false){
       const ids=index.get(score.unit)||[];
       const sid=ids.includes(score.station)?score.station:ids.length===1?ids[0]:'';
       const group=add(score.unit,sid);
-      group.votes.add(fixed===1?'official':score.seat||JSON.stringify([score.judge_name,c==='MOB'?score.role:'']));
+      group.votes.add(fixed===1?'official':score.seat||JSON.stringify([score.judge_key,c==='MOB'?score.role:'']));
       if(score.pending)group.pending=true;
     }
     const units=Array.from(groups.values(),({unit,station,votes,pending})=>{
@@ -9910,7 +9911,7 @@ async function eventDesk_(env,input,actorArg,save=false){
       missing:gaps.reduce((n,u)=>n+u.missing,0),unknown:gaps.filter(u=>!u.expected).length,waiting:gaps.filter(u=>u.pending).length,
       pendingClock:clocks.results[0].n,excess:gaps.filter(u=>u.expected&&u.submitted>u.expected).length,
       ...(code?{units,fixed,count:target.count||0,revision,rounds:COMPETITION_ROUNDS[c],
-        stations:stations.map(s=>({id:s.id,label:s.label,day:s.day,count:target.byStation?.[s.id]||0}))}:{})});
+        stations:stations.map(s=>({id:s.id,label:s.label,day:s.prelimDay,count:target.byStation?.[s.id]||0}))}:{})});
   }
   return {success:true,events:events.sort((a,b)=>DESK_CODES.indexOf(a.code)-DESK_CODES.indexOf(b.code))};
 }
