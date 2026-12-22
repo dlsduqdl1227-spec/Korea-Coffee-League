@@ -21,7 +21,7 @@ export async function seedKcrComparison(api){
       await api.rpc('submitScores',payload);
     }
   }
-  await api.rpc('submitScores',stationSubmission(outsider,extra,42,true));
-  await api.rpc('submitScores',stationSubmission(outsider,stations[2],42));
+  await api.rpc('submitScores',stationSubmission(outsider,extra,35,true));
+  await api.rpc('submitScores',stationSubmission(outsider,stations[2],35));
   return {...seeded,head2,outsider,freshHead};
 }

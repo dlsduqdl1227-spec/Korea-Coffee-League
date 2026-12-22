@@ -1,10 +1,17 @@
 import assert from 'node:assert/strict';
 import {createRpcFixture} from './helpers/rpc-fixture.mjs';
 import {seedKcrComparison} from './helpers/kcr-comparison-fixture.mjs';
+import {stationSubmission} from './helpers/kcr-station-fixture.mjs';
 import {seedRoundRankings,competitionCodes} from './helpers/round-ranking-fixture.mjs';
 const api=await createRpcFixture();
 try{
-  const {judges}=await seedKcrComparison(api);
+  const {judges,stations,freshHead}=await seedKcrComparison(api);
+  for(const [i,cal] of [[0,true],[1,false]]){
+    for(const value of [0,0.8,5.2]){
+      const invalid=stationSubmission(freshHead,stations[i],value*7,cal);
+      await assert.rejects(api.rpc('submitScores',invalid),/1.*5/);
+    }
+  }
   const before=JSON.stringify(api.db.prepare('SELECT * FROM scores ORDER BY id').all());
   const configs=JSON.stringify(api.db.prepare('SELECT * FROM competitions ORDER BY code').all());
   const rank=await api.rpc('getRanking','KCR',api.actor,'예선');

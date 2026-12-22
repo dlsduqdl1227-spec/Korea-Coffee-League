@@ -25,7 +25,7 @@ try {
     const payload=stationSubmission(judges[0],station,28);
     payload.rows.forEach(row=>{
       const score=35-Number(row.data[0])*0.05;
-      Object.assign(row.extraFields,{총점:score,'Flavor(플레이버)':score/7,종합코멘트:'참가자 '+row.data[0]+' 보존 코멘트'});
+      Object.assign(row.extraFields,{총점:score,'Flavor(플레이버)':Math.round(score/7*5)/5,종합코멘트:'참가자 '+row.data[0]+' 보존 코멘트'});
     });
     await api.rpc('submitScores',payload);
   }

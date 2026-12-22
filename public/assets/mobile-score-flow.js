@@ -248,7 +248,8 @@
     const previous=makeButton('evaluation-flow-previous','이전'),next=makeButton('evaluation-flow-next','다음');
     footer.append(previous,location,next);
     Object.assign(state,{nav,map,list,toggle,position,title,message,footer,previous,next,detail,track});
-    for(const [key,partTitle] of plan.steps){
+    for(const [key,label] of plan.steps){
+      const partTitle=form.id==='evalKbc' && key==='finish' && !window.canEditDisqualificationForCode_('KBC')?'제출 확인':label;
       const nodes=Array.from(content.querySelectorAll('[data-eval-step="'+key+'"]'));
       if(!nodes.length)continue;
       const button=makeButton('evaluation-flow-choice','');
@@ -385,6 +386,14 @@
     if(!plans[form.id])return;
     let state=states.get(form);
     if(!state){state=build(form,plans[form.id]);if(!state)return;states.set(form,state);}
+    if(form.id==='evalKbc'){
+      const last=state.parts.find(part=>part.key==='finish');
+      if(last){
+        last.title=window.canEditDisqualificationForCode_('KBC')?'시간·제출':'제출 확인';
+        last.button.querySelector('strong').textContent=last.title;
+        last.tab.firstChild.textContent=compactNames.finish||last.title;
+      }
+    }
     state.all=false;closeList(state);update(state,true);
   }
   function revealInput(node){

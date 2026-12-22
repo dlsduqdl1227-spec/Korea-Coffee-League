@@ -61,12 +61,29 @@ test('mobile assessment steps find unopened sections without clearing fields or 
     await kbc.getByRole('button',{name:'단계별 보기',exact:true}).tap();
     assert.equal((await inspectPage(page)).pageOverflow,false);
     await page.screenshot({path:out+'/kbc-mobile-steps.png'});
+    await page.evaluate(()=>openOfficialClock_('KBC','결선'));
+    await page.waitForFunction(()=>document.querySelector('#clock-unit').options.length>1);
+    await page.locator('#clock-unit').selectOption('175');
+    assert.equal(await page.locator('#clock-save').isEnabled(),true);
+    await page.locator('#clock-time').fill('1005');
+    assert.equal(await page.locator('#official-clock').evaluate(el=>el.scrollWidth<=el.clientWidth),true);
+    await page.screenshot({path:out+'/clock-mobile.png'});
+    await page.locator('#official-clock').getByRole('button',{name:'닫기'}).tap();
+    await page.evaluate(()=>{
+      _judge={name:'합성 심사',type:'JUDGE',role:'센서리 심사위원',access:'KBC,MOB',roleMap:{KBC:'센서리 심사위원',MOB:'헤드 심사위원'}};
+      startKbc();
+    });
+    assert.equal(await kbc.locator('#kbc-finish-check .timer-box').evaluate(el=>el.style.display),'none');
+    assert.equal(await kbc.locator('#eval-disq-panel-kbc').count(),0);
+    assert.equal(await kbc.locator('#kbc-finish-title').textContent(),'제출 전 확인');
 
     await page.evaluate(()=>{
       _judge={name:'합성 센서리',type:'JUDGE',role:'센서리 심사위원',access:'MOB',roleMap:{MOB:'센서리 심사위원'}};
       _selComp={code:'MOB',currentRound:'예선',isActive:true};startMob();
     });
     const mob=page.locator('#evalMob');
+    assert.equal(await mob.locator('#mob-header-penalty-wrap').isVisible(),false);
+    assert.equal(await mob.locator('#eval-disq-panel-mob').count(),0);
     assert.equal(await mob.locator('.rating-exception').count(),1);
     assert.deepEqual(await page.evaluate(()=>{
       const el=document.getElementById('zero-mob-s6');
@@ -88,6 +105,20 @@ test('mobile assessment steps find unopened sections without clearing fields or 
     await page.locator('#evalCupping.active').waitFor();
     assert.equal(await page.locator('#evalCupping .evaluation-flow').count(),0);
     assert.equal(await page.locator('#cupping-attr-tabs').isVisible(),true);
+    const slider=page.locator('#cupping-score-slider');
+    assert.equal(await slider.getAttribute('min'),'1');
+    await slider.evaluate(el=>{el.value='0';el.dispatchEvent(new Event('input',{bubbles:true}));});
+    assert.equal(await page.evaluate(()=>_cupping.cups[0].flavor),1);
+    assert.equal(await page.locator('#eval-disq-panel-kcr').count(),0);
+    assert.deepEqual(await page.evaluate(()=>{
+      _judge={name:'모의 헤드',type:'JUDGE',role:'헤드 심사위원',access:'KCR',roleMap:{KCR:'헤드 심사위원'}};
+      setEvaluationDisqualification_('KCR',true);
+      setEvaluationDisqualificationReason_('KCR','모의 판정');
+      switchCuppingCup(1);
+      const second=evalDisqualificationPayload_('KCR').disqualified;
+      switchCuppingCup(0);
+      return [second,evalDisqualificationPayload_('KCR').reason];
+    }),[false,'모의 판정']);
     assert.deepEqual(await page.evaluate(()=>{
       const h='Espresso Flavor(플레이버)',other='Espresso Clean Cup(클린컵)';
       _reviewState={code:'KBC',headers:[h,other],current:{rowIndex:1,[h]:0,[other]:0.4}};

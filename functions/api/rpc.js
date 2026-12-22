@@ -761,6 +761,8 @@ function resolveRpcHandler_(action,args,env,request){
     resubmitFinalEvaluations: () => resubmitFinalEvaluations(env, args[0], args[1]),
     submitWithSignature: () => submitScores(env, args[0], args[1] || (args[0] && (args[0].signatureBase64 || args[0].signatureData || args[0].signature)), request),
     getReviewList: () => getReviewList(env, args[0], args[1]),
+    getOfficialClock: () => officialClock_(env,args[0],args[1],false),
+    setOfficialClock: () => officialClock_(env,args[0],args[1],true),
     deleteCalibrationRecords: () => deleteCalibrationRecords_(env, args[0], args[1], args[2]),
     getActiveReviewPresence: () => getActiveReviewPresence_(env, args[0], args[1]),
     setReviewPresence: () => setReviewPresence_(env, args[0], args[1]),
@@ -6544,9 +6546,114 @@ async function scoreSubmissionReceipt_(env, code, clientSubmissionId, actorIdent
 
 // Validate individual ratings, never totals, counts, penalties or blank fields
 // belonging to another role. A zero is an exception, not part of the slider.
+const KCR_RATING_KEYS_=['Flavor(플레이버)','Flavor','Aftertaste(에프터테이스트)','Aftertaste(애프터테이스트)','Aftertaste','Acidity(산미)','Acidity','Sweetness(단맛) ×2','Sweetness(스윗니스) ×2','Sweetness(스윗니스)','Sweetness','Mouthfeel(마우스필)','Mouthfeel','Overall(오버롤)','Overall(주관적 종합평가)','Overall'];
+function canRuleScore_(actor,code) {
+  if (hasManageAccess(actor,code) || actor?._paperEntry?.code===code) return true;
+  return hasAccess(actor,code) && isHeadRole_(actor.roleMap?.[code] || actor.role || actor.judgeRole);
+}
+const RULING_DENIED_='실격과 시간 감점은 해당 대회 헤드 심사위원·팀장 또는 관리자만 변경할 수 있습니다.';
+function rulingField_(code,key) {
+  const k=safeStr(key).replace(/[\s_-]/g,'').toLowerCase();
+  if (/^(실격|실격여부|dq|disqualified|disqualifiedyn|disqualification)$/.test(k)) return 'dq';
+  if (/^(실격사유|실격이유|dqreason|disqualificationreason|disqualifiedreason)$/.test(k)) return 'reason';
+  if (/^(시간(초과)?감점|timepenalty|penalty)$/.test(k)) return 'penalty';
+  if (['KBC','MOB','KCAC'].includes(code) && /^(경기시간|시연시간|종료시간|소요시간|time|elapsedtime|endtime)$/.test(k)) return 'clock';
+  return '';
+}
+function rulingValue_(kind,value) {
+  if (kind==='dq') return isDisqualifiedValue_(value);
+  if (kind==='penalty') return Number(value||0);
+  return safeStr(value);
+}
+function hasManualRuling_(p,code,round) {
+  const rows=p.rows?.length?p.rows:[{}];
+  return rows.some((row,i)=>{
+    const seconds=['MOC','KTCC'].includes(code)?itemEndTimeSeconds_(extractExtraSingleRow_(p,code,i)):999999;
+    const automatic=seconds!==999999 && seconds>(code==='KTCC'?480:mocTimeLimitSecondsForRound_(round));
+    return [p,p.extraFields,row,row.extraFields,mapRowDataToHeaders_(p,code,row)].some(source=>
+      Object.entries(source||{}).some(([key,value])=>{
+        const kind=rulingField_(code,key);
+        if (!kind || !rulingValue_(kind,value)) return false;
+        return !(automatic && (kind==='dq'||(kind==='reason' && safeStr(value)==='시간 초과')));
+      }));
+  });
+}
+// An official clock belongs to one score for an event/round/entrant, not to every judge.
+// Conditional writes re-check ownership inside SQLite, including simultaneous first claims.
+const CLOCK_FREE_="NOT EXISTS(SELECT 1 FROM scores WHERE competition_code=? AND round=? AND unit=? AND id<>? AND json_extract(payload_json,'$.officialClock')=1)";
+const CLOCK_CONFLICT_='이미 판정이 등록됐거나 평가가 변경되었습니다. 선수별 판정을 다시 확인해주세요.';
+function clockFields_(row) {
+  const p=parseJson(row.payload_json,{});
+  const fields=extractExtraSingleRow_(p,row.competition_code,0);
+  return {owner:p.officialClock===1,time:safeStr(fields['경기시간']),penalty:positivePenaltyValue_(fields['시간감점']),dq:!!row.disqualified,reason:safeStr(row.disqualification_reason)};
+}
+function clockResult_(code,round,seconds) {
+  const lateRound=/본선|결선/.test(round);
+  const over=seconds-(code==='KBC'?(lateRound?600:420):(lateRound?900:600));
+  const dq=code==='KBC'?over>=60:over>60;
+  const penalty=dq||over<1?0:code==='KBC'?Math.ceil(over/5):over<=15?6:over<=30?24:40;
+  return {dq,penalty};
+}
+async function officialClock_(env,request,actorArg,save) {
+  const code=safeStr(request?.code).toUpperCase(),round=safeStr(request?.round);
+  if(!['KBC','MOB'].includes(code)||!['예선','본선','결선'].includes(round))return {success:false,message:'대회와 라운드를 확인해주세요.'};
+  const auth=await requireActorForCode_(env,actorArg,code,RULING_DENIED_);
+  if(!auth.ok)return auth.res;
+  if(!canRuleScore_(auth.actor,code)||auth.actor._paperEntry)return {success:false,message:RULING_DENIED_};
+  const entries=(await env.DB.prepare('SELECT id,competition_code,round,unit,mode,role,review_status,disqualified,disqualification_reason,total_score,payload_json FROM scores WHERE competition_code=? AND round=? ORDER BY id').bind(code,round).all()).results||[];
+  const groups=new Map();
+  for(const row of entries){
+    if(isCalibrationMode_(row.mode)||returnedEvaluation_(row)||!row.unit)continue;
+    const info=clockFields_(row),key=safeStr(row.unit);
+    const priority=info.owner?4:info.dq?3:info.penalty?2:info.time?1:0;
+    if(!groups.has(key)||groups.get(key).priority<priority)groups.set(key,{row,info,priority});
+  }
+  if(!save){
+    const list=await Promise.all([...groups].map(async ([unit,{row,info}])=>({
+      unit,time:info.time,penalty:info.penalty,dq:info.dq,reason:info.reason,revision:await finalEvaluationRevision_(row)
+    })));
+    return {success:true,list:list.sort((a,b)=>a.unit.localeCompare(b.unit,'ko',{numeric:true}))};
+  }
+  const group=groups.get(safeStr(request.unit));
+  if(!group||request.revision!==await finalEvaluationRevision_(group.row))return {success:false,message:CLOCK_CONFLICT_};
+  const row=group.row,p=parseJson(row.payload_json,{});
+  const time=safeStr(request.time),seconds=itemEndTimeSeconds_({'경기시간':time});
+  if(time&&(!/^\d{1,2}분\s*[0-5]\d(?:\.\d{1,2})?초$/.test(time)||seconds===999999))return {success:false,message:'경기시간을 확인해주세요.'};
+  if(!time&&group.info.time)return {success:false,message:'이미 저장된 경기시간을 입력해주세요.'};
+  const result=clockResult_(code,round,time?seconds:0);
+  const dq=result.dq||request.dq===true,reason=result.dq?'시간 초과':dq?safeStr(request.reason).slice(0,160)||'실격':'';
+  if(!p.rows?.[0]||p.rows.length!==1)return {success:false,message:'개별 평가표를 찾을 수 없습니다.'};
+  const original=extractExtraSingleRow_(p,code);
+  if(code==='KBC'?!KBC_RATING_SPEC_.some(spec=>firstNumberFromKeys_(original,spec.keys)!==null):!mobExtraComponents_(original).hasRaw){
+    return {success:false,message:'세부 점수가 없는 이전 평가입니다. 원본 평가표를 확인해주세요.'};
+  }
+  const sheet=p.rows[0],headers=dataHeadersForCompetition_(code);
+  const set=(key,value)=>{
+    (p.extraFields||={})[key]=value;
+    (sheet.extraFields||={})[key]=value;
+    const col=headers.indexOf(key);
+    if(col>=0&&Array.isArray(sheet.data))sheet.data[col]=value;
+  };
+  set('경기시간',time);
+  set('시간감점',result.penalty);
+  set('실격여부',dq?'Y':'N');set('실격사유',reason);
+  p.disqualified=dq;p.disqualifiedYn=p.dq=dq?'Y':'N';p.dqReason=p.disqualificationReason=reason;
+  p.officialClock=1;
+  const total=canonicalScoreForPayload_(code,p,0);
+  if(!Number.isFinite(total))return {success:false,message:'개별 점수를 확인해주세요.'};
+  p.totalScore=p.computedTotalScore=total;set('총점',total);
+  if(code==='MOB'){
+    set('감점 적용 후 점수',dq?0:roundScoreValue_(total-result.penalty));
+    for(const h of ['순위 반영점수','총평가 반영점수'])set(h,dq?0:Math.max(0,roundScoreValue_(total-result.penalty)));
+  }
+  const change=await env.DB.prepare('UPDATE scores SET payload_json=?,disqualified=?,disqualification_reason=?,total_score=? WHERE id=? AND competition_code=? AND round=? AND unit=? AND payload_json IS ? AND review_status IS ? AND '+CLOCK_FREE_)
+    .bind(JSON.stringify(p),boolInt(dq),reason,total,row.id,code,round,row.unit,row.payload_json,row.review_status,code,round,row.unit,row.id).run();
+  if(!change.meta.changes)return {success:false,message:CLOCK_CONFLICT_};
+  await logSecurityEvent_(env,'OFFICIAL_RULING',auth.actor.name,code+':'+row.id,'success','선수별 시간·실격 판정 저장');
+  return {success:true,message:dq?'실격으로 반영했습니다.':result.penalty?'시간 감점 '+result.penalty+'점을 한 번 반영했습니다.':'정상으로 반영했습니다.'};
+}
 function ratingError_(code,fields,previous={}){
-  if(code!=='KBC'&&code!=='MOB')return '';
-  const keys=code==='KBC'
+  const keys=code==='KCR'?KCR_RATING_KEYS_:code==='KBC'
     ? KBC_RATING_SPEC_.map(s=>s.keys[0])
     : [...MOB_TECH_KEYS_,...MOB_SENS_KEYS_,...MOB_CREATIVE_KEYS_];
   for(const key of keys){
@@ -6578,7 +6685,7 @@ async function submitScores(env, payload, signature, request = null) {
   }
   if(paperContext&&isCalibrationMode_(initial.mode)&&!(initial.code==='MOB'&&isHeadRole_(auth.actor.role)))return {success:false,message:'수기 입력은 공식 대회평가에만 사용할 수 있습니다.'};
   if(paperContext)signature='';
-  if(initial.code==='KBC'||initial.code==='MOB'){
+  if(['KBC','MOB','KCR'].includes(initial.code)){
     for(let i=0;i<(basePayload.rows?.length||1);i++){
       const message=ratingError_(initial.code,extractExtraSingleRow_(basePayload,initial.code,i));
       if(message)return {success:false,message};
@@ -6830,10 +6937,14 @@ async function submitScores(env, payload, signature, request = null) {
     : [basePayload];
   let inserted = 0, skipped = 0;
   const atomicInsertStatements = [];
+  let hasClockClaim=false;
   const paperSnapshots=new Map(),paperUnitSnapshots=new Map(),paperParticipantGuards=new Map(),paperDeletes=[],paperSelectionDeletes=[],paperSelectionGuards=[],paperSeen=new Set();
   const duplicateCutoff = new Date(Date.now() - 20 * 1000).toISOString();
   for (const rawPayload of payloads) {
     const onePayload = Object.assign({}, rawPayload || {});
+    delete onePayload.officialClock;
+    delete onePayload._paperReplaceId;
+    delete onePayload._paperReplaceTime;
     delete onePayload.paperEntryAudit;
     if(paperContext){
       onePayload.paperEntryAudit={source:paperContext.liveKcac?'kcac-live':'paper-transcription',enteredBy:paperContext.managerName,enteredByIdentity:paperContext.managerIdentity,enteredAt:nowIso(),judgeOperatorId:paperContext.targetId};
@@ -6885,6 +6996,9 @@ async function submitScores(env, payload, signature, request = null) {
     delete onePayload.sessionToken;
     delete onePayload.token;
     if (!onePayload.round && !onePayload.currentRound && submitRound) onePayload.round = submitRound;
+    if (!kcContext && !canRuleScore_(auth.actor,initial.code) && hasManualRuling_(onePayload,initial.code,onePayload.round||onePayload.currentRound||submitRound)) {
+      return {success:false,message:RULING_DENIED_};
+    }
     applyMocTimeDisqualificationToPayload_(onePayload, onePayload.round || onePayload.currentRound || submitRound);
     const x0 = inferScorePayload(onePayload);
     if (!x0.code) continue;
@@ -6951,6 +7065,24 @@ async function submitScores(env, payload, signature, request = null) {
     }
     const paperReplaceId=onePayload._paperReplaceId,paperReplaceTime=onePayload._paperReplaceTime;delete onePayload._paperReplaceId;delete onePayload._paperReplaceTime;
     onePayload.officialRegistration=isCalibrationMode_(x.mode)?0:1;
+    if(['KBC','MOB'].includes(x.code)&&onePayload.officialRegistration) {
+      const fields=extractExtraSingleRow_(onePayload,x.code);
+      const claim=!!(safeStr(fields['경기시간'])||positivePenaltyValue_(fields['시간감점'])||x.disqualified);
+      const old=paperReplaceId&&paperSnapshots.get(paperReplaceId);
+      if(old&&parseJson(old.payload_json,{}).officialClock===1&&!claim){
+        return {success:false,message:'공식 판정이 있는 평가입니다. 기존 경기시간과 실격 여부를 확인해주세요.'};
+      }
+      if(claim){
+        if(!canRuleScore_(auth.actor,x.code))return {success:false,message:RULING_DENIED_};
+        const seconds=itemEndTimeSeconds_({'경기시간':fields['경기시간']});
+        const rule=clockResult_(x.code,x.round,seconds===999999?0:seconds);
+        if ((fields['경기시간']&&seconds===999999)||rule.penalty!==positivePenaltyValue_(fields['시간감점'])||(rule.dq&&!x.disqualified)){
+          return {success:false,message:'경기시간과 시간 감점이 일치하지 않습니다. 시간을 다시 확인해주세요.'};
+        }
+        hasClockClaim=true;
+        onePayload.officialClock=1;
+      }
+    }
     const payloadJson = JSON.stringify(onePayload || {});
     if(paperReplacing&&x.code==='IKRC'){
       const raw={id:paperReplaceId||0,competition_code:x.code,round:x.round,judge_name:x.judgeName,role:x.role,team:x.team,unit:x.unit,payload_json:payloadJson,total_score:x.total};
@@ -7061,13 +7193,17 @@ async function submitScores(env, payload, signature, request = null) {
     // 제출 인원은 현장 구성에 따라 달라질 수 있으므로 스테이션 확정과 집계에서 고정 인원수를 강제하지 않습니다.
     const ikrcOfficialHead = x.code === 'IKRC' && !isCalibrationMode_(x.mode) && isHeadRole_(x.role);
     const initialReviewStatus = isCalibrationMode_(x.mode) ? '켈리브레이션' : (paperContext || finalOfficialEvaluation_(x) || ikrcOfficialHead ? '검수완료' : '평가완료');
-    const insertVerb = !finalOfficialEvaluation_(x) && x.code !== 'KCR' && safeStr(onePayload.clientSubmissionId) ? 'INSERT OR IGNORE' : 'INSERT';
+    const insertVerb = !onePayload.officialClock && !finalOfficialEvaluation_(x) && x.code !== 'KCR' && safeStr(onePayload.clientSubmissionId) ? 'INSERT OR IGNORE' : 'INSERT';
     // Validate the selected entrant again inside the atomic insert. A roster
     // change while this request is in flight must never reuse another player's number.
     const guardKbcFinal = x.code === 'KBC' && x.round === '결선' && finalOfficialEvaluation_(x) && Number(basePayload.participantId)>0;
     if(paperReplacing&&guardKbcFinal)paperParticipantGuards.set(Number(basePayload.participantId),{id:Number(basePayload.participantId),number:safeStr(x.unit)});
     const paperGuard=paperContext?paperEntryScoreGuard_(paperContext):null;
     const guardParts=[],guardParams=[];
+    if(onePayload.officialClock===1){
+      guardParts.push(CLOCK_FREE_);
+      guardParams.push(x.code,x.round,x.unit,paperReplaceId||0);
+    }
     if(kcContext){
       guardParts.push("EXISTS(SELECT 1 FROM system_settings WHERE setting_key=? AND setting_value=?)",
         "EXISTS(SELECT 1 FROM participants WHERE competition_code='KCAC' AND id=? AND updated_at IS ?)",
@@ -7079,11 +7215,11 @@ async function submitScores(env, payload, signature, request = null) {
     if(guardKbcFinal){guardParts.push("EXISTS(SELECT 1 FROM participants WHERE competition_code='KBC' AND id=? AND final_cup_no=?)");guardParams.push(Number(basePayload.participantId),safeStr(x.unit));}
     if(paperGuard){guardParts.push('('+paperGuard.sql+')');guardParams.push(...paperGuard.params);}
     const codeValue=guardParts.length?'CASE WHEN '+guardParts.join(' AND ')+' THEN ? ELSE NULL END':'?';
-    const insertStatement = paperReplaceId?env.DB.prepare('UPDATE scores SET submitted_at=?,judge_name=?,team=?,role=?,mode=?,unit=?,participant_name=?,total_score=?,disqualified=?,disqualification_reason=?,review_status=?,payload_json=?,signature_data=? WHERE id=? AND competition_code=?')
-      .bind(paperReplaceTime,x.judgeName,x.team,x.role,x.mode,x.unit,x.participantName,x.total,boolInt(x.disqualified),x.dqReason,initialReviewStatus,payloadJson,'',paperReplaceId,x.code):env.DB.prepare(`${insertVerb} INTO scores (submitted_at, competition_code, round, judge_name, team, role, mode, unit, participant_name, total_score, disqualified, disqualification_reason, review_status, payload_json, signature_data)
+    const insertStatement = paperReplaceId?env.DB.prepare('UPDATE scores SET submitted_at=?,competition_code='+(onePayload.officialClock?codeValue:'?')+',judge_name=?,team=?,role=?,mode=?,unit=?,participant_name=?,total_score=?,disqualified=?,disqualification_reason=?,review_status=?,payload_json=?,signature_data=? WHERE id=? AND competition_code=?')
+      .bind(paperReplaceTime,...(onePayload.officialClock?guardParams:[]),x.code,x.judgeName,x.team,x.role,x.mode,x.unit,x.participantName,x.total,boolInt(x.disqualified),x.dqReason,initialReviewStatus,payloadJson,'',paperReplaceId,x.code):env.DB.prepare(`${insertVerb} INTO scores (submitted_at, competition_code, round, judge_name, team, role, mode, unit, participant_name, total_score, disqualified, disqualification_reason, review_status, payload_json, signature_data)
       VALUES (?, ${codeValue}, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
       .bind(nowIso(),...guardParams,x.code, x.round, x.judgeName, x.team, x.role, x.mode, x.unit, x.participantName, x.total, boolInt(x.disqualified), x.dqReason, initialReviewStatus, payloadJson, signature || '');
-    if (paperContext || finalOfficialEvaluation_(x) || x.code === 'IKRC' || x.code === 'KCR' || receiptInfo.token) atomicInsertStatements.push(insertStatement);
+    if (onePayload.officialClock || paperContext || finalOfficialEvaluation_(x) || x.code === 'IKRC' || x.code === 'KCR' || receiptInfo.token) atomicInsertStatements.push(insertStatement);
     else {
       await insertStatement.run();
       inserted++;
@@ -7121,6 +7257,7 @@ async function submitScores(env, payload, signature, request = null) {
     try {
       await env.DB.batch(batchStatements);
     } catch (error) {
+      if(hasClockClaim&&/NOT NULL constraint failed: scores.competition_code/i.test(String(error?.message)))return {success:false,clockConflict:true,message:'다른 평가에 공식 판정이 있거나 배정이 바뀌었습니다. 판정 없이 점수만 제출하거나 선수별 판정에서 확인해주세요.'};
       if(kcContext&&/NOT NULL constraint failed: scores.competition_code/i.test(String(error?.message)))return {success:false,stale:true,message:artChanged};
       if(paperContext&&/NOT NULL constraint failed: (?:scores.competition_code|sessions.kind)/i.test(String(error&&error.message||error)))return {success:false,stale:true,message:'입력 중 권한·선수 배정 또는 기존 평가가 변경되어 저장하지 않았습니다. 작성 내용은 유지됩니다. 팀장 화면에서 다시 확인해주세요.'};
       if (initial.code === 'KBC' && /NOT NULL constraint failed: scores.competition_code/i.test(String(error && error.message || error))) {
@@ -7309,6 +7446,29 @@ async function deleteCalibrationRecords_(env, competitionCode, selection, actorA
   return {success:true,deleted:rows.length,message:'켈리브레이션 '+rows.length+'건을 삭제했습니다.'};
 }
 
+function hideRulingsFromReview_(code,list,headers) {
+  const hidden=key=>rulingField_(code,key)||/^(감점 적용 후 점수|총평가 반영점수|순위 반영점수|officialClock|timeDq|timeOver)$/.test(key);
+  const cols=headers.flatMap((h,i)=>hidden(h)?[i]:[]);
+  const dataCols=dataHeadersForCompetition_(code).flatMap((h,i)=>hidden(h)?[i]:[]);
+  function strip(obj) {
+    if (!obj) return;
+    for(const key of Object.keys(obj))if(hidden(key))delete obj[key];
+  }
+  for(const item of list) {
+    strip(item);
+    for(const col of cols){delete item['_col'+col];if(item.values)item.values[col]='';}
+    const payload=item.payload;
+    if(!payload)continue;
+    strip(payload);strip(payload.extraFields);
+    for(const row of payload.rows||[]){
+      strip(row);strip(row.extraFields);
+      if(Array.isArray(row.data))for(const i of dataCols)if(i<row.data.length)row.data[i]='';
+    }
+    if(payload.kcac27)delete payload.kcac27.decision;
+  }
+  // Keep column numbers stable for saved review drafts and indexed patch requests.
+  for(const i of cols)headers[i]='';
+}
 async function getReviewList(env, competitionCode, actorArg) {
   const code = safeStr(competitionCode).toUpperCase();
   const auth = await requireActorForCode_(env, actorArg, code, '검수 조회 권한이 없습니다. 다시 로그인해주세요.');
@@ -7463,6 +7623,7 @@ async function getReviewList(env, competitionCode, actorArg) {
     // Keep this compatible with already-open clients still sending returnedOnly.
     if(actorArg.returnedOnly && !manager && code!=='KCR')list=list.filter(returnedEvaluation_);
   }
+  if(!canRuleScore_(auth.actor,code))hideRulingsFromReview_(code,list,headers);
   return {
     success: true,
     list,
@@ -7648,7 +7809,7 @@ async function updateReviewRow(env, competitionCode, rowIndex, updates, newStatu
   const rawForHeaders = manager
     ? (managerScope ? rawAll.filter(managerScope.allows) : rawAll)
     : rawAll.filter(r => reviewScoreVisibleToActor_(r, actor, code, false));
-  const headers = mergeHeaders(code, rawForHeaders.length ? rawForHeaders : [current]); const updateObj = updates || {};
+  const headers = mergeHeaders(code, rawForHeaders.length ? rawForHeaders : [current]); const updateObj = {...updates};
   if(code==='KTCC'&&!hasManageAccess(actor,'KTCC')){
     const existing=extractExtraSingleRow_(parseJson(current.payload_json,{}),code,payloadRowIndex);
     if(Object.keys(updateObj).some(col=>safeStr(headers[Number(col)]).replace(/\s/g,'')==='진출판정'&&safeStr(updateObj[col])!==safeStr(existing['진출판정'])))return {success:false,message:'진출 판정은 KTCC 팀장·관리자만 변경할 수 있습니다.'};
@@ -7663,7 +7824,19 @@ async function updateReviewRow(env, competitionCode, rowIndex, updates, newStatu
   if (!payload.extraFields || typeof payload.extraFields !== 'object') payload.extraFields = {};
   const dataHeaders = dataHeadersForCompetition_(code);
   let explicitDq = null;
-  if(code==='KBC'||code==='MOB'){
+  const previousFields=extractExtraSingleRow_(payload,code,targetRowIndex);
+  for (const [col,value] of Object.entries(updateObj)) {
+    const header=headers[Number(col)],kind=rulingField_(code,header);
+    if(!kind) continue;
+    const previous=kind==='dq'?!!current.disqualified:kind==='reason'?current.disqualification_reason:previousFields[header];
+    // Older clients send read-only fields as well. Never rewrite these echoes.
+    if(rulingValue_(kind,value)===rulingValue_(kind,previous)){delete updateObj[col];continue;}
+    if(!canRuleScore_(actor,code))return {success:false,message:RULING_DENIED_};
+    if(['KBC','MOB'].includes(code)&&!isCalibrationMode_(current.mode)){
+      return {success:false,message:'경기시간·실격은 평가 목록의 선수별 판정에서 한 번만 수정해주세요.'};
+    }
+  }
+  if(['KBC','MOB','KCR'].includes(code)){
     const changes=Object.fromEntries(Object.entries(updateObj).map(([col,v])=>[headers[Number(col)],v]));
     const message=ratingError_(code,changes,extractExtraSingleRow_(payload,code,targetRowIndex));
     if(message)return {success:false,message};
@@ -7708,7 +7881,7 @@ async function updateReviewRow(env, competitionCode, rowIndex, updates, newStatu
   }
   if (explicitDqTouched && explicitDq === null) explicitDq = false;
   if (explicitDq !== null) {
-    if (explicitDq === false && !!current.disqualified && !manager) {
+    if (explicitDq === false && !!current.disqualified && !canRuleScore_(actor,code)) {
       return { success:false, message:'실격 해제는 관리자 또는 대회팀장만 가능합니다.' };
     }
     const dqText = explicitDq ? 'Y' : 'N';
@@ -9211,10 +9384,14 @@ function kbcRawSubtotalFromItem_(item) {
   if (!hasRaw) return null;
   return roundScoreValue_(presentation + espresso + signature + machine);
 }
+function officialTimePenalty_(rows,fallback){
+  const owner=rows.find(item=>item.payload?.officialClock===1);
+  return owner?positivePenaltyValue_(owner['시간감점']):fallback;
+}
 function kbcOfficialScoreFromRows_(rows) {
   const rawAvg = avgRowsBy_(rows, kbcRawSubtotalFromItem_);
   if (rawAvg !== null) {
-    const penalty = maxRowsBy_(rows, kbcTimePenaltyFromItem_);
+    const penalty = officialTimePenalty_(rows,maxRowsBy_(rows, kbcTimePenaltyFromItem_));
     return roundScoreValue_(Math.max(0, rawAvg - penalty));
   }
   const avg = avgRowsBy_(rows, rankingScoreFromItem_);
@@ -9314,7 +9491,7 @@ function aggregateRankingGroup_(code, g, round, options) {
       score, total: score, basis: '최종 총점 - 시간감점',
       tie: {
         espresso: avgRowsBy_(activeRows, item => kbcEspressoTotalFromItem_(item)) || 0,
-        timePenalty: maxRowsBy_(activeRows, kbcTimePenaltyFromItem_),
+        timePenalty: officialTimePenalty_(activeRows,maxRowsBy_(activeRows, kbcTimePenaltyFromItem_)),
         time: minRowsBy_(activeRows, itemEndTimeSeconds_)
       }
     };
@@ -9389,7 +9566,7 @@ function aggregateRankingGroup_(code, g, round, options) {
       };
     }
     if (tech.length || sensory.length || creative.length) {
-      const timePenalty = penalties.length ? Math.max(...penalties) : 0;
+      const timePenalty = officialTimePenalty_(activeRows,penalties.length ? Math.max(...penalties) : 0);
       const gross = Math.round((sensorySum + technicalSum + creativeSum) * 1000) / 1000;
       const penaltyApplied = Math.round((gross - timePenalty) * 1000) / 1000;
       const score = Math.max(0, penaltyApplied);

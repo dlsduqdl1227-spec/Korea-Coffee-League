@@ -59,7 +59,7 @@ for (const [score, label] of [[0, "매우 미흡"], [2, "미흡"], [4, "보완 �
   assert.equal(context.ikrcGetMeaning(score), label, `IKRC ${score}점 명칭`);
 }
 
-for (const name of ["kcacGetDesc", "kcrGetMeaning", "kbcGetDesc"]) {
+for (const name of ["kcacGetDesc", "kbcGetDesc"]) {
   for (const [score, label] of [[0, "매우 미흡"], [1, "미흡"], [2, "보완 필요"], [2.5, "기준점"], [3, "안정적"], [3.5, "양호"], [4, "우수"], [4.5, "매우 우수"], [5, "매우 우수"]]) {
     assert.equal(context[name](score), label, `${name} ${score}점 명칭`);
   }
@@ -67,13 +67,14 @@ for (const name of ["kcacGetDesc", "kcrGetMeaning", "kbcGetDesc"]) {
 
 for (const [score, label] of [[1, "매우 미흡"], [1.8, "미흡"], [2.6, "보완 필요"], [3, "기준점"], [3.4, "안정적"], [3.8, "양호"], [4.2, "우수"], [4.6, "매우 우수"], [5, "매우 우수"]]) {
   assert.equal(context.mobGetDesc(score), label, `MOB ${score}점 명칭`);
+  assert.equal(context.kcrGetMeaning(score), label);
 }
 
 const guideText = "점수 표현: 매우 미흡 → 미흡 → 보완 필요 → 기준점 → 안정적 → 양호 → 우수 → 매우 우수";
 assert.ok(assessment.split(guideText).length - 1 >= 5, "점수형 대회 5곳에 공통 표현 안내가 보여야 합니다.");
 
-// 명칭만 통일하며 대회별 수치 범위와 0.2점 의미 단위는 바꾸지 않는다.
-assert.match(functionSource("renderCuppingAttrCard"), /min="0" max="5" step="0\.01" data-score-step="0\.2"/);
+// KCR 2027 운영 기준: 1~5점, 0.2점 단위.
+assert.match(functionSource("renderCuppingAttrCard"), /min="1" max="5" step="0\.01" data-score-step="0\.2"/);
 assert.match(functionSource("buildKcacScoreSlider_"), /min="0" max="5" step="0\.01" data-score-step="0\.2"/);
 assert.match(functionSource("kbcRenderScoreRows_"), /makeScoreRow\(a\.id, a\.name, '', 1, 5, 0\.2/);
 assert.match(functionSource("makeScoreRow"), /ratingException_/);

@@ -14,11 +14,11 @@ try {
   const before = ['scores','participants','competitions'].map(snapshot);
   const rank = await api.rpc('getRanking','KCR',api.actor,'예선');
   const target = rank.ranking.find(row => row.unit === '1');
-  // Three judges (21 + 28 + 35) must outrank one judge (42), even though 28 < 42.
+  // Three judges (21 + 28 + 35) must outrank one judge (35), even though 28 < 35.
   for (const key of ['score','totalScore','rankingScore','calculatedScore']) assert.equal(target[key],84,key);
   assert.equal(target.rank,1);
   assert.equal(rank.ranking.find(row => row.unit === '3').rank,3);
-  assert.equal(rank.ranking.find(row => row.unit === '3').score,42);
+  assert.equal(rank.ranking.find(row => row.unit === '3').score,35);
   assert.deepEqual(target.tie,{sweetness:12,overall:12});
   assert.equal(target.scoreBasis,'심사위원 총점 합산');
   const detail = await api.rpc('getRankingDetail','KCR','1','예선',api.actor);

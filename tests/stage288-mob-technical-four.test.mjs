@@ -32,7 +32,7 @@ test('technical judges and technical heads render only four scored inputs in the
       judgeLineText:()=>'',mobRoleText_:()=>head?'테크니컬 헤드 심사위원':'테크니컬 심사위원',evaluationPurposeDisplayLabel_:()=>'',evaluationTeamContextText_:()=>'',
       mobCreateTagState_:()=>({}),mobGetDesc:()=>'',mobCommentId_:id=>id+'-comment',mobScoreLockHtml_:()=>'',renderMobInlineTagSection_:()=>'',MOB_SCORE_LABELS:{},
       escHtml:s=>String(s),setVal_:(id,v)=>{el(id).value=v;},resetEvaluationDisqualification_(){},updateMobTimeStatus_(){},configureMobCommentUi_(){},
-      mobCreativeAllowed_:()=>true,isMobCalibrationMode_:()=>head,isMobTechnicalOnly_:()=>true,isMobSensoryOnly_:()=>false,isMobHeadCategoryMissing_:()=>false,
+      mobCreativeAllowed_:()=>true,isMobCalibrationMode_:()=>head,isMobTechnicalOnly_:()=>true,isMobSensoryOnly_:()=>false,isMobHeadCategoryMissing_:()=>false,canEnterMobTime_:()=>false,
       refreshParticipantAssignmentsForActiveComp_(){},isMobHeadRole_:()=>head,mobCalibrationLabel_:()=>'',calcMobTotal(){},showEval(){},renderEvaluationDisqualification_(){},renderMobSmartTags(){},toast(){}
     });
     for(const name of ['ratingException_','makeScoreRow','toggleMobSig','startMob'])vm.runInContext(fn(html,name),c);
@@ -50,6 +50,7 @@ test('technical judges and technical heads render only four scored inputs in the
 
 function totalContext(technical=true,creative=true) {
   const c=definitionsContext({document:{getElementById:id=>id==='mob-menu'?{value:creative?'창작':'브루잉'}:id.startsWith('v-')||id.startsWith('d-')?null:{value:5}},
+    canEnterMobTime_:()=>false,
     isMobTechnicalOnly_:()=>technical,isMobSensoryOnly_:()=>!technical,roundScore02:Number,roundTotal:n=>Math.round(n*10)/10,fmtScore:String,mobGetDesc:()=>'',val_:()=>''});
   for(const name of ['syncRatingException_','mobScoreValue_','mobScoreBreakdown_'])vm.runInContext(fn(html,name),c);
   return c;
@@ -62,6 +63,38 @@ test('the correction preserves preliminary technical and sensory scoring',()=>{
   assert.equal(totalContext(true,false).mobScoreBreakdown_().technicalTotal,15);
   const b=totalContext(false,true).mobScoreBreakdown_();
   assert.equal(b.technicalTotal,0);assert.equal(b.sensoryTotal,30);assert.equal(b.creativeTotal,25);
+});
+
+test('KBC: one time decision per competitor, even when two heads score; normal reviews cannot edit it',async()=>{
+  const api=await createRpcFixture();
+  try{
+    const code='KBC',round='예선',scope={code,round};
+    await api.rpc('updateCompetitionAdminSettings',{code,currentRound:round,isActive:true},api.actor);
+    const people=[];
+    for(const [i,role] of ['헤드 심사위원','헤드 심사위원','센서리 심사위원','대회팀장'].entries()){
+      const name='모의 판정 '+i,phone='0107999289'+i;
+      await api.rpc('upsertOperatorAccount',{name,phone,role,access:code,accountType:i===3?'TEAMLEAD':'JUDGE'},api.actor);
+      people.push(await api.rpc('judgeLogin',name,phone));
+    }
+    const send=(actor,timed)=>api.rpc('submitScores',{competitionCode:code,round,judgeToken:actor.judgeToken,mode:'judge',rows:[{data:['5'],extraFields:{
+      'Espresso Flavor(플레이버)':5,'Espresso Total':5,...(timed?{'경기시간':'07분06초','시간감점':2}:{})
+    }}]});
+    const pair=await Promise.allSettled(people.slice(0,2).map(a=>send(a,true)));
+    assert.equal(pair.filter(a=>a.status==='fulfilled').length,1,JSON.stringify(pair));
+    await send(people[pair.findIndex(a=>a.status==='rejected')],false);
+    await send(people[2],false);
+    const score=async()=>(await api.rpc('getRanking',code,api.actor,round)).ranking[0].score;
+    assert.equal(await score(),3);
+    const admin=await api.rpc('getReviewList',code,api.actor),own=await api.rpc('getReviewList',code,people[2]);
+    for(const [key,value]of [['실격여부','Y'],['경기시간','07분35초'],['시간감점',7]]){
+      const idx=admin.headers.indexOf(key);assert.ok(idx>0);
+      await assert.rejects(api.rpc('updateReviewRow',code,own.list[0].rowIndex,{[idx]:value},'수정완료','관리자',people[2]),/헤드 심사위원/);
+    }
+    const row=(await api.rpc('getOfficialClock',scope,people[3])).list[0];
+    await api.rpc('setOfficialClock',{...scope,...row,time:'07분01초'},people[3]);
+    assert.equal(await score(),4);
+    assert.equal(api.db.prepare("SELECT count(*) n FROM scores WHERE competition_code='KBC' AND json_extract(payload_json,'$.officialClock')=1").get().n,1);
+  }finally{api.close();}
 });
 
 test('submission, review, ranking and head comparison use four technical scores without deleting old fields',async()=>{
@@ -77,6 +110,9 @@ test('submission, review, ranking and head comparison use four technical scores 
     const extra=Object.fromEntries(canonical.concat(retired).map(h=>[h,5]));
     extra['종합코멘트']='원본 보존과 네 항목 합산 확인';
     const payload={competitionCode:'MOB',round:'결선',judgeToken:actors[0].judgeToken,judgeName:actors[0].name,judgeRole:actors[0].roleMap.MOB,mode:'judge',rows:[{data:['4','창작'],extraFields:extra}]};
+    for(const fields of [{'실격여부':'Y'},{'경기시간':'15분10초'},{'시간감점':6},{'Time Penalty':24}]){
+      await assert.rejects(api.rpc('submitScores',{...payload,judgeRole:'헤드',rows:[{data:['4','창작'],extraFields:{...extra,...fields}}]}),/헤드 심사위원/);
+    }
     await api.rpc('submitScores',payload);
     const review=await api.rpc('getReviewList','MOB',api.actor);
     assert.equal(review.list[0]['테크니컬 총점'],20);assert.equal(review.list[0]['총점'],20);
@@ -95,6 +131,27 @@ test('submission, review, ranking and head comparison use four technical scores 
     assert.equal(reranked.totalScore??reranked.score??reranked.total,19,'a review correction updates the same four-item total');
     const checked=await api.rpc('getMobCalibrationResultsByParticipant','4','','테크니컬 헤드 심사위원',actors[1].judgeToken);
     assert.equal(checked.rows[0].technicalTotal,19);
+    const scope={code:'MOB',round:'결선'};
+    await assert.rejects(api.rpc('getOfficialClock',scope,actors[0]),/헤드 심사위원/);
+    const read=async actor=>(await api.rpc('getOfficialClock',scope,actor)).list[0];
+    const write=(record,time,actor)=>api.rpc('setOfficialClock',{...scope,...record,time},actor);
+    const player=await read(actors[1]);
+    assert.equal(player.unit,'4');
+    await assert.rejects(write(player,'15분01초',actors[0]),/헤드 심사위원/);
+    const results=await Promise.allSettled([write(player,'15분20초',actors[1]),write(player,'15분20초',api.actor)]);
+    assert.equal(results.filter(r=>r.status==='fulfilled').length,1,JSON.stringify(results));
+    assert.equal((await read(api.actor)).penalty,24);
+    await write(await read(api.actor),'15분10초',api.actor);
+    const latest=(await api.rpc('getRanking','MOB',api.actor)).ranking[0];
+    assert.equal(latest.totalScore??latest.score??latest.total,13);
+    const own=await api.rpc('getReviewList','MOB',actors[0]);
+    assert.equal(own.list.length,1);
+    assert.doesNotMatch(JSON.stringify(own),/실격여부|경기시간|시간감점|15분10초/);
+    await write(await read(api.actor),'16분01초',actors[1]);
+    assert.equal((await read(api.actor)).dq,true);
+    await write({...await read(api.actor),dq:false},'15분00초',api.actor);
+    assert.equal((await read(api.actor)).dq,false);
+    assert.equal((await api.rpc('getRanking','MOB',api.actor)).ranking[0].totalScore,19);
   }finally{api.close();}
 });
 

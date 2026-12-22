@@ -49,6 +49,7 @@ const context = {
   roundTotal: value => Math.round(Number(value) * 10) / 10,
   val_: id => id === "mob-end-time" ? "10:20" : "",
   isMobTechnicalOnly_: () => true,
+  canEnterMobTime_: () => true,
   isMobSensoryOnly_: () => false,
   mobCurrentTimeMs_: () => 620000,
   mobTimePenaltyFromMs_: () => 24,
