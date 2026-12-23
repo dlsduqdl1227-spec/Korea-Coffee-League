@@ -19,14 +19,90 @@ test('phone-only class login, accessible question navigation, draft restore and 
     assert.equal(await page.evaluate(()=>localStorage.getItem('kclAssessmentSession')),null);
     await page.locator('#class-login-name').fill('QA 응시자');await page.locator('#class-login-phone').fill('01032000001');await page.getByRole('button',{name:'인증번호 받기',exact:true}).click();await page.locator('#class-login-code').waitFor();await page.locator('#class-login-code').fill(api.lastCode());await page.getByRole('button',{name:'확인하고 접속',exact:true}).click();await page.locator('#class-start').waitFor();
     assert.equal(await page.locator('#class-tabs').isVisible(),false);await page.locator('#class-start').click();await page.locator('#class-exam').waitFor();assert.equal(await page.locator('#class-choices input').count(),4);assert.equal(await page.locator('#class-question-numbers button').count(),25);
-    await page.locator('#class-choices input').nth(0).check();await page.waitForFunction(()=>document.getElementById('class-save-state').textContent==='선택한 답안을 저장했습니다.');
-    await page.getByRole('button',{name:'다음 문항',exact:true}).click();assert.match(await page.locator('#class-question-text').innerText(),/^2\./);await page.getByRole('button',{name:'1번 문항 · 선택함',exact:true}).click();assert.equal(await page.locator('#class-choices input').nth(0).isChecked(),true);
-    await page.locator('#class-question-map-open').click();assert.equal(await page.locator('.class-question-map-grid button').count(),25);await page.locator('.class-question-map-grid').getByRole('button',{name:'25번 문항',exact:true}).click();assert.match(await page.locator('#class-question-text').innerText(),/^25\./);await page.locator('#class-question-numbers').getByRole('button',{name:'1번 문항 · 선택함',exact:true}).click();
+    for(const selector of ['.class-context','.class-intro','.kcl-site-header','#class-submit'])assert.equal(await page.locator(selector).isVisible(),false);
+    await page.locator('#class-choices input').nth(0).check();await page.waitForFunction(()=>document.getElementById('class-save-state').textContent==='저장 완료');
+    await page.getByRole('button',{name:'다음 문항',exact:true}).click();
+    assert.equal(await page.locator('#class-question-text').innerText(),bank.questions[1].prompt);
+    await page.getByRole('button',{name:'1번 문항 · 선택함',exact:true}).click();
+    assert.equal(await page.locator('#class-choices input').nth(0).isChecked(),true);
+    await page.locator('#class-question-map-open').click();
+    assert.equal(await page.locator('.class-question-map-grid button').count(),25);
+    assert.match(await page.locator('#class-map-summary').innerText(),/미응답 24문항/);
+    await page.locator('#class-first-missing').click();
+    assert.equal(await page.locator('#class-question-progress').innerText(),'2 / 25문항');
+    await page.locator('#class-question-map-open').click();
+    await page.locator('.class-question-map-grid').getByRole('button',{name:'25번 문항',exact:true}).click();
+    assert.equal(await page.locator('#class-question-text').innerText(),bank.questions[24].prompt);
+    await page.locator('#class-question-numbers').getByRole('button',{name:'1번 문항 · 선택함',exact:true}).click();
     for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:1000});assert.equal((await inspectPage(page)).pageOverflow,false);assert.deepEqual(await auditTextContrast(page,'#class-candidate-panel'),[]);}
     await page.setViewportSize({width:390,height:1000});await page.locator('#class-exam').screenshot({path:'tmp/stage320-qa/exam-mobile.png'});
     const deadline=JSON.parse(api.db.prepare("SELECT payload_json FROM sessions WHERE kind='KCR_CLASS_EXAM_V1'").get().payload_json).deadlineAt;
     await page.reload();await page.locator('#class-exam').waitFor();assert.equal(await page.locator('#class-choices input').nth(0).isChecked(),true);assert.equal(JSON.parse(api.db.prepare("SELECT payload_json FROM sessions WHERE kind='KCR_CLASS_EXAM_V1'").get().payload_json).deadlineAt,deadline);
+    await page.locator('#class-question-map-open').click();
     await page.locator('#class-submit').click();await page.locator('#class-submitted').waitFor();assert.doesNotMatch(await page.locator('#class-submitted').innerText(),/4점|100점|정답 1/);await page.locator('#class-submitted-logout').click();await page.locator('#class-login-name').waitFor();assert.equal(await page.locator('#class-login-name').inputValue(),'');assert.deepEqual(page.qaErrors,[]);assert.deepEqual(page.qaMissing,[]);await page.close();
+  }finally{await qa.close();api.close();}
+});
+
+test('candidate keeps the active quarter and position, retries an unsaved answer and reviews before expiry',async()=>{
+  const api=await createSmsFixture(),cohort='2027-Q3';
+  let offline=true,submissions=0;
+  const qa=await createBrowserFixture({pagesHeaders:true,apiHandler:(body,request)=>{
+    if(body.action==='saveKcrClassAnswer'&&offline)return Response.json({success:false,message:'연결 확인'});
+    if(body.action==='submitKcrClassExam')submissions++;
+    return api.handle(body,request);
+  }});
+  try{
+    const mock={...bank,questions:bank.questions.slice(0,20)};
+    await api.ok('saveKcrClassConfiguration',{cohort,expectedRevision:0,bank:mock,open:true,reviewConfirmed:true},api.actor);
+    await api.ok('saveKcrClassCandidate',{cohort,expectedRevision:0,name:'QA 분기',phone:'01032000041'},api.actor);
+    const page=await qa.page(390,844),find=id=>page.locator('#class-'+id);
+    await page.goto(qa.origin+'/kcr-class/?view=exam');
+    await find('login-name').waitFor();
+    await find('quarter').selectOption('3');
+    await find('notice').waitFor({state:'hidden'});
+    await find('login-name').fill('QA 분기');
+    await find('login-phone').fill('01032000041');
+    await find('login-form').locator('button').click();
+    await find('login-code').waitFor();
+    await find('login-code').fill(api.lastCode());
+    await find('verify-form').locator('[type=submit]').click();
+    await find('start').click();
+    await find('next').click();
+    await find('choices').locator('label').nth(1).click();
+    await find('retry-save').waitFor();
+    await find('question-map-open').click();
+    await find('submit').click();
+    await find('question-map').waitFor({state:'hidden'});
+    assert.equal(submissions,0);
+    offline=false;
+    await find('retry-save').click();
+    await find('save-state').filter({hasText:'저장 완료'}).waitFor();
+    await page.clock.install();
+    await page.reload();
+    await find('exam').waitFor();
+    assert.equal(await find('quarter').inputValue(),'3');
+    assert.equal(await find('question-progress').innerText(),'2 / 20문항');
+    assert.equal(await find('choices').locator('input').nth(1).isChecked(),true);
+    for(const [width,height] of [[320,568],[390,844],[768,1024],[1280,760]]){
+      await page.setViewportSize({width,height});
+      assert.equal((await inspectPage(page)).pageOverflow,false);
+      const footer=await page.locator('.class-exam-footer').boundingBox();
+      const choices=await find('choices').boundingBox();
+      assert.ok(choices.y+choices.height<=footer.y);
+      await find('question-map-open').click();
+      const dialog=await find('question-map').boundingBox();
+      assert.ok(dialog.x>=0&&dialog.x+dialog.width<=width&&dialog.y>=0&&dialog.y+dialog.height<=height);
+      assert.deepEqual(await auditTextContrast(page,'#class-question-map'),[]);
+      await find('map-close').click();
+    }
+    await find('question-map-open').click();
+    await page.clock.fastForward(1801000);
+    await find('submitted').waitFor();
+    assert.equal(submissions,1);
+    assert.equal(await find('question-map').isVisible(),false);
+    assert.equal(await find('choices').locator('input').count(),0);
+    assert.match(await find('completion').innerText(),/시간이 끝나/);
+    assert.deepEqual(page.qaErrors,[]);
   }finally{await qa.close();api.close();}
 });
 
@@ -129,7 +205,9 @@ test('the manager can keep five questions in reserve, and a shorter exam shows t
     assert.equal(await page.locator('#class-question-numbers button').count(),20);
     await page.getByRole('button',{name:'20번 문항',exact:true}).click();
     assert.equal(await page.locator('#class-question-progress').innerText(),'20 / 20문항');
-    assert.equal(await page.getByRole('button',{name:'다음 문항',exact:true}).isDisabled(),true);
+    assert.equal(await page.locator('#class-next').isHidden(),true);
+    await page.locator('#class-review').click();
+    assert.equal(await page.locator('#class-map-time').isVisible(),true);
     assert.equal(await page.locator('#class-answer-count').innerText(),'0 / 20문항 선택');
     let confirmation='';page.once('dialog',dialog=>{confirmation=dialog.message();});
     await page.locator('#class-submit').click();await page.locator('#class-submitted').waitFor();assert.match(confirmation,/미응답 20문항/);
