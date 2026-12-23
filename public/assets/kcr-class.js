@@ -98,7 +98,7 @@
     strip.replaceChildren(...attempt.questions.map((q,i)=>numberButton(q,i,()=>showQuestion(i,true))));
     var count=Object.keys(attempt.answers).length;
     $('class-answer-count').textContent=count+' / '+attempt.questions.length+'문항 선택';
-    $('class-map-label').textContent=count===attempt.questions.length?'답안 확인':'전체 문항';
+    $('class-map-label').textContent=count===attempt.questions.length&&$('class-review').hidden?'답안 확인':'전체 문항';
     centerNumber();
   }
   function showQuestion(index,navigate){

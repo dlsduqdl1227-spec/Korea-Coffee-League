@@ -38,7 +38,9 @@ body[data-exam-step]:not([data-exam-step=""]) :is(.kcl-site-menu a[href="/admin/
 body[data-exam-step="exam"] :is(.kcl-site-header, .class-intro){display:none}
 body:is([data-exam-step="login"],[data-exam-step="verify"],[data-exam-step="ready"],[data-exam-step="submitted"]) #kcr-class-page{max-width:520px}
 body[data-exam-step="exam"] #kcr-class-page{max-width:680px;margin-block:0}
-body[data-exam-step="exam"] #kcl-activity{display:none!important}
+/* Save status and the receipt already announce these actions in place. */
+body[data-exam-step="exam"] #kcl-activity,
+body[data-exam-step="submitted"] #kcl-activity[data-state="done"]{display:none!important}
 #class-candidate-panel{word-break:keep-all;overflow-wrap:anywhere}
 #class-candidate-panel button{font-size:1rem;letter-spacing:-.015em}
 #class-candidate-panel .class-plain{
@@ -130,7 +132,6 @@ body[data-exam-step="exam"] #kcl-activity{display:none!important}
   padding:14px 0 max(14px,env(safe-area-inset-bottom));background:var(--mc-bg)
 }
 #class-candidate-panel .class-exam-footer>button{padding:10px 3px;border-radius:14px;min-height:50px}
-#class-candidate-panel #class-review{font-size:.875rem}
 #class-candidate-panel #class-previous:disabled{opacity:1;color:#686872;background:transparent;cursor:default}
 #class-question-numbers{
   display:flex;position:relative;overflow-x:auto;gap:5px;padding:4px 0;scroll-snap-type:x mandatory;

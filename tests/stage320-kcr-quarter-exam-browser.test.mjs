@@ -206,11 +206,13 @@ test('the manager can keep five questions in reserve, and a shorter exam shows t
     await page.getByRole('button',{name:'20번 문항',exact:true}).click();
     assert.equal(await page.locator('#class-question-progress').innerText(),'20 / 20문항');
     assert.equal(await page.locator('#class-next').isHidden(),true);
-    await page.locator('#class-review').click();
+    assert.equal(await page.locator('#class-map-label').innerText(),'전체 문항');
+    await page.getByRole('button',{name:'제출 전 답안 검토'}).click();
     assert.equal(await page.locator('#class-map-time').isVisible(),true);
     assert.equal(await page.locator('#class-answer-count').innerText(),'0 / 20문항 선택');
     let confirmation='';page.once('dialog',dialog=>{confirmation=dialog.message();});
     await page.locator('#class-submit').click();await page.locator('#class-submitted').waitFor();assert.match(confirmation,/미응답 20문항/);
+    assert.equal(await page.locator('#kcl-activity').isVisible(),false);
     assert.doesNotMatch(await page.locator('#class-submitted').innerText(),/0점|70점|정답 0/);
     assert.deepEqual(page.qaErrors,[]);assert.deepEqual(page.qaMissing,[]);
   }finally{await qa.close();api.close();}
