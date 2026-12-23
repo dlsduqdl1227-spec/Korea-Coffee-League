@@ -28,6 +28,12 @@ test('quarter-scoped phone authentication, 25x4-point grading, 30-minute immutab
     secretSnapshot(api,attempt).questions.forEach((question,i)=>{assert.deepEqual(question.choices.slice().sort(),bank().questions[i].choices.slice().sort());assert.equal(question.choices[question.correct],bank().questions[i].choices[i%4]);});
     assert.doesNotMatch(JSON.stringify(attempt),/"(?:correct|explanation|score|result)":/);
     const originalId=attempt.id,startedAt=attempt.startedAt;attempt=await answer(api,self,attempt,18);
+    const snapshot=secretSnapshot(api,attempt);
+    const practice=await ok(api,'getKcrClassPractice',scope,{...api.actor,classToken:'cookie'},self.cookie);
+    assert.equal(practice.body.questions.length,25);
+    assert.doesNotMatch(JSON.stringify(practice.body),/"(?:correct|explanation|attempt|candidate|answers|score|result|roster)":/);
+    assert.equal((await call(api,'getKcrClassPractice',scope,self.actor,self.cookie)).body.success,false);
+    assert.deepEqual(secretSnapshot(api,attempt),snapshot,'practice must not touch the current official attempt');
     const repeated=(await ok(api,'startKcrClassExam',scope,self.actor,self.cookie)).body.attempt;assert.equal(repeated.id,originalId);assert.equal(repeated.startedAt,startedAt);
     const originalQuestions=secretSnapshot(api,attempt).questions,newBank=bank(1);
     newBank.questions.splice(2,0,newBank.questions.shift());

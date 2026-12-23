@@ -10,6 +10,12 @@
 .class-intro p{grid-column:1/-1}
 .class-section-head p{margin-top:4px}
 .class-bank-actions{display:flex;flex-wrap:wrap;gap:8px}
+@media(max-width:660px){
+  .class-bank-actions{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .class-bank-actions #class-practice{grid-column:1/-1;font-size:1rem}
+  .class-bank-actions #class-bank-composition[hidden]+button{grid-column:1/-1}
+  .class-page #class-config-form .class-bank-actions button{padding:10px 6px;min-width:0;word-break:keep-all}
+}
 .class-context{margin:16px 0 12px;padding:12px 14px;border:1px solid var(--mc-line);border-radius:12px;background:var(--mc-paper)}
 .class-context label{display:grid;gap:4px;width:min(130px,29%);min-width:0}
 #kcr-class-page .class-context button{margin-left:auto;min-height:48px}

@@ -106,6 +106,79 @@ test('candidate keeps the active quarter and position, retries an unsaved answer
   }finally{await qa.close();api.close();}
 });
 
+test('KCR practice is manager-only, available before opening, and never creates an official attempt',async()=>{
+  const api=await createSmsFixture(),actions=[];
+  const qa=await createBrowserFixture({pagesHeaders:true,apiHandler:(body,request)=>{
+    actions.push(body.action);
+    return api.handle(body,request);
+  }});
+  try{
+    const cohort='2027-Q2',excludedQuestionIds=['q0','q2','q11','q17','q22'];
+    await api.ok('saveKcrClassConfiguration',{cohort,expectedRevision:0,bank:{...bank,excludedQuestionIds},open:false},api.actor);
+    async function account(name,phone,access,accountType='TEAMLEAD'){
+      await api.ok('upsertOperatorAccount',{name,phone,access,accountType,role:accountType==='JUDGE'?'센서리 심사위원':'대회팀장'},api.actor);
+      return api.ok('judgeLogin',name,phone,'');
+    }
+    const lead=await account('QA 팀장','01032000051','KCR');
+    const judge=await account('QA 심사','01032000052','KCR','JUDGE');
+    const otherLead=await account('QA 타 대회','01032000053','MOB');
+    for(const actor of [{},judge,otherLead]){
+      const denied=await (await api.handle({action:'getKcrClassPractice',args:[{cohort},actor]})).json();
+      assert.equal(denied.success,false);
+      assert.equal(denied.questions,undefined);
+    }
+    const paper=await api.ok('getKcrClassPractice',{cohort},lead);
+    assert.equal(paper.durationSeconds,1800);
+    assert.deepEqual(paper.questions.map(q=>q.prompt),bank.questions.filter(q=>!excludedQuestionIds.includes(q.id)).map(q=>q.prompt));
+    for(const q of paper.questions)assert.deepEqual(Object.keys(q).sort(),['choices','prompt']);
+    await assert.rejects(api.rpc('getKcrClassPractice',{cohort:'2027-Q1'},lead),/시험 문항/);
+    const before=await api.ok('getKcrClassManagement',{cohort},api.actor);
+    for(const actor of [api.actor,lead]){
+      const page=await qa.page(390,844);
+      await page.addInitScript(a=>localStorage.setItem('kclAssessmentSession',JSON.stringify(a)),actor);
+      const find=id=>page.locator('#class-'+id);
+      await page.goto(qa.origin+'/kcr-class/?view=questions&cohort='+cohort);
+      await find('practice').waitFor();
+      const start=actions.length;
+      await find('practice').click();
+      await find('start').waitFor();
+      assert.equal(await find('candidate-question-count').innerText(),'객관식 20문항');
+      assert.equal(await find('login-card').isVisible(),false);
+      assert.equal(await find('bank-review').innerText(),'');
+      await find('start').click();
+      await find('choices').locator('label').nth(2).click();
+      await find('next').click();
+      await find('previous').click();
+      assert.equal(await find('choices').locator('input').nth(2).isChecked(),true);
+      await find('question-map-open').click();
+      assert.match(await find('map-summary').innerText(),/미응답 19문항/);
+      await find('submit').click();
+      await find('submitted').waitFor();
+      assert.match(await find('result-note').innerText(),/반영되지 않았습니다/);
+      assert.equal(await find('choices').locator('input').count(),0);
+      assert.deepEqual(await page.evaluate(()=>[...Object.keys(localStorage),...Object.keys(sessionStorage)].filter(k=>k.startsWith('kcrClass'))),[]);
+      await find('submitted-logout').click();
+      await find('start').waitFor();
+      await page.clock.install();
+      await find('start').click();
+      assert.equal(await find('choices').locator('input:checked').count(),0);
+      await find('question-map-open').click();
+      await page.clock.fastForward(1801000);
+      await find('submitted').waitFor();
+      assert.match(await find('completion').innerText(),/시간이 끝나/);
+      assert.deepEqual(actions.slice(start),['getKcrClassPractice','getKcrClassPractice']);
+      await find('submitted').locator('a').click();
+      await find('practice').waitFor();
+      assert.equal(await find('quarter').inputValue(),'2');
+      assert.deepEqual(page.qaErrors,[]);
+      await page.close();
+    }
+    assert.equal(api.messages.length,0);
+    assert.equal(api.db.prepare("SELECT count(*) AS n FROM sessions WHERE kind='KCR_CLASS_EXAM_V1'").get().n,0);
+    assert.deepEqual(await api.ok('getKcrClassManagement',{cohort},api.actor),before);
+  }finally{await qa.close();api.close();}
+});
+
 test('manager workflow reviews a private question file, keeps quarters independent, and previews final result texts without sending',async()=>{
   const api=await createSmsFixture(),qa=await createBrowserFixture({pagesHeaders:true,apiHandler:api.handle});
   try{

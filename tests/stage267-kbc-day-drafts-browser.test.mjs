@@ -73,6 +73,28 @@ try {
   await page.locator('[data-roster-phase=prelim]').click();
   await page.getByText('예선 날짜 빠른변경',{exact:true}).click();
   assert.equal(await page.locator('#participant-bulk-prelim-tools').isVisible(),true);
+  const originalViewport=page.viewportSize();
+  async function checkDatePanel(id){
+    const date=page.locator('#'+id),previous=await date.inputValue();
+    await date.fill('2027-12-31');
+    for(const width of [320,390,540,768,1024,1440]){
+      await page.setViewportSize({width,height:860});
+      const layout=await date.evaluate(input=>{
+        const group=input.closest('.registry-quick-tools'),box=group.getBoundingClientRect();
+        const controls=[input,...input.parentElement.parentElement.querySelectorAll('button')].map(b=>b.getBoundingClientRect());
+        return {
+          fits:box.left>=0&&box.right<=innerWidth+1&&controls.every(r=>r.left>=box.left&&r.right<=box.right+1&&r.height>=44),
+          separate:controls.every((r,i)=>controls.slice(i+1).every(b=>b.left>=r.right-1||b.top>=r.bottom-1)),
+          aligned:controls.every(r=>Math.abs(r.bottom-controls[0].bottom)<=1)
+        };
+      });
+      assert.ok(layout.fits&&layout.separate,id+' '+width+'px controls fit without overlapping');
+      if(width>=1024)assert.ok(layout.aligned,id+' controls align with the date field');
+    }
+    await date.fill(previous);
+    await page.setViewportSize(originalViewport);
+  }
+  await checkDatePanel('bulkParticipantDate');
   assert.equal(await page.locator('#partTable [data-edit-part]').count(),21);
   await page.locator('[data-roster-phase=finals]').click();await page.locator('[data-roster-round="결선"]').click();
   await page.waitForFunction(()=>document.querySelectorAll('#kbc-final-choices input').length===20);
@@ -83,5 +105,11 @@ try {
   await page.setViewportSize({width:1440,height:1000});
   assert.equal((await inspectPage(page)).pageOverflow,false);
   await page.screenshot({path:'tmp/stage267-qa/kbc-roster-desktop.png'});
+  await page.goto(qa.origin+'/registry/?view=roster');
+  await page.evaluate(a=>{actor=a;document.getElementById('loginCard').classList.add('hidden');document.getElementById('main').classList.remove('hidden');loadRegistry();},api.actor);
+  await page.locator('#tabbtn-operators').click();
+  await page.getByText('날짜·조 빠른변경',{exact:true}).click();
+  await checkDatePanel('bulkOperatorDate');
+  assert.deepEqual(page.qaErrors,[]);
   console.log('Stage267: main day-only controls, day/player independent tags/scores/comments, rapid switching and reload, ten-player roster tabs, editable schedule, preserved IDs and responsive layout passed.');
 }finally{await qa.close();api.close();}

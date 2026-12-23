@@ -30,6 +30,15 @@
   }
   .registry-workspace select{padding-right:24px}
   .registry-workspace input[type=date]::-webkit-calendar-picker-indicator{filter:none;opacity:1;margin-inline:0;padding:0}
+  /* A native date editor must shrink with its grid cell, even inside a dialog. */
+  .registry-workspace :is(.date-field,.form-field:has(input[type=date]),.registry-bulk-common label,.registry-list-filters label){
+    box-sizing:border-box;min-width:0;max-width:100%;overflow-wrap:anywhere
+  }
+  .registry-workspace input[type=date]{
+    box-sizing:border-box;width:100%;max-width:100%;min-width:0;min-inline-size:0;margin:0;
+    -webkit-min-logical-width:0
+  }
+  .registry-workspace input[type=date]::-webkit-date-and-time-value{min-width:0;min-height:1.45em;text-align:start}
   .registry-workspace .date-field:after{display:none}
   .registry-workspace :is(input,textarea)::placeholder{color:var(--muted);opacity:1}
   .registry-workspace :is(input[type=checkbox],input[type=radio]){accent-color:var(--accent);width:23px;height:23px;min-height:23px;margin:0;flex:none}
@@ -125,7 +134,32 @@
   .registry-workspace :is(.registry-quick-tools,.schedule-editor,.schedule-builder,.advanced-tools,.filebox,.bulk-date-tools,.schedule-assignment-tools,.mode-note,.registry-individual-fields,.registry-bulk-common,.schedule-row,.finalist-order-rows li,.ikrc-final-timetable,.kbc-final-choice){
     background:var(--surface);border-color:var(--line);color:var(--text);border-radius:10px;
   }
-  .registry-workspace .registry-quick-tools{margin:10px 0 0;padding:8px 12px}
+  .registry-workspace .registry-quick-tools{
+    margin:10px 0 0;padding:8px 12px;min-width:0;max-width:100%;container-type:inline-size
+  }
+  .registry-workspace .registry-quick-tools :is(.schedule-assignment-tools,.bulk-date-tools){
+    grid-template-columns:minmax(0,1fr);align-items:end;gap:10px;
+    width:100%;min-width:0;max-width:100%;margin:6px 0 4px;padding:0;border:0;background:transparent
+  }
+  .registry-workspace .registry-quick-tools .date-field{
+    display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin:0;width:100%
+  }
+  .registry-workspace .registry-quick-tools .field-label{margin:0}
+  .registry-workspace .registry-quick-tools .btn{
+    width:100%;min-width:0;min-height:46px;margin:0;white-space:normal;word-break:keep-all;overflow-wrap:anywhere
+  }
+  @container (min-width:24rem){
+    .registry-workspace .registry-quick-tools :is(.schedule-assignment-tools,.bulk-date-tools){
+      grid-template-columns:repeat(2,minmax(0,1fr))
+    }
+    .registry-workspace .registry-quick-tools .date-field{grid-column:1/-1}
+  }
+  @container (min-width:40rem){
+    .registry-workspace .registry-quick-tools :is(.schedule-assignment-tools,.bulk-date-tools){
+      grid-template-columns:minmax(0,1.25fr) repeat(2,minmax(0,1fr))
+    }
+    .registry-workspace .registry-quick-tools .date-field{grid-column:auto}
+  }
   .registry-workspace details>summary{color:var(--text);cursor:pointer;min-height:44px;align-content:center;font-size:14px;font-weight:650}
   .registry-workspace :is(.mode-note,.edit-state,.successbox){color:var(--muted);font-size:13px}
   .registry-workspace :is(.edit-state,.successbox){background:#ecf4ef;border-color:#bdd2c6;color:var(--ok)}
