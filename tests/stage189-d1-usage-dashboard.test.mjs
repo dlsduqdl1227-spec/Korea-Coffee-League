@@ -6,6 +6,16 @@ const rpc = fs.readFileSync(new URL('../functions/api/rpc.js', import.meta.url),
 const assessment = fs.readFileSync(new URL('../public/assessment/index.html', import.meta.url), 'utf8');
 const wrangler = fs.readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
 
+// Pages must resolve its DB binding to a different database for previews.
+function databaseBinding(section) {
+  const lines = wrangler.split(section)[1]?.split(/^\[/m)[0] || '';
+  assert.match(lines, /^binding\s*=\s*"DB"\s*$/m);
+  const id = lines.match(/^database_id\s*=\s*"([a-f\d-]{36})"\s*$/m)?.[1];
+  assert.ok(id, `Missing database ID in ${section}`);
+  return id;
+}
+assert.notEqual(databaseBinding('[[env.preview.d1_databases]]'), databaseBinding('[[d1_databases]]'));
+
 function functionSource(source, name) {
   const markers = [`async function ${name}(`, `function ${name}(`];
   let start = -1;

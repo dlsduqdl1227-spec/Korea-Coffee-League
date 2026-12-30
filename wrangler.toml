@@ -25,3 +25,13 @@ D1_USAGE_WRITE_LIMIT = "50000000"
 D1_USAGE_STORAGE_LIMIT_BYTES = "5000000000"
 D1_USAGE_KCL_DATABASE_ID = "503c0f26-389c-480c-b109-d5e53de8fc71"
 D1_USAGE_THECUP_DATABASE_ID = "40d049eb-3cf2-4906-a5ce-c40d2dd63c34"
+
+# Pages reads this binding for every preview deployment.
+[[env.preview.d1_databases]]
+binding = "DB"
+database_name = "kcl-cloudflare-preview"
+database_id = "ac047db2-818a-41f8-8394-67cd2b9f3b38"
+
+[env.preview.vars]
+SMS_PROVIDER = "disabled"
+KCL_SMS_PROVIDER = "disabled"
