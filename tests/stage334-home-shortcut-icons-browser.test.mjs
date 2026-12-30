@@ -90,7 +90,18 @@ test('mobile installation opens a native prompt when available, otherwise shows 
     assert.equal(await ios.getByRole('button',{name:'홈 화면에 추가'}).count(),0);
     const desktop=await qa.page(1440,900);
     await desktop.goto(qa.origin+'/');
-    assert.equal(await desktop.getByRole('button',{name:'홈 화면에 추가'}).count(),0);
+    const install=desktop.getByRole('button',{name:'KCL 앱 설치'});
+    await install.click();
+    await desktop.getByRole('dialog',{name:'KCL 앱 설치'}).waitFor();
+    await desktop.keyboard.press('Escape');
+    await desktop.evaluate(()=>{
+      const event=new Event('beforeinstallprompt',{cancelable:true});
+      event.prompt=async()=>({outcome:'accepted'});
+      window.dispatchEvent(event);
+    });
+    await install.click();
+    await desktop.getByRole('status').getByText('설치한 KCL 앱을 열 수 있습니다.').waitFor();
+    assert.equal(await install.count(),0);
     assert.deepEqual(ios.qaErrors,[]);assert.deepEqual(android.qaErrors,[]);
   }finally{await qa.close();}
 });
