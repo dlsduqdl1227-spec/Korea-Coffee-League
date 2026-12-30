@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import test from 'node:test';
 import {onRequest} from '../functions/api/_middleware.js';
-import {onRequestGet as registration} from '../functions/api/registration.js';
 import {onRequestPost} from '../functions/api/rpc.js';
 import {onRequest as staticRoute} from '../functions/[[path]].js';
 import {readBoundedJson} from '../lib/http-security.mjs';
@@ -11,20 +10,9 @@ import {createAllDebriefFixture} from './helpers/all-debrief-fixture.mjs';
 const origin='https://kcl-qa.test';
 const request=(path,options)=>new Request(origin+path,options);
 
-test('the public KCL entry can read the official registration calendar through the deployed API route',async t=>{
-  const start=Date.parse('2027-01-04T09:00:00+09:00');
-  const calendar={events:[{slug:'kcr',slots:{player:{start},judge:{start}}}]};
-  const upstream=t.mock.method(globalThis,'fetch',async url=>{
-    assert.equal(url,'https://monthlycoffee.co.kr/api/league/registration');
-    return Response.json(calendar);
-  });
-  const result=await onRequest({request:request('/api/registration'),next:registration});
-  assert.equal(result.status,200);
-  assert.deepEqual(await result.json(),calendar);
-  assert.equal(result.headers.get('Cache-Control'),'no-store');
-  const write=await onRequest({request:request('/api/registration',{method:'POST'}),next:registration});
-  assert.equal(write.status,405);
-  assert.equal(upstream.mock.callCount(),1);
+test('the assessment site does not serve the public registration calendar',async ()=>{
+  const result=await onRequest({request:request('/api/registration'),next:()=>assert.fail('unexpected calendar handler')});
+  assert.equal(result.status,404);
 });
 
 test('configuration and repository paths never fall through to public assets',async()=>{
