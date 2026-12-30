@@ -34,11 +34,6 @@ export async function createBrowserFixture(options = {}) {
   }
   const server = http.createServer(async (req, res) => {
     const pathname = decodeURIComponent(new URL(req.url, 'http://local.test').pathname);
-    if(req.method==='GET'&&pathname==='/api/registration'){
-      res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});
-      res.end(JSON.stringify({serverNow:Date.now(),nextChange:null,events:options.registrationEvents||[]}));
-      return;
-    }
     if(req.method==='GET'&&(pathname==='/api/site-copy'||pathname==='/api/site-icon')){
       const defaults=()=>pathname==='/api/site-icon'?new Response(null,{status:302,headers:{Location:'/assets/kcl-tab-icon.svg'}})
         :new Response('{}',{headers:{'Content-Type':'application/json'}});

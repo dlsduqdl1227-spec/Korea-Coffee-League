@@ -2,9 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createBrowserFixture,inspectPage} from './helpers/browser-fixture.mjs';
 
-const opening=Date.parse('2027-01-04T09:00:00+09:00');
-const registrationEvents=[{slug:'kcr',title:'2027 KCR 1분기',slots:{player:{status:'scheduled',start:opening},judge:{status:'scheduled',start:opening}}}];
-const qa=await createBrowserFixture({registrationEvents}),out='tmp/stage281-qa';fs.mkdirSync(out,{recursive:true});
+const qa=await createBrowserFixture(),out='tmp/stage281-qa';fs.mkdirSync(out,{recursive:true});
 const visibleHome=async page=>{
  await page.waitForFunction(()=>getComputedStyle(document.querySelector('.home-shell')).opacity==='1');
  assert.equal(await page.locator('.home-role-nav a:visible').count(),4);
@@ -18,7 +16,8 @@ try{
   // The updated intro is visible on the first visit even in a tab which saw the old version.
   await page.addInitScript(()=>sessionStorage.setItem('kcl.homeIntro.seen.v1','1'));
   await page.goto(qa.origin+'/');
-  await page.locator('#home-registration').getByText(/1월 4일.*09:00/).waitFor({state:'attached'});
+  assert.equal(await page.locator('#home-registration, a[href^="https://monthlycoffee.co.kr/league"]').count(),0);
+  assert.equal(await page.evaluate(()=>performance.getEntriesByType('resource').some(entry=>new URL(entry.name).pathname==='/api/registration')),false);
   assert.equal(await page.locator('html').evaluate(el=>el.classList.contains('kcl-home-intro')),true);
   await page.evaluate(()=>document.getAnimations().forEach(a=>{a.pause();a.currentTime=150;}));
   const first=await page.locator('#kcl-home-splash').evaluate(el=>({opacity:+getComputedStyle(el).opacity,pointer:getComputedStyle(el).pointerEvents}));
@@ -46,24 +45,4 @@ try{
  assert.equal(await click.evaluate(()=>localStorage.getItem('kclAssessmentSession')),'{"judgeToken":"KEEP_EXISTING_SESSION"}');assert.equal(await click.evaluate(()=>localStorage.getItem('kcl.evalDraft.qa')),'KEEP_EXISTING_SCORES_AND_COMMENTS');
  await click.locator('.home-role-nav a[href="/assessment/?workspace=judge"]').click();assert.equal(new URL(click.url()).pathname,'/assessment/','intro must never block navigation');assert.equal(new URL(click.url()).searchParams.get('workspace'),'judge');await click.close();
  console.log('Stage281: centered existing KCL logo, progressive fade/home reveal at 360/768/1440px, once-per-tab, keyboard/click skip, reduced motion, no-JS/CSS/image fail-open and existing session/draft preservation passed.');
- const calendar=await qa.page(390,850,{reducedMotion:'reduce'});
- await calendar.clock.install({time:new Date(opening-60000)});
- let events=registrationEvents;
- await calendar.route('**/api/registration',route=>route.fulfill({json:{serverNow:opening-60000,nextChange:null,events}}));
- await calendar.goto(qa.origin+'/');
- const link=calendar.locator('#home-registration');
- await link.getByText(/선수·심사위원.*09:00 접수 시작/).waitFor();
- events=[];
- await calendar.clock.fastForward(300001);
- await link.getByText('현재 공개된 접수 일정이 없습니다.').waitFor();
- assert.equal(await link.getAttribute('href'),'https://monthlycoffee.co.kr/league');
- events=[{slug:'kbc',title:'KBC',slots:{player:{status:'announced',start:opening},judge:{status:'unknown'}}}];
- await calendar.clock.fastForward(300001);
- await link.getByText(/접수 예정일 \(공지\).*시각 미정/).waitFor();
- assert.doesNotMatch(await link.innerText(),/09:00|접수 시작|신청하기/);
- assert.equal(await link.getAttribute('href'),'https://monthlycoffee.co.kr/league/kbc');
- for(const slot of Object.values(registrationEvents[0].slots))slot.status='open';
- events=registrationEvents;await calendar.clock.fastForward(300001);
- await link.getByText('선수·심사위원 접수 중 · 신청하기').waitFor();
- assert.equal(await link.getAttribute('href'),'https://monthlycoffee.co.kr/league/kcr');await calendar.close();
 }finally{await qa.close();}
