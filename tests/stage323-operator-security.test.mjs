@@ -3,6 +3,26 @@ import assert from 'node:assert/strict';
 import {createRpcFixture} from './helpers/rpc-fixture.mjs';
 import {createSmsFixture} from './helpers/sms-fixture.mjs';
 
+test('14-day security history pages remain bounded and repeated denials reach the alert list',async()=>{
+  const api=await createRpcFixture();
+  try{
+    const insert=api.db.prepare("INSERT INTO security_events(action,status,target,created_at) VALUES('ADMIN_LOGIN_FAILED','DENIED',?,?)");
+    const now=Date.now(), day=86400000;
+    const target='ip:198.51.100.100', at=new Date(now-13*day).toISOString();
+    for(let i=0;i<5;i++)insert.run(target,at);
+    insert.run('ip:198.51.100.200',new Date(now-15*day).toISOString());
+    for(let i=0;i<105;i++)insert.run('ip:203.0.113.'+(i+1),new Date(now-day).toISOString());
+    const options={filter:'denied'};
+    const first=await api.rpc('getAccountSecurityEvents',api.actor,options);
+    const next=await api.rpc('getAccountSecurityEvents',api.actor,{...options,before:first.next});
+    assert.equal(first.events.length,100);assert.equal(next.next,null);
+    const ids=[...first.events,...next.events].map(x=>x.eventId);
+    assert.equal(new Set(ids).size,106);
+    assert.deepEqual(first.alerts.map(x=>[x.ip,x.count]),[['198.51.100.100',5]]);
+    assert.equal(next.events.some(x=>x.ip==='198.51.100.200'),false);
+  }finally{api.close();}
+});
+
 test('closing new operator MFA enrollment does not send SMS or bypass previously active authentication',async()=>{
   const fixture=await createSmsFixture();
   try{

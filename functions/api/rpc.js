@@ -705,7 +705,7 @@ function resolveRpcHandler_(action,args,env,request){
     verifyMfaLogin: () => verifyMfaLogin_(env,args[0],request),
     changeMfaRecoveryCodes: () => changeMfaSettings_(env,args[0],args[1],false,request),
     disableAccountMfa: () => changeMfaSettings_(env,args[0],args[1],true,request),
-    getAccountSecurityEvents: () => getAccountSecurityEvents_(env,args[0],request),
+    getAccountSecurityEvents: () => getAccountSecurityEvents_(env,args[0],request,args[1]),
     blockOperatorIp: () => changeOperatorIpBlock_(env,args[0],args[1],request,false),
     unblockOperatorIp: () => changeOperatorIpBlock_(env,args[0],args[1],request,true),
     getLoginSecurityStatus: () => getLoginSecurityStatus(env, args[0]),
@@ -1899,13 +1899,13 @@ async function changeMfaSettings_(env,input,actorArg,disable,request){
   await logSecurityEvent_(env,disable?'MFA_DISABLED':'MFA_RECOVERY_ROTATED',actor.name,credential.principal,'SUCCESS',disable?'개인 인증 앱 해제 · 이전 세션 만료':'복구 코드 교체 · 이전 코드와 세션 만료');
   return {...result,...(recovery?{recoveryCodes:recovery.codes}:{}),message:disable?'2단계 인증을 해제했습니다.':'복구 코드를 새로 발급했습니다. 이전 복구 코드는 더 이상 사용할 수 없습니다.'};
 }
-async function getAccountSecurityEvents_(env,actorArg,request){
+async function getAccountSecurityEvents_(env,actorArg,request,options){
   const actor=await getActor(env,actorArg);
   if(!hasAdmin(actor)||actor._paperEntry){
     await auditOperatorAccess(env.DB,request,'SECURITY_ACCESS_DENIED','DENIED','',{sample:true});
     return {success:false,message:'보안 기록은 총관리자만 조회할 수 있습니다.'};
   }
-  return readOperatorSecurity(env.DB,request);
+  return readOperatorSecurity(env.DB,request,options);
 }
 async function changeOperatorIpBlock_(env,input,actorArg,request,remove){
   const actor=await getActor(env,actorArg);
