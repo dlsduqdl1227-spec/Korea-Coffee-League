@@ -2,6 +2,7 @@ import {isTrustedRequestOrigin} from '../../lib/http-security.mjs';
 
 const ROUTES=new Map([
   ['/api/health',['GET']],
+  ['/api/registration',['GET']],
   ['/api/rpc',['POST','OPTIONS']],
   ['/api/operations',['POST']],
   ['/api/deployment-readiness',['GET']],
