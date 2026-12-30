@@ -13,6 +13,13 @@ test('administrator sees durable security records and the confirmed temporary bl
     const page=await qa.page(320,850);
     await page.addInitScript(actor=>localStorage.setItem('kclAdminActor',JSON.stringify(actor)),api.actor);
     await page.goto(qa.origin+'/security/');
+    await page.waitForFunction(()=>document.querySelector('#audit-active')?.textContent==='0');
+    assert.ok(await page.locator('#audit-bars i').count()>=14);
+    assert.match(await page.locator('#audit-denominator').innerText(),/최근 14일/);
+    assert.equal(await page.locator('#audit-legend li').count(),3);
+    await page.locator('#audit-actionable').check();
+    await page.getByText('현재 목록에 차단 가능한 접속이 없습니다.').waitFor();
+    await page.locator('#audit-actionable').uncheck();
     await page.getByRole('navigation',{name:'보안 메뉴'}).getByRole('link',{name:'의심 알림'}).waitFor();
     assert.equal(await page.locator('#security-events').isVisible(),false);
     await page.getByRole('link',{name:'보안 내역',exact:true}).click();

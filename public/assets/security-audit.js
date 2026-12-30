@@ -27,7 +27,41 @@
   const node=(tag,value,cls)=>{const el=document.createElement(tag);if(value)el.textContent=value;if(cls)el.className=cls;return el;};
   const empty=(list,message)=>list.replaceChildren(node('li',message,'security-empty'));
 
-  let api, actor, notify, data, selected, opener, cursor=null, busy=false, loading=false, initialized=false;
+  let api, actor, notify, data, selected, opener, cursor=null, busy=false, loading=false, initialized=false, afterMutation='';
+  const dayMs=86400000;
+  const kstDay=ms=>new Date(ms+9*3600000).toISOString().slice(0,10);
+  function renderBoard(){
+    const bars=byId('audit-bars'),range=byId('audit-range');
+    bars.replaceChildren();range.replaceChildren();
+    const ring=byId('audit-ring'),rate=byId('audit-rate'),legend=byId('audit-legend'),denominator=byId('audit-denominator');
+    legend.replaceChildren();ring.style.removeProperty('background-image');rate.textContent='—';denominator.textContent='조회 대기';ring.setAttribute('aria-label','비율을 계산할 수 없습니다');
+    byId('audit-signals').textContent='—';byId('audit-active').textContent='—';
+    byId('audit-asof').textContent=data?'갱신 '+format(new Date(data.asOf||Date.now()).toISOString()):'조회 지연';
+    if(!data){bars.setAttribute('aria-label','추이를 조회할 수 없습니다.');return;}
+    if(data.outcomes){
+      const {success,failed,restricted}=data.outcomes,total=success+failed+restricted;
+      const parts=[['성공',success,'#78dec2'],['실패',failed,'#f1b968'],['차단·제한',restricted,'#f48e98']];
+      const pct=n=>new Intl.NumberFormat('ko-KR',{maximumFractionDigits:1}).format(100*n/total)+'%';
+      denominator.textContent='최근 14일 · '+number.format(total)+'건';
+      rate.textContent=total?pct(success):'—';
+      if(total)ring.style.backgroundImage='conic-gradient(#78dec2 0 '+(100*success/total)+'%,#f1b968 0 '+(100*(success+failed)/total)+'%,#f48e98 0 100%)';
+      ring.setAttribute('aria-label',total?'성공 비율 '+pct(success)+' · '+number.format(total)+'건 중 '+number.format(success)+'건':'기록 0건 · 비율 없음');
+      for(const [label,count,color] of parts){const line=node('li'),dot=node('i');dot.style.backgroundColor=color;line.append(dot,node('span',label),node('b',number.format(count)+'건'));legend.append(line);}
+    }
+    byId('audit-active').textContent=number.format(data.activeBlocks.length);
+    if(!Array.isArray(data.signalDays)||!Number.isFinite(data.asOf)||!Number.isFinite(Date.parse(data.since))){bars.setAttribute('aria-label','추이 집계 대기');return;}
+    byId('audit-signals').textContent=number.format(data.signalDays.reduce((n,d)=>n+d.count,0));
+    const days=new Map(data.signalDays.map(d=>[d.day,d.count])), end=kstDay(data.asOf);
+    const max=Math.max(1,...days.values()), description=[];
+    for(let at=Date.parse(kstDay(Date.parse(data.since))+'T00:00:00Z');at<=Date.parse(end+'T00:00:00Z');at+=dayMs){
+      const key=new Date(at).toISOString().slice(0,10),count=days.get(key)||0;
+      const bar=node('i');bar.style.height=(count?Math.max(8,Math.round(count*100/max)):3)+'%';
+      bar.dataset.active=String(count>0);bar.title=key+' · '+count+'건';bars.append(bar);
+      if(count)description.push(bar.title);
+    }
+    bars.setAttribute('aria-label',description.join(', ')||'최근 14일 의심 신호 0건');
+    range.append(node('span',kstDay(Date.parse(data.since)).slice(5).replace('-','.')),node('span','오늘'));
+  }
   function begin(entry, remove, source){
     const form=byId('security-block-form'), modal=byId('security-block-dialog');
     selected={entry,remove};opener=source;
@@ -67,13 +101,17 @@
   }
   function renderSignals(){
     const list=byId('security-signals');
-    if(!data?.alerts?.length){empty(list,'최근 14일에 확인할 의심 접속이 없습니다.');return;}
-    list.replaceChildren(...data.alerts.map(item=>{
+    const actionable=byId('audit-actionable').checked;
+    const items=(data?.alerts||[]).filter(item=>!actionable||item.canBlock);
+    if(!items.length){empty(list,actionable?'현재 목록에 차단 가능한 접속이 없습니다.':'최근 14일에 확인할 의심 접속이 없습니다.');return;}
+    list.replaceChildren(...items.map(item=>{
       const row=node('li','','security-row'), copy=node('div','','security-row-copy');
+      row.dataset.signal=item.blockedAttempt?'blocked':item.limited?'limited':'repeated';
       copy.append(node('strong',item.blockedAttempt?'차단된 주소에서 재접속':item.limited?'로그인 시도 제한':'인증 실패 반복'),
         node('p',[format(item.lastAt),item.ip,'기록 '+number.format(item.count)+'건'].join(' · '),'mc-muted'));
       row.appendChild(copy);
       if(item.canBlock)row.appendChild(action('차단',item,false));
+      else if(data.activeBlocks.some(block=>block.ip===item.ip)){const link=node('a','차단 관리 →','audit-manage');link.href='#blocks';row.append(link);}
       return row;
     }));
   }
@@ -87,28 +125,29 @@
     }));
   }
   async function refresh(feedback,before=null){
-    if(loading)return;
+    if(loading){if(feedback)afterMutation=feedback;return;}
     loading=true;
     const button=byId('security-refresh');
     const filter=byId('security-filter');
-    button.disabled=true;filter.disabled=true;byId('security-audit').setAttribute('aria-busy','true');
+    button.disabled=true;byId('audit-refresh').disabled=true;filter.disabled=true;byId('security-audit').setAttribute('aria-busy','true');
     try{
       const result=await api('getAccountSecurityEvents',[actor,{filter:filter.value,before}]);
       if(!result?.success)throw new Error(result?.message||'보안 기록을 불러오지 못했습니다.');
       data=result;
       cursor=before;
-      renderSignals();renderEvents();renderBlocks();
+      renderBoard();renderSignals();renderEvents();renderBlocks();
       byId('security-first').hidden=!cursor;byId('security-more').hidden=!data.next;
-      notify(feedback||('보안 기록을 확인했습니다. 시간은 한국시간입니다.'+(result.ipAvailable?'':' 현재 접속 IP를 확인할 수 없어 새 차단은 비활성화됩니다.')),false);
+      notify(feedback||(result.ipAvailable?'':'현재 접속 IP를 확인할 수 없어 새 차단을 적용할 수 없습니다.'),false);
     }catch(error){
       // Don't keep showing possibly privileged data after a session expires.
       data=null;
+      renderBoard();
       byId('security-first').hidden=true;byId('security-more').hidden=true;
       empty(byId('security-signals'),'의심 알림을 불러올 수 없습니다.');
       empty(byId('security-events'),'기록을 불러올 수 없습니다.');
       empty(byId('security-blocks'),'차단 목록을 불러올 수 없습니다.');
       notify(error.message||'보안 기록을 불러오지 못했습니다.',true);
-    }finally{button.disabled=false;filter.disabled=false;loading=false;byId('security-audit').setAttribute('aria-busy','false');}
+    }finally{button.disabled=false;byId('audit-refresh').disabled=false;filter.disabled=false;loading=false;byId('security-audit').setAttribute('aria-busy','false');if(afterMutation){const message=afterMutation;afterMutation='';void refresh(message);}}
   }
   function install(){
     if(initialized)return;
@@ -124,6 +163,9 @@
       }
     }
     window.addEventListener('hashchange',selectSection);selectSection();
+    if(new URLSearchParams(location.search).get('securityFilter')==='failures')byId('security-filter').value='denied';
+    byId('audit-actionable').onchange=renderSignals;
+    byId('audit-refresh').onclick=()=>refresh('',cursor);
     byId('security-filter').onchange=()=>{renderEvents();refresh();};
     byId('security-first').onclick=()=>refresh();
     byId('security-more').onclick=()=>{if(data?.next)refresh('',data.next);};
