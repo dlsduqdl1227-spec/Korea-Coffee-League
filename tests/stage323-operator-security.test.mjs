@@ -10,6 +10,9 @@ test('14-day security history pages remain bounded and repeated denials reach th
     const now=Date.now(), day=86400000;
     const target='ip:198.51.100.100', at=new Date(now-13*day).toISOString();
     for(let i=0;i<5;i++)insert.run(target,at);
+    api.db.exec('CREATE TABLE mc_security_signals(id TEXT PRIMARY KEY,ip TEXT,reason TEXT,hits INTEGER,last_at INTEGER,evidence TEXT)');
+    const token='e'.repeat(32),evidence=api.db.prepare('SELECT MAX(id) AS id FROM security_events WHERE target=?').get(target).id;
+    api.db.prepare('INSERT INTO mc_security_signals VALUES(?,?,?,?,?,?)').run(token,target.slice(3),'repeated',5,Date.parse(at),String(evidence));
     insert.run('ip:198.51.100.200',new Date(now-15*day).toISOString());
     for(let i=0;i<105;i++)insert.run('ip:203.0.113.'+(i+1),new Date(now-day).toISOString());
     const options={filter:'denied'};
@@ -22,6 +25,9 @@ test('14-day security history pages remain bounded and repeated denials reach th
     const ids=[...first.events,...next.events].map(x=>x.eventId);
     assert.equal(new Set(ids).size,106);
     assert.deepEqual(first.alerts.map(x=>[x.ip,x.count]),[['198.51.100.100',5]]);
+    const fromMessenger=await api.rpc('getAccountSecurityEvents',api.actor,{incident:token});
+    assert.equal(fromMessenger.incident.eventId,evidence);assert.equal(fromMessenger.incident.ip,target.slice(3));
+    assert.equal((await api.rpc('getAccountSecurityEvents',api.actor,{incident:'f'.repeat(32)})).incident,null);
     assert.equal(next.events.some(x=>x.ip==='198.51.100.200'),false);
   }finally{api.close();}
 });
@@ -53,19 +59,15 @@ test('closing new operator MFA enrollment does not send SMS or bypass previously
   }finally{fixture.close();}
 });
 
-test('an ordinary KCL administrator cannot read monitoring or operate IP blocks',async()=>{
+test('KCL uses the current full administrator role for security independently of the configured owner name',async()=>{
   const fixture=await createRpcFixture();
   try{
     assert.equal((await fixture.rpc('getAccountSecurityStatus',fixture.actor)).actor.systemAdmin,true);
     fixture.env.KCL_ADMIN_NAME='별도 예시 시스템 관리자';
     const current=await fixture.rpc('getAccountSecurityStatus',fixture.actor);
     assert.equal(current.isAdmin,true);assert.equal(current.actor.systemAdmin,false);
-    for(const action of ['getAccountSecurityEvents','blockOperatorIp','unblockOperatorIp']){
-      const actor={...fixture.actor,systemAdmin:true};
-      const args=action==='getAccountSecurityEvents'?[actor,{}]:[{},actor];
-      const reply=await (await fixture.handle({action,args})).json();
-      assert.equal(reply.success,false);assert.match(reply.message,/시스템 관리자/);
-    }
+    assert.equal((await fixture.rpc('getAccountSecurityEvents',fixture.actor)).success,true);
+    await assert.rejects(fixture.rpc('getAccountSecurityEvents',{systemAdmin:true,type:'ADMIN'}),/전체관리자/);
   }finally{fixture.close();}
 });
 

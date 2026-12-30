@@ -65,7 +65,6 @@
           <img alt="" width="56" height="56">
           <div><h3></h3><p class="kcl-ops-help">규정 개편 중입니다.</p></div>
         </div>
-        <a class="kcl-inline-link" id="admin-security-audit-link" href="/security/" hidden>보안 센터</a>
         <nav class="kcl-admin-cards" aria-label="대회 운영 순서"></nav>
         <nav class="kcl-admin-tools" aria-label="대회 보조 도구">
           <a id="admin-overview-debrief" class="kcl-inline-link" href="/debriefing/?from=admin&amp;preview=1">디브리핑 미리보기</a>
@@ -89,6 +88,7 @@
         <h2 id="admin-access-title">계정·보안</h2>
         <nav class="kcl-admin-tools" aria-label="계정과 보안 메뉴">
           <a class="kcl-inline-link" href="/account/?view=manage">가입 승인·계정 관리</a>
+          <a class="kcl-inline-link" id="admin-security-audit-link" href="/security/#alerts" hidden>보안 센터</a>
           <a class="kcl-inline-link" id="admin-backup-link" href="/assessment/?admin=1#all-backup">전체 대회 백업</a>
         </nav>
       </section>
@@ -165,8 +165,8 @@ function readActor(){
     return actor;
   }catch(e){return null;}
 }
-function showAdmin(actor){document.getElementById('loginBox').classList.add('hidden');document.getElementById('adminMain').classList.remove('hidden');if(new URLSearchParams(location.search).get('next')==='kcr-class'){location.replace('/kcr-class/?view=questions');return;}const securityLink=document.getElementById('admin-security-audit-link');securityLink.hidden=actor.systemAdmin!==true;
-if(actor.systemAdmin===undefined)google.script.run.withSuccessHandler(function(result){securityLink.hidden=result?.actor?.systemAdmin!==true;}).withFailureHandler(function(){securityLink.hidden=true;}).getAccountSecurityStatus(actor);
+function showAdmin(actor){document.getElementById('loginBox').classList.add('hidden');document.getElementById('adminMain').classList.remove('hidden');const securityIncident=new URLSearchParams(location.search).get('securityIncident');if(/^[a-f0-9]{32}$/.test(securityIncident||'')){location.replace('/security/?incident='+securityIncident+'#alerts');return;}if(new URLSearchParams(location.search).get('next')==='kcr-class'){location.replace('/kcr-class/?view=questions');return;}const securityLink=document.getElementById('admin-security-audit-link');securityLink.hidden=true;
+google.script.run.withSuccessHandler(function(result){securityLink.hidden=result?.success!==true||result.isAdmin!==true;}).withFailureHandler(function(){securityLink.hidden=true;}).getAccountSecurityStatus(actor);
 const lead=actor.managedBlindCodes?.join('·');
   document.getElementById('welcome').textContent=(actor.name||actor.judgeName||'관리자')+'님 · '+(lead==='KCR·KCAC'?'시스템관리자 · KCR·KCAC 팀장':'전체 관리자');
   window.dispatchEvent(new CustomEvent('kcl:desk-ready',{detail:actor}));

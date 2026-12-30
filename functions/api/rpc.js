@@ -1,7 +1,7 @@
 import {randomBase32,matchTotp,encryptTotpSecret,decryptTotpSecret,recoveryDigest,generateRecoveryCodes} from '../../lib/totp.mjs';
 import {KCR_CLASS_ACTIONS,runKcrClassAction} from '../../lib/kcr-class.mjs';
 import {smsSettings,normalizeSmsNumber,SMS_DIAGNOSTIC_MESSAGES,submitSolapiMessage,inspectSolapiConnection} from '../../lib/solapi.mjs';
-import {auditOperatorAccess,changeOperatorIpBlock,operatorIpBlocked,readOperatorSecurity} from '../../lib/operator-security.mjs';
+import {auditOperatorAccess,changeOperatorIpBlock,operatorIpBlocked,readOperatorSecurity,recordedAccessDenial} from '../../lib/operator-security.mjs';
 import {OPERATOR_ACCOUNT_ONLY,OPERATOR_ACCOUNT_TABLE,OPERATOR_ACCOUNT_ACTIONS,accountSessionRecord,linkedOperatorAccount,operatorAccountOnly,runOperatorAccountAction} from '../../lib/operator-accounts.mjs';
 import {siteCopyScope,siteIconSettings,readSiteCopy,changeSiteIcon,changeSiteCopy} from '../../lib/site-appearance.mjs';
 import {isTrustedRequestOrigin,readBoundedJson} from '../../lib/http-security.mjs';
@@ -213,6 +213,10 @@ export async function onRequestPost(context) {
       ['TypeError','RangeError','SyntaxError','AbortError'].includes(err?.name)?err.name:'RequestFailure';
     try { console.error('KCL_RPC_ERROR','KCL-'+stage,reason); } catch (_) {}
     return json({ success: false, code:'KCL-'+stage, message:'서버 처리 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요. ('+stage+')' }, 500, request);
+  } finally {
+    if(env.SECURITY_RELAY && env.__kclWaitUntil && recordedAccessDenial(request))
+      env.__kclWaitUntil(env.SECURITY_RELAY.fetch('https://security.internal/relay',{method:'POST'})
+        .then(response=>response.body?.cancel()).catch(()=>console.error('KCL_SECURITY_RELAY_RETRY')));
   }
 }
 
@@ -1901,17 +1905,17 @@ async function changeMfaSettings_(env,input,actorArg,disable,request){
 }
 async function getAccountSecurityEvents_(env,actorArg,request,options){
   const actor=await getActor(env,actorArg);
-  if(!hasAdmin(actor)||actor._paperEntry||!isSiteSystemAdmin_(env,actor)){
+  if(!hasAdmin(actor)||actor._paperEntry){
     await auditOperatorAccess(env.DB,request,'SECURITY_ACCESS_DENIED','DENIED','',{sample:true});
-    return {success:false,message:'보안 기록은 시스템 관리자만 조회할 수 있습니다.'};
+    return {success:false,message:'보안 기록은 전체관리자만 조회할 수 있습니다.'};
   }
   return readOperatorSecurity(env.DB,request,options,env.SECURITY_MONITOR_STARTED_AT);
 }
 async function changeOperatorIpBlock_(env,input,actorArg,request,remove){
   const actor=await getActor(env,actorArg);
-  if(!hasAdmin(actor)||actor._paperEntry||!isSiteSystemAdmin_(env,actor)){
+  if(!hasAdmin(actor)||actor._paperEntry){
     await auditOperatorAccess(env.DB,request,'SECURITY_ACCESS_DENIED','DENIED','',{sample:true});
-    return {success:false,message:'접속 차단은 시스템 관리자만 관리할 수 있습니다.'};
+    return {success:false,message:'접속 차단은 전체관리자만 관리할 수 있습니다.'};
   }
   return changeOperatorIpBlock(env.DB,request,actor,input,remove);
 }

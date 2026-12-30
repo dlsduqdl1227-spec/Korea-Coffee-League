@@ -13,6 +13,11 @@ binding = "DB"
 database_name = "kcl-cloudflare"
 database_id = "503c0f26-389c-480c-b109-d5e53de8fc71"
 
+[[services]]
+binding = "SECURITY_RELAY"
+service = "monthlycoffee-security-history"
+entrypoint = "LeagueSecurityDelivery"
+
 [vars]
 SECURITY_MONITOR_STARTED_AT = "2026-12-30T04:36:14Z"
 SMS_PROVIDER = "solapi"
@@ -28,6 +33,9 @@ D1_USAGE_KCL_DATABASE_ID = "503c0f26-389c-480c-b109-d5e53de8fc71"
 D1_USAGE_THECUP_DATABASE_ID = "40d049eb-3cf2-4906-a5ce-c40d2dd63c34"
 
 # Pages reads this binding for every preview deployment.
+[env.preview]
+services = []
+
 [[env.preview.d1_databases]]
 binding = "DB"
 database_name = "kcl-cloudflare-preview"

@@ -12,7 +12,8 @@ test('administrator sees durable security records and the confirmed temporary bl
     await api.handle({action:'adminLogin',args:['synthetic login','incorrect','incorrect']},{headers:{'CF-Connecting-IP':'2001:db8:2531:aa:4c3d:b3ff:fefd:d111'}});
     const page=await qa.page(320,850);
     await page.addInitScript(actor=>localStorage.setItem('kclAdminActor',JSON.stringify(actor)),api.actor);
-    await page.goto(qa.origin+'/security/');
+    await page.goto(qa.origin+'/account/?view=manage');
+    await page.locator('#account-security-tabs').getByRole('link',{name:'보안 센터'}).click();
     await page.waitForFunction(()=>document.querySelector('#audit-active')?.textContent==='0');
     assert.ok(await page.locator('#audit-bars i').count()>=14);
     assert.match(await page.locator('#audit-denominator').innerText(),/최근 14일/);
@@ -50,7 +51,9 @@ test('administrator sees durable security records and the confirmed temporary bl
     await page.locator('#security-blocks').getByText('현재 차단된 접속 주소가 없습니다.',{exact:true}).waitFor();
     assert.deepEqual(page.qaErrors,[]);
     const guest=await qa.page(390,850);await guest.goto(qa.origin+'/security/');
-    await guest.getByText('운영센터에서 시스템 관리자 계정으로 로그인해 주세요.',{exact:true}).waitFor();
+    await guest.getByText('운영센터에서 전체관리자 계정으로 로그인해 주세요.',{exact:true}).waitFor();
     assert.equal(await guest.locator('#security-audit').isVisible(),false);
+    await guest.goto(qa.origin+'/account/?view=manage');
+    assert.equal(await guest.locator('#account-security-tabs').isVisible(),false);
   }finally{await qa.close();api.close();}
 });

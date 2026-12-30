@@ -26,6 +26,16 @@
   const format=value=>Number.isFinite(Date.parse(value))?date.format(new Date(value)):'확인 불가';
   const node=(tag,value,cls)=>{const el=document.createElement(tag);if(value)el.textContent=value;if(cls)el.className=cls;return el;};
   const empty=(list,message)=>list.replaceChildren(node('li',message,'security-empty'));
+  const incidentToken=new URLSearchParams(location.search).get('incident');
+  function renderIncident(item){
+    const box=byId('messenger-incident');
+    if(!box||!incidentToken)return;
+    box.hidden=false;box.replaceChildren(node('h2','메신저에서 연 보안 알림'));
+    if(!item){box.append(node('p','보관 기간이 지났거나 찾을 수 없는 알림입니다.'));return;}
+    const reason={repeated:'인증 실패 반복',limited:'인증 요청 횟수 제한',blocked:'차단된 IP 재접속'}[item.reason];
+    box.append(node('strong','코리아커피리그 · '+reason),node('p',item.ip+' · '+item.hits+'회 · '+format(item.lastAt)));
+    box.append(item.canBlock?action('이 접속 차단',item,false):node('p',item.blocked?'현재 차단 중입니다.':'이 기록에서는 새 차단을 적용할 수 없습니다.'));
+  }
 
   let api, actor, notify, data, selected, opener, cursor=null, busy=false, loading=false, initialized=false, afterMutation='';
   const dayMs=86400000;
@@ -131,16 +141,17 @@
     const filter=byId('security-filter');
     button.disabled=true;byId('audit-refresh').disabled=true;filter.disabled=true;byId('security-audit').setAttribute('aria-busy','true');
     try{
-      const result=await api('getAccountSecurityEvents',[actor,{filter:filter.value,before}]);
+      const result=await api('getAccountSecurityEvents',[actor,{filter:filter.value,before,...(incidentToken?{incident:incidentToken}:{})}]);
       if(!result?.success)throw new Error(result?.message||'보안 기록을 불러오지 못했습니다.');
       data=result;
       cursor=before;
-      renderBoard();renderSignals();renderEvents();renderBlocks();
+      renderBoard();renderSignals();renderEvents();renderBlocks();renderIncident(result.incident);
       byId('security-first').hidden=!cursor;byId('security-more').hidden=!data.next;
       notify(feedback||(result.ipAvailable?'':'현재 접속 IP를 확인할 수 없어 새 차단을 적용할 수 없습니다.'),false);
     }catch(error){
       // Don't keep showing possibly privileged data after a session expires.
       data=null;
+      const box=byId('messenger-incident');if(box){box.replaceChildren();box.hidden=true;}
       renderBoard();
       byId('security-first').hidden=true;byId('security-more').hidden=true;
       empty(byId('security-signals'),'의심 알림을 불러올 수 없습니다.');

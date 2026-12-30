@@ -90,3 +90,5 @@
   }
   @media(forced-colors:active){.home-guide-item img{forced-color-adjust:none}}
 }
+.kcl-home .home-registration{box-sizing:border-box;display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:4px 12px;margin:12px auto 0;padding:9px 14px;min-height:44px;width:fit-content;max-width:calc(100% - 28px);border:1px solid #cad3cc;border-radius:10px;background:#f5f8f4;color:#233c2e;text-align:center;text-decoration:none;overflow-wrap:anywhere}
+.kcl-home .home-registration strong{font-size:14px}.kcl-home .home-registration span{font-size:13px;color:#425348}
