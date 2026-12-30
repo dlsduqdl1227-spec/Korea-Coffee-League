@@ -14,6 +14,7 @@ database_name = "kcl-cloudflare"
 database_id = "503c0f26-389c-480c-b109-d5e53de8fc71"
 
 [vars]
+SECURITY_MONITOR_STARTED_AT = "2026-12-30T04:36:14Z"
 SMS_PROVIDER = "solapi"
 KCL_SMS_PROVIDER = "solapi"
 D1_USAGE_ACCOUNT_ID = "8a36d483451bf789cbd72a724f6a842a"

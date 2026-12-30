@@ -53,6 +53,22 @@ test('closing new operator MFA enrollment does not send SMS or bypass previously
   }finally{fixture.close();}
 });
 
+test('an ordinary KCL administrator cannot read monitoring or operate IP blocks',async()=>{
+  const fixture=await createRpcFixture();
+  try{
+    assert.equal((await fixture.rpc('getAccountSecurityStatus',fixture.actor)).actor.systemAdmin,true);
+    fixture.env.KCL_ADMIN_NAME='별도 예시 시스템 관리자';
+    const current=await fixture.rpc('getAccountSecurityStatus',fixture.actor);
+    assert.equal(current.isAdmin,true);assert.equal(current.actor.systemAdmin,false);
+    for(const action of ['getAccountSecurityEvents','blockOperatorIp','unblockOperatorIp']){
+      const actor={...fixture.actor,systemAdmin:true};
+      const args=action==='getAccountSecurityEvents'?[actor,{}]:[{},actor];
+      const reply=await (await fixture.handle({action,args})).json();
+      assert.equal(reply.success,false);assert.match(reply.message,/시스템 관리자/);
+    }
+  }finally{fixture.close();}
+});
+
 test('operator audit is administrator-only; evidence-based IP blocks expire and never block the current admin by choice',async()=>{
   const api=await createRpcFixture();
   const adminIp='198.51.100.10',targetIp='198.51.100.20';

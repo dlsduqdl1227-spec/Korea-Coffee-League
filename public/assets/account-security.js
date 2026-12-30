@@ -54,7 +54,8 @@
     }
     async function refresh(){
       status=requireSuccess(await rpc('getAccountSecurityStatus',[actor]));actor=status.actor;saveActor(actor);
-      document.getElementById('security-profile').textContent=status.isAdmin?'총관리자 전용 · '+actor.name:actor.name+' · 운영 계정';
+      if(actor.systemAdmin!==true){document.getElementById('security-audit').hidden=true;document.getElementById('mfa-settings').hidden=true;throw Error('보안 센터는 시스템 관리자 전용입니다.');}
+      document.getElementById('security-profile').textContent='시스템 관리자 · '+actor.name;
       document.getElementById('mfa-settings').hidden=!status.enabled&&!status.enrollmentOpen;
       document.getElementById('mfa-state').textContent=status.enabled?(status.method==='sms'?'문자 인증 사용 중 · '+status.maskedPhone:'기존 인증 앱 사용 중'):'미등록 · 기존 로그인 유지';
       document.getElementById('mfa-phone').textContent=status.maskedPhone;
@@ -66,7 +67,7 @@
       credentialFields();document.getElementById('security-audit').hidden=!status.isAdmin;
       if(status.isAdmin&&window.KCLSecurityAudit)await window.KCLSecurityAudit.load(actor,rpc,message);
     }
-    if(!actor){message('운영센터에서 총관리자 계정으로 로그인해주세요.',true);return;}
+    if(!actor){message('운영센터에서 시스템 관리자 계정으로 로그인해 주세요.',true);return;}
     try{
       await refresh();
       if(!status.isAdmin)message(status.enabled||status.enrollmentOpen?'본인 계정의 인증 설정만 확인할 수 있습니다.':'보안 기록은 총관리자만 확인할 수 있습니다.',!status.enabled&&!status.enrollmentOpen);

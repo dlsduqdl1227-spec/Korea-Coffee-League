@@ -50,7 +50,7 @@ test('administrator sees durable security records and the confirmed temporary bl
     await page.locator('#security-blocks').getByText('현재 차단된 접속 주소가 없습니다.',{exact:true}).waitFor();
     assert.deepEqual(page.qaErrors,[]);
     const guest=await qa.page(390,850);await guest.goto(qa.origin+'/security/');
-    await guest.getByText('운영센터에서 총관리자 계정으로 로그인해주세요.',{exact:true}).waitFor();
+    await guest.getByText('운영센터에서 시스템 관리자 계정으로 로그인해 주세요.',{exact:true}).waitFor();
     assert.equal(await guest.locator('#security-audit').isVisible(),false);
   }finally{await qa.close();api.close();}
 });
