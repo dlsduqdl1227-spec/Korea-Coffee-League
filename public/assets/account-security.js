@@ -67,7 +67,7 @@
       credentialFields();document.getElementById('security-audit').hidden=!status.isAdmin;
       if(status.isAdmin&&window.KCLSecurityAudit)await window.KCLSecurityAudit.load(actor,rpc,message);
     }
-    if(!actor){message('운영센터에서 총관리자 계정으로 로그인해주세요.',true);return;}
+    if(!actor){message('운영센터에서 시스템 관리자 계정으로 로그인해 주세요.',true);return;}
     try{
       await refresh();
       if(!status.isAdmin)message(status.enabled||status.enrollmentOpen?'본인 계정의 인증 설정만 확인할 수 있습니다.':'보안 기록은 총관리자만 확인할 수 있습니다.',!status.enabled&&!status.enrollmentOpen);
