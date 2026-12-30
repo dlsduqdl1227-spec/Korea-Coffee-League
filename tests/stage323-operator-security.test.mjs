@@ -16,6 +16,9 @@ test('14-day security history pages remain bounded and repeated denials reach th
     const first=await api.rpc('getAccountSecurityEvents',api.actor,options);
     const next=await api.rpc('getAccountSecurityEvents',api.actor,{...options,before:first.next});
     assert.equal(first.events.length,100);assert.equal(next.next,null);
+    assert.deepEqual(first.signalDays.map(row=>row.count),[1]);
+    assert.deepEqual(next.signalDays,first.signalDays);
+    assert.equal(first.outcomes.failed,110);
     const ids=[...first.events,...next.events].map(x=>x.eventId);
     assert.equal(new Set(ids).size,106);
     assert.deepEqual(first.alerts.map(x=>[x.ip,x.count]),[['198.51.100.100',5]]);
