@@ -13,6 +13,9 @@ test('administrator sees durable security records and the confirmed temporary bl
     const page=await qa.page(320,850);
     await page.addInitScript(actor=>localStorage.setItem('kclAdminActor',JSON.stringify(actor)),api.actor);
     await page.goto(qa.origin+'/security/');
+    await page.getByRole('navigation',{name:'보안 메뉴'}).getByRole('link',{name:'의심 알림'}).waitFor();
+    assert.equal(await page.locator('#security-events').isVisible(),false);
+    await page.getByRole('link',{name:'보안 내역',exact:true}).click();
     await page.locator('#security-events').getByText('관리자 로그인 실패',{exact:true}).waitFor();
     assert.equal(await page.locator('#mfa-settings').isVisible(),false);
     await page.selectOption('#security-filter','denied');
@@ -28,7 +31,9 @@ test('administrator sees durable security records and the confirmed temporary bl
     assert.equal(await page.locator('#security-block-hours').inputValue(),'1');
     await audits();
     await page.getByRole('button',{name:'취소',exact:true}).click();
+    await page.getByRole('link',{name:'접속 차단',exact:true}).click();
     assert.match(await page.locator('#security-blocks').innerText(),/현재 차단된 접속 주소가 없습니다/);
+    await page.getByRole('link',{name:'보안 내역',exact:true}).click();
     await page.getByRole('button',{name:/^차단 2001:/}).click();
     await page.selectOption('#security-block-reason','repeated_failures');
     await page.getByRole('button',{name:'차단 적용',exact:true}).click();
