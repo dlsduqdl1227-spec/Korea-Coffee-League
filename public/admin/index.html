@@ -165,7 +165,9 @@ function readActor(){
     return actor;
   }catch(e){return null;}
 }
-function showAdmin(actor){document.getElementById('loginBox').classList.add('hidden');document.getElementById('adminMain').classList.remove('hidden');if(new URLSearchParams(location.search).get('next')==='kcr-class'){location.replace('/kcr-class/?view=questions');return;}document.getElementById('admin-security-audit-link').hidden=false;const lead=actor.managedBlindCodes?.join('·');
+function showAdmin(actor){document.getElementById('loginBox').classList.add('hidden');document.getElementById('adminMain').classList.remove('hidden');if(new URLSearchParams(location.search).get('next')==='kcr-class'){location.replace('/kcr-class/?view=questions');return;}const securityLink=document.getElementById('admin-security-audit-link');securityLink.hidden=actor.systemAdmin!==true;
+if(actor.systemAdmin===undefined)google.script.run.withSuccessHandler(function(result){securityLink.hidden=result?.actor?.systemAdmin!==true;}).withFailureHandler(function(){securityLink.hidden=true;}).getAccountSecurityStatus(actor);
+const lead=actor.managedBlindCodes?.join('·');
   document.getElementById('welcome').textContent=(actor.name||actor.judgeName||'관리자')+'님 · '+(lead==='KCR·KCAC'?'시스템관리자 · KCR·KCAC 팀장':'전체 관리자');
   window.dispatchEvent(new CustomEvent('kcl:desk-ready',{detail:actor}));
   loadSystemStatus(actor);if(window.KCLJudgePreviewMenu)KCLJudgePreviewMenu.authorize(actor);}

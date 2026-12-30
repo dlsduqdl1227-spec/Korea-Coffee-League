@@ -1901,17 +1901,17 @@ async function changeMfaSettings_(env,input,actorArg,disable,request){
 }
 async function getAccountSecurityEvents_(env,actorArg,request,options){
   const actor=await getActor(env,actorArg);
-  if(!hasAdmin(actor)||actor._paperEntry){
+  if(!hasAdmin(actor)||actor._paperEntry||!isSiteSystemAdmin_(env,actor)){
     await auditOperatorAccess(env.DB,request,'SECURITY_ACCESS_DENIED','DENIED','',{sample:true});
-    return {success:false,message:'보안 기록은 총관리자만 조회할 수 있습니다.'};
+    return {success:false,message:'보안 기록은 시스템 관리자만 조회할 수 있습니다.'};
   }
-  return readOperatorSecurity(env.DB,request,options);
+  return readOperatorSecurity(env.DB,request,options,env.SECURITY_MONITOR_STARTED_AT);
 }
 async function changeOperatorIpBlock_(env,input,actorArg,request,remove){
   const actor=await getActor(env,actorArg);
-  if(!hasAdmin(actor)||actor._paperEntry){
+  if(!hasAdmin(actor)||actor._paperEntry||!isSiteSystemAdmin_(env,actor)){
     await auditOperatorAccess(env.DB,request,'SECURITY_ACCESS_DENIED','DENIED','',{sample:true});
-    return {success:false,message:'접속 차단은 총관리자만 관리할 수 있습니다.'};
+    return {success:false,message:'접속 차단은 시스템 관리자만 관리할 수 있습니다.'};
   }
   return changeOperatorIpBlock(env.DB,request,actor,input,remove);
 }
@@ -1965,6 +1965,7 @@ async function hydrateActorFromOperators_(env, actor) {
       type: primaryType,
       accountType: primaryType,
       role: primaryRole,
+      systemAdmin:!!admin&&isSiteSystemAdmin_(env,{name:primary.name,phone}),
       // Always recompute from live registrations. The system account also
       // leads KCR and KCAC; neither a regular admin nor a KCR-only lead inherits this.
       managedBlindCodes:['KCR','KCAC'].filter(code=>

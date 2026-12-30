@@ -42,7 +42,7 @@
       const {success,failed,restricted}=data.outcomes,total=success+failed+restricted;
       const parts=[['성공',success,'#78dec2'],['실패',failed,'#f1b968'],['차단·제한',restricted,'#f48e98']];
       const pct=n=>new Intl.NumberFormat('ko-KR',{maximumFractionDigits:1}).format(100*n/total)+'%';
-      denominator.textContent='최근 14일 · '+number.format(total)+'건';
+      denominator.textContent=(data.monitoringStartedAt&&Date.parse(data.since)===data.monitoringStartedAt?format(new Date(data.monitoringStartedAt).toISOString())+' 시작':'최근 14일')+' · '+number.format(total)+'건';
       rate.textContent=total?pct(success):'—';
       if(total)ring.style.backgroundImage='conic-gradient(#78dec2 0 '+(100*success/total)+'%,#f1b968 0 '+(100*(success+failed)/total)+'%,#f48e98 0 100%)';
       ring.setAttribute('aria-label',total?'성공 비율 '+pct(success)+' · '+number.format(total)+'건 중 '+number.format(success)+'건':'기록 0건 · 비율 없음');
