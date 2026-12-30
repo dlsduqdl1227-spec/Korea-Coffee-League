@@ -114,6 +114,16 @@
     if(initialized)return;
     initialized=true;
     const modal=byId('security-block-dialog'),form=byId('security-block-form'),cancel=byId('security-block-cancel'),submit=byId('security-block-submit');
+    const tabs=[...document.querySelectorAll('.security-tabs a')];
+    function selectSection(){
+      const active=tabs.some(link=>link.hash===location.hash)?location.hash:'#alerts';
+      for(const link of tabs){
+        const selected=link.hash===active;
+        byId(link.hash.slice(1)).hidden=!selected;
+        if(selected)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');
+      }
+    }
+    window.addEventListener('hashchange',selectSection);selectSection();
     byId('security-filter').onchange=()=>{renderEvents();refresh();};
     byId('security-first').onclick=()=>refresh();
     byId('security-more').onclick=()=>{if(data?.next)refresh('',data.next);};
@@ -132,7 +142,8 @@
         const input=remove?{ip:entry.ip}:{eventId:entry.eventId,hours:Number(form.elements.hours.value),reason:form.elements.reason.value};
         const result=await api(remove?'unblockOperatorIp':'blockOperatorIp',[input,actor]);
         if(!result?.success)throw new Error(result?.message||'변경을 적용하지 못했습니다.');
-        opener=null;modal.close();await refresh(result.message);byId('security-refresh').focus();
+        opener=null;modal.close();location.hash='blocks';selectSection();await refresh(result.message);
+        tabs.find(link=>link.hash==='#blocks').focus();
       }catch(error){byId('security-block-error').textContent=error.message||'변경을 적용하지 못했습니다.';}
       finally{busy=false;cancel.disabled=submit.disabled=false;}
     };

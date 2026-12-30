@@ -21,6 +21,10 @@
 .security-dialog .mc-actions{margin-bottom:0;justify-content:flex-end}
 .security-error{color:#8c2424;font-size:14px}
 .security-error:empty{display:none}
+.security-tabs{display:flex;flex-wrap:wrap;gap:5px;margin:12px 0 16px}
+.security-tabs a{padding:9px 14px;border:1px solid var(--mc-line);border-radius:8px;color:var(--mc-ink);font-weight:650;text-decoration:none}
+.security-tabs a[aria-current=page]{background:#25282b;color:white;border-color:#25282b}
+#security-audit section[hidden]{display:none}
 @media(max-width:550px){
  .security-row{align-items:start;gap:8px}
  .security-row button{padding-inline:10px}
