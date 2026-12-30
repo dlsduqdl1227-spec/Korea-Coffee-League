@@ -27,7 +27,7 @@
   const node=(tag,value,cls)=>{const el=document.createElement(tag);if(value)el.textContent=value;if(cls)el.className=cls;return el;};
   const empty=(list,message)=>list.replaceChildren(node('li',message,'security-empty'));
 
-  let api, actor, notify, data, selected, opener, busy=false, loading=false, initialized=false;
+  let api, actor, notify, data, selected, opener, cursor=null, busy=false, loading=false, initialized=false;
   function begin(entry, remove, source){
     const form=byId('security-block-form'), modal=byId('security-block-dialog');
     selected={entry,remove};opener=source;
@@ -65,6 +65,18 @@
       return row;
     }));
   }
+  function renderSignals(){
+    const list=byId('security-signals');
+    if(!data?.alerts?.length){empty(list,'최근 14일에 확인할 의심 접속이 없습니다.');return;}
+    list.replaceChildren(...data.alerts.map(item=>{
+      const row=node('li','','security-row'), copy=node('div','','security-row-copy');
+      copy.append(node('strong',item.blockedAttempt?'차단된 주소에서 재접속':item.limited?'로그인 시도 제한':'인증 실패 반복'),
+        node('p',[format(item.lastAt),item.ip,'기록 '+number.format(item.count)+'건'].join(' · '),'mc-muted'));
+      row.appendChild(copy);
+      if(item.canBlock)row.appendChild(action('차단',item,false));
+      return row;
+    }));
+  }
   function renderBlocks(){
     const list=byId('security-blocks');
     if(!data.activeBlocks.length){empty(list,'현재 차단된 접속 주소가 없습니다.');return;}
@@ -74,31 +86,39 @@
       row.append(text,action('차단 해제',item,true));return row;
     }));
   }
-  async function refresh(feedback){
+  async function refresh(feedback,before=null){
     if(loading)return;
     loading=true;
     const button=byId('security-refresh');
-    button.disabled=true;byId('security-audit').setAttribute('aria-busy','true');
+    const filter=byId('security-filter');
+    button.disabled=true;filter.disabled=true;byId('security-audit').setAttribute('aria-busy','true');
     try{
-      const result=await api('getAccountSecurityEvents',[actor]);
+      const result=await api('getAccountSecurityEvents',[actor,{filter:filter.value,before}]);
       if(!result?.success)throw new Error(result?.message||'보안 기록을 불러오지 못했습니다.');
       data=result;
-      renderEvents();renderBlocks();
+      cursor=before;
+      renderSignals();renderEvents();renderBlocks();
+      byId('security-first').hidden=!cursor;byId('security-more').hidden=!data.next;
       notify(feedback||('보안 기록을 확인했습니다. 시간은 한국시간입니다.'+(result.ipAvailable?'':' 현재 접속 IP를 확인할 수 없어 새 차단은 비활성화됩니다.')),false);
     }catch(error){
       // Don't keep showing possibly privileged data after a session expires.
       data=null;
+      byId('security-first').hidden=true;byId('security-more').hidden=true;
+      empty(byId('security-signals'),'의심 알림을 불러올 수 없습니다.');
       empty(byId('security-events'),'기록을 불러올 수 없습니다.');
       empty(byId('security-blocks'),'차단 목록을 불러올 수 없습니다.');
       notify(error.message||'보안 기록을 불러오지 못했습니다.',true);
-    }finally{button.disabled=false;loading=false;byId('security-audit').setAttribute('aria-busy','false');}
+    }finally{button.disabled=false;filter.disabled=false;loading=false;byId('security-audit').setAttribute('aria-busy','false');}
   }
   function install(){
     if(initialized)return;
     initialized=true;
     const modal=byId('security-block-dialog'),form=byId('security-block-form'),cancel=byId('security-block-cancel'),submit=byId('security-block-submit');
-    byId('security-filter').onchange=renderEvents;
+    byId('security-filter').onchange=()=>{renderEvents();refresh();};
+    byId('security-first').onclick=()=>refresh();
+    byId('security-more').onclick=()=>{if(data?.next)refresh('',data.next);};
     byId('security-refresh').onclick=()=>refresh();
+    setInterval(()=>{if(!document.hidden&&!cursor&&!busy&&!modal.open)refresh();},60000);
     cancel.onclick=()=>{if(!busy)modal.close();};
     modal.addEventListener('cancel',event=>{if(busy)event.preventDefault();});
     modal.addEventListener('close',()=>{if(opener?.isConnected)opener.focus();selected=null;});

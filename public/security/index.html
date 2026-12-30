@@ -33,10 +33,12 @@
 <div class="mc-actions"><button type="submit" name="intent" value="recovery">복구 코드 새로 받기</button><button type="submit" name="intent" value="disable" class="secondary">2단계 인증 해제</button></div></form></details>
 </section>
 <div id="security-audit" hidden>
+  <section class="mc-card" aria-labelledby="security-alert-title"><div class="security-card-head"><div><h2 id="security-alert-title">의심 알림</h2><p class="mc-muted">같은 IP에서 15분 동안 인증이 5회 이상 실패하거나 접속이 제한되면 표시합니다. 최근 14일 중 최신 20건입니다.</p></div></div><ul id="security-signals" class="security-rows" aria-live="polite"></ul></section>
   <section id="security-events-section" class="mc-card" aria-labelledby="security-events-title">
-    <div class="security-card-head"><div><h2 id="security-events-title">최근 보안 활동</h2><p class="mc-muted">최근 7일 · 15분 단위 · 최신 100개 그룹</p></div><button type="button" id="security-refresh" class="secondary">새로고침</button></div>
+    <div class="security-card-head"><div><h2 id="security-events-title">최근 14일 내역</h2><p class="mc-muted">같은 접속의 반복 기록은 15분 단위로 묶습니다. 한국 시간 기준입니다.</p></div><button type="button" id="security-refresh" class="secondary">새로고침</button></div>
     <div class="security-filter"><label for="security-filter">기록 유형</label><select id="security-filter"><option value="all">모든 기록</option><option value="denied">실패·차단된 접속</option><option value="success">정상 접속·관리 작업</option></select></div>
     <ul id="security-events" class="security-rows" aria-label="보안 활동 목록"></ul>
+    <div class="mc-actions"><button id="security-first" class="secondary" type="button" hidden>최신 기록</button><button id="security-more" class="secondary" type="button" hidden>다음 기록</button></div>
   </section>
   <section class="mc-card" aria-labelledby="security-blocks-title">
     <div class="security-card-head"><div><h2 id="security-blocks-title">일시 차단 목록</h2><p class="mc-muted">만료되면 자동으로 해제됩니다. 같은 네트워크를 사용하는 사람도 영향을 받을 수 있습니다.</p></div></div>
@@ -54,4 +56,4 @@
     <div class="mc-actions"><button type="button" id="security-block-cancel" class="secondary">취소</button><button type="submit" id="security-block-submit" class="security-danger">차단 적용</button></div>
   </form>
 </dialog>
-</main><script src="/assets/kcl-api-shim.js?v=stage374"></script><script src="/assets/security-audit.js?v=353"></script><script src="/assets/account-security.js?v=323"></script></body></html>
+</main><script src="/assets/kcl-api-shim.js?v=stage374"></script><script src="/assets/security-audit.js?v=fortnight1"></script><script src="/assets/account-security.js?v=323"></script></body></html>
