@@ -124,7 +124,7 @@
     if(!actor){statusAt(status,'운영센터에서 관리자로 로그인해주세요.',true);return;}
     const own=await rpc('getOwnOperatorAccount',actor);
     if(own.role!=='admin'){statusAt(status,'가입 승인과 계정 관리는 전체 관리자만 사용할 수 있습니다.',true);return;}
-    statusAt(status);get('account-manage').hidden=false;
+    statusAt(status);get('account-security-tabs').hidden=false;get('account-manage').hidden=false;
     get('account-current').textContent=own.name+' · '+(own.email||'이메일 아이디 미등록');
     get('account-enroll-link').hidden=own.enrolled||own.cutover;
     let state='pending',page=0,rows=[],serial=0,resetTarget=null,selected=new Map(),allSelected=false,selectingAll=false,approving=false;

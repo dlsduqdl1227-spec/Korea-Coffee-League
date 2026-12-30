@@ -31,6 +31,11 @@
   display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:12px 0 0
 }
 #account-recovery-nav{margin:0 0 12px}
+#account-security-tabs[hidden]{display:none}
+#account-security-tabs{display:inline-flex;gap:3px;padding:3px;border:1px solid #d7d7d3;border-radius:11px;background:#efefec}
+#account-security-tabs a{min-height:40px;padding:5px 16px;text-decoration:none;border-radius:8px}
+#account-security-tabs a[aria-current=page]{background:#fff;box-shadow:0 1px 3px #1515151c}
+#account-security-tabs a:hover,#account-security-tabs a:focus-visible{background:#e1e4df}
 #account-recovery-nav a[aria-current="page"]{font-weight:750;text-decoration:underline}
 .kcl-account-result{padding:14px 0;display:grid;gap:6px;overflow-wrap:anywhere}
 .kcl-account-result strong{font-size:18px}

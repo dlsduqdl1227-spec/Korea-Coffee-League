@@ -84,9 +84,14 @@
     .kcl-home .home-guide-item p{font-size:13px}
   }
   @media(max-width:460px) and (max-height:880px){
-    /* Allow longer fallback fonts to wrap without reducing the type or tap targets. */
-    .home-guide-item{padding-block:8px;row-gap:3px}
-    .home-guide-item img{margin-bottom:1px}
+    .home-guide-grid .home-guide-item{
+      grid-template-columns:36px minmax(0,1fr);grid-template-rows:minmax(36px,auto) auto;
+      padding:10px;gap:5px 8px;text-align:left;justify-items:start
+    }
+    .home-guide-item img{width:36px;height:36px;margin:0}
+    .kcl-home .home-guide-item p{grid-column:1/-1;text-wrap:pretty}
   }
   @media(forced-colors:active){.home-guide-item img{forced-color-adjust:none}}
 }
+.kcl-home .home-registration{box-sizing:border-box;display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:4px 12px;margin:12px auto 0;padding:9px 14px;min-height:44px;width:fit-content;max-width:calc(100% - 28px);border:1px solid #cad3cc;border-radius:10px;background:#f5f8f4;color:#233c2e;text-align:center;text-decoration:none;overflow-wrap:anywhere}
+.kcl-home .home-registration strong{font-size:14px}.kcl-home .home-registration span{font-size:13px;color:#425348}
