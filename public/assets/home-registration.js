@@ -22,5 +22,5 @@
     }catch{timer=setTimeout(refresh,15000);}
     finally{reading=false;}
   }
-  document.addEventListener('visibilitychange',refresh);window.addEventListener('pageshow',refresh);void refresh();
+  document.addEventListener('visibilitychange',refresh);window.addEventListener('pageshow',event=>{if(event.persisted)void refresh();});void refresh();
 })();
